@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 @testable import Pebbles
 
@@ -45,4 +46,25 @@ struct MomentsServiceTests {
         let none = Data(#"{"storage_paths": []}"#.utf8)
         #expect(try JSONDecoder().decode(DeleteMomentResult.self, from: none).storagePaths.isEmpty)
     }
+
+    /// Nobody is signed in: row security would answer "no rows", which must
+    /// never read as "no moment uses this photo" (F5).
+    @Test("without a session, looking for a kept moment fails instead of finding none")
+    func lookupsNeedASession() async throws {
+        let client = SupabaseClient(
+            supabaseURL: try #require(URL(string: "http://127.0.0.1:9")), supabaseKey: "none",
+            options: .init(auth: .init(storage: NoSession())))
+        let service = MomentsService(client: client)
+        await #expect(throws: AuthError.self) { try await service.momentOfSnap(UUID()) }
+        await #expect(throws: AuthError.self) { try await service.momentOfVoice(UUID()) }
+        await #expect(throws: AuthError.self) {
+            try await service.moments(named: "Coffee", at: .now, ownedBy: UUID())
+        }
+    }
+}
+
+private struct NoSession: AuthLocalStorage {
+    func store(key: String, value: Data) throws {}
+    func retrieve(key: String) throws -> Data? { nil }
+    func remove(key: String) throws {}
 }

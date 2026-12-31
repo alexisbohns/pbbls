@@ -8,6 +8,8 @@ import os
 protocol PebbleVoiceRepositoryProtocol {
     func upload(fileURL: URL, voiceId: UUID, userId: UUID) async throws
     func deleteFile(storagePath: String) async          // best-effort, logs, never throws
+    @discardableResult
+    func discardUnused(voiceId: UUID, userId: UUID) async -> DiscardOutcome
     func signedURL(storagePath: String) async throws -> URL
 }
 
@@ -63,28 +65,27 @@ struct PebbleVoiceRepository: PebbleVoiceRepositoryProtocol {
                 data: data,
                 options: FileOptions(contentType: Self.contentType, upsert: false)
             )
-        } catch where Self.isAlreadyExists(error) {
+        } catch where StorageDuplicate.isAlreadyExists(error) {
             throw VoiceUploadError.alreadyExists
         }
-    }
-
-    /// Whether `error` is Storage's duplicate-object answer. Storage replies
-    /// `{"statusCode":"409","error":"Duplicate","message":"The resource
-    /// already exists"}`, with HTTP status 409 or, on older servers, 400 (the
-    /// library then throws a decoded `StorageError`); a body it cannot decode
-    /// surfaces as an `HTTPError` carrying the response.
-    nonisolated static func isAlreadyExists(_ error: Error) -> Bool {
-        if let error = error as? StorageError {
-            return error.statusCode == "409" || error.error?.lowercased() == "duplicate"
-        }
-        if let error = error as? HTTPError { return error.response.statusCode == 409 }
-        return false
     }
 
     /// Refuses what the bucket would: an empty file, or one over the size cap.
     nonisolated static func validate(byteCount: Int) throws {
         guard byteCount > 0 else { throw VoiceUploadError.emptyFile }
         guard byteCount <= maxBytes else { throw VoiceUploadError.fileTooLarge(byteCount: byteCount) }
+    }
+
+    /// Deletes a recording nobody saved, once a read shows no row uses it: the
+    /// voice's `PebbleSnapRepository.discardUnused`.
+    @discardableResult
+    func discardUnused(voiceId: UUID, userId: UUID) async -> DiscardOutcome {
+        await DiscardOutcome.discard(
+            isUsed: { try await MomentsService(client: client).momentOfVoice(voiceId) != nil },
+            remove: {
+                _ = try await client.storage.from(Self.bucketId)
+                    .remove(paths: [VoicePath.make(userId: userId, voiceId: voiceId)])
+            })
     }
 
     /// Best-effort cleanup of a voice note's file. Logs failures but does not

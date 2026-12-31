@@ -50,6 +50,21 @@ func knownMomentWriteError(_ error: Error) -> MomentWriteError? {
     return MomentWriteError.slug(in: postgrest.message)
 }
 
+/// How a moment write failed (F5). A server that answered with a code refused,
+/// and wrote nothing. Anything else is an answer that never came: the write may
+/// have landed.
+enum WriteFailure: Equatable {
+    case refused(MomentWriteError?), unanswered
+
+    init(_ error: Error) {
+        if let postgrest = error as? PostgrestError, postgrest.code != nil {
+            self = .refused(MomentWriteError.slug(in: postgrest.message))
+        } else {
+            self = .unanswered
+        }
+    }
+}
+
 /// Any thrown error from a moment write → copy (R10). Image pipeline errors
 /// keep the copy the old composer used.
 func userMessageForMomentWriteError(_ error: Error) -> String {
@@ -65,4 +80,11 @@ func userMessageForMomentWriteError(_ error: Error) -> String {
         }
     }
     return userMessageForMomentWriteMessage(error.localizedDescription)
+}
+
+/// A failed keep → copy. Without an answer the moment may be there, so the line
+/// says it could not be checked, and that trying again is safe (F5).
+func userMessageForKeepError(_ error: Error) -> String {
+    guard WriteFailure(error) == .unanswered else { return userMessageForMomentWriteError(error) }
+    return String(localized: "We couldn't check that your moment was kept. Try again: it won't be kept twice.")
 }

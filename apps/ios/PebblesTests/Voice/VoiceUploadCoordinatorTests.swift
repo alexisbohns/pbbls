@@ -624,4 +624,26 @@ struct VoiceUploadCoordinatorTests {
 
         #expect(coordinator.formVoice == .existing(note))
     }
+
+    // MARK: - Kept once (F5)
+
+    @Test("a voice whose save landed keeps its file, removed, replaced or cancelled")
+    func aUsedVoiceKeepsItsFile() async throws {
+        let remove: (VoiceUploadCoordinator) async throws -> Void = { await $0.removePending(userId: userId) }
+        let cancel: (VoiceUploadCoordinator) async throws -> Void = { await $0.cancelAndCleanup(userId: userId) }
+        let replace: (VoiceUploadCoordinator) async throws -> Void = {
+            $0.attach(try makeRecording(), userId: userId)
+            await $0.settleUploads()
+            await Task.yield()
+        }
+        for letGo in [remove, cancel, replace] {
+            let repo = FakeVoiceRepository()
+            let (coordinator, voice) = try await savedCoordinator(repo, recording: try makeRecording())
+            repo.usedVoiceIds = [voice.id]
+
+            try await letGo(coordinator)
+
+            #expect(repo.deletedPaths.isEmpty)
+        }
+    }
 }

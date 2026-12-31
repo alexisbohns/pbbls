@@ -8,7 +8,8 @@ import os
 /// `save_moment` and a failed save simply leaves the form open.
 ///
 /// Storage deletes happen in exactly two situations: a pending upload the user
-/// discarded or replaced, and, after the save that dropped their row, the
+/// discarded or replaced (only once a read shows no moment uses it, F5:
+/// `discardUnused`), and, after the save that dropped their row, the
 /// files of existing notes the form detached (`purgeDetached`). An existing
 /// note's file is never deleted before that save, because until then the
 /// moment still references it.
@@ -130,7 +131,7 @@ final class VoiceUploadCoordinator {
         guard case .pending(let voice) = formVoice else { return }
         formVoice = nil
         deleteLocalFile(voice.localURL)
-        await deleteFileUncancelled(voice.id, userId: userId)
+        await discardUncancelled(voice.id, userId: userId)
     }
 
     /// Remove the saved note from the form. No RPC: the next `save_moment`
@@ -217,7 +218,7 @@ final class VoiceUploadCoordinator {
         }
         formVoice = nil
         deleteLocalFile(voice.localURL)
-        await deleteFileUncancelled(voice.id, userId: userId)
+        await discardUncancelled(voice.id, userId: userId)
     }
 
     /// Waits for every upload started so far, retries included. For tests and
@@ -246,7 +247,7 @@ final class VoiceUploadCoordinator {
         await performUpload(fileURL: fileURL, voiceId: voiceId, userId: userId)
         guard pendingVoiceId != voiceId else { return }
         Self.logger.notice("late upload: deleting orphaned \(voiceId.uuidString, privacy: .public)")
-        await deleteFileUncancelled(voiceId, userId: userId)
+        await discardUncancelled(voiceId, userId: userId)
     }
 
     /// One automatic retry after `retryDelay`, then `.failed`. The retry is
@@ -306,16 +307,15 @@ final class VoiceUploadCoordinator {
     private func discardPending(_ voice: AttachedVoice, userId: UUID) {
         deleteLocalFile(voice.localURL)
         guard voice.state != .uploading else { return }
-        Task { await self.deleteFileUncancelled(voice.id, userId: userId) }
+        Task { await self.discardUncancelled(voice.id, userId: userId) }
     }
 
     /// A cleanup delete that must run even when its caller's task was
     /// cancelled: the unstructured task keeps the main actor but not the
     /// cancellation, which would make the Storage request throw before it is
     /// sent and orphan the file.
-    private func deleteFileUncancelled(_ voiceId: UUID, userId: UUID) async {
-        let path = VoicePath.make(userId: userId, voiceId: voiceId)
-        await Task { await self.repo.deleteFile(storagePath: path) }.value
+    private func discardUncancelled(_ voiceId: UUID, userId: UUID) async {
+        _ = await Task { await self.repo.discardUnused(voiceId: voiceId, userId: userId) }.value
     }
 
     private func discardRetainedLocalFiles() {

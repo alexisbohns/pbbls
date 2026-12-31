@@ -16,7 +16,8 @@ protocol SignedURLProviding {
 @MainActor
 protocol PebbleSnapRepositoryProtocol {
     func uploadProcessed(_ processed: ProcessedImage, snapId: UUID, userId: UUID) async throws
-    func deleteFiles(snapId: UUID, userId: UUID) async
+    @discardableResult
+    func discardUnused(snapId: UUID, userId: UUID) async -> DiscardOutcome
     func deleteFiles(storagePrefix: String) async
 }
 
@@ -32,42 +33,49 @@ struct PebbleSnapRepository: PebbleSnapRepositoryProtocol, SignedURLProviding {
 
     let client: SupabaseClient
 
-    /// Upload original + thumb in parallel. Returns when both succeed; throws
-    /// if either fails. The two `Data` blobs come from `ImagePipeline.process`.
+    /// Upload original + thumb in parallel. The two `Data` blobs come from
+    /// `ImagePipeline.process`.
     func uploadProcessed(
         _ processed: ProcessedImage,
         snapId: UUID,
         userId: UUID
     ) async throws {
-        let prefix = Self.storagePrefix(userId: userId, snapId: snapId)
-        let originalPath = "\(prefix)/original.jpg"
-        let thumbPath    = "\(prefix)/thumb.jpg"
         let bucket = client.storage.from(Self.bucketId)
         let options = FileOptions(contentType: "image/jpeg")
+        try await Self.store(processed, under: Self.storagePrefix(userId: userId, snapId: snapId)) { path, data in
+            _ = try await bucket.upload(path, data: data, options: options)
+        }
+    }
 
-        async let original: Void = {
-            _ = try await bucket.upload(originalPath, data: processed.original, options: options)
-        }()
-        async let thumb: Void = {
-            _ = try await bucket.upload(thumbPath, data: processed.thumb, options: options)
-        }()
+    /// Returns once each of the two files is uploaded or already there, from an
+    /// attempt whose answer was lost (F5); throws if either is neither. A
+    /// duplicate never cuts the other file's answer short.
+    nonisolated static func store(
+        _ processed: ProcessedImage,
+        under prefix: String,
+        upload: @escaping @Sendable (String, Data) async throws -> Void
+    ) async throws {
+        async let original: Void = StorageDuplicate.countingAsUploaded {
+            try await upload("\(prefix)/original.jpg", processed.original)
+        }
+        async let thumb: Void = StorageDuplicate.countingAsUploaded {
+            try await upload("\(prefix)/thumb.jpg", processed.thumb)
+        }
         _ = try await (original, thumb)
     }
 
-    /// Best-effort cleanup of a snap's Storage files. Logs failures but does
-    /// not throw — the orphan-sweep follow-up will catch any residue.
-    func deleteFiles(snapId: UUID, userId: UUID) async {
+    /// Deletes a photo nobody saved, once a read shows no row uses it (F5): its
+    /// save may have landed and only the answer been lost. Never throws; when
+    /// it cannot tell, the files stay for the orphan sweep.
+    @discardableResult
+    func discardUnused(snapId: UUID, userId: UUID) async -> DiscardOutcome {
         let prefix = Self.storagePrefix(userId: userId, snapId: snapId)
-        let originalPath = "\(prefix)/original.jpg"
-        let thumbPath    = "\(prefix)/thumb.jpg"
-        do {
-            _ = try await client.storage.from(Self.bucketId)
-                .remove(paths: [originalPath, thumbPath])
-        } catch {
-            Self.logger.error(
-                "snap delete failed for \(snapId.uuidString, privacy: .public): \(error.localizedDescription, privacy: .private)"
-            )
-        }
+        return await DiscardOutcome.discard(
+            isUsed: { try await MomentsService(client: client).momentOfSnap(snapId) != nil },
+            remove: {
+                _ = try await client.storage.from(Self.bucketId)
+                    .remove(paths: ["\(prefix)/original.jpg", "\(prefix)/thumb.jpg"])
+            })
     }
 
     /// Best-effort cleanup variant for callers that already have the

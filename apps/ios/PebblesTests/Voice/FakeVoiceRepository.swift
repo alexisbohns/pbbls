@@ -40,6 +40,15 @@ final class FakeVoiceRepository: PebbleVoiceRepositoryProtocol {
         calls.append(.deleteFile(path: storagePath))
     }
 
+    /// Voices a moment holds: as the live one, `discardUnused` keeps their file.
+    var usedVoiceIds: Set<UUID> = []
+
+    func discardUnused(voiceId: UUID, userId: UUID) async -> DiscardOutcome {
+        guard !usedVoiceIds.contains(voiceId) else { return .inUse }
+        await deleteFile(storagePath: VoicePath.make(userId: userId, voiceId: voiceId))
+        return .removed
+    }
+
     func signedURL(storagePath: String) async throws -> URL {
         signedURLRequests.append(storagePath)
         return try signedURLResult.get()

@@ -2964,6 +2964,23 @@
         }
       }
     },
+    "We couldn't check that your moment was kept. Try again: it won't be kept twice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't check that your moment was kept. Try again: it won't be kept twice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On n'a pas pu vérifier que ton moment a été gardé. Réessaie : il ne sera pas gardé deux fois."
+          }
+        }
+      }
+    },
     "We couldn't confirm it's you. Please try again." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -93,7 +93,7 @@ struct SnapUploadCoordinatorPickTests {
             Issue.record("expected an upload first, got \(repo.calls)"); return
         }
         // The last call is the post-upload delete of the snap's own files.
-        #expect(repo.calls.last == .deleteFilesBySnapId(snapId: snapId, userId: userId))
+        #expect(repo.calls.last == .discardUnused(snapId: snapId, userId: userId))
     }
 
     @Test("a pick landing after markCommitted never touches the saved photo")
@@ -114,7 +114,7 @@ struct SnapUploadCoordinatorPickTests {
             Issue.record("expected the committed snap to stay"); return
         }
         #expect(kept.id == original.id)
-        #expect(!repo.calls.contains { if case .deleteFilesBySnapId(snapId, _) = $0 { true } else { false } })
+        #expect(!repo.calls.contains { if case .discardUnused(snapId, _) = $0 { true } else { false } })
         #expect(!repo.calls.contains { if case .upload = $0 { true } else { false } })
     }
 
@@ -137,7 +137,7 @@ struct SnapUploadCoordinatorPickTests {
             Issue.record("expected the committed snap to stay"); return
         }
         #expect(kept.id == snapId)
-        #expect(!repo.calls.contains(.deleteFilesBySnapId(snapId: snapId, userId: userId)))
+        #expect(!repo.calls.contains(.discardUnused(snapId: snapId, userId: userId)))
     }
 
     @Test("a pick running in a cancelled task still deletes its late upload, uncancelled")
@@ -160,10 +160,10 @@ struct SnapUploadCoordinatorPickTests {
         guard case .upload(let snapId, _) = repo.calls.first else {
             Issue.record("expected an upload first, got \(repo.calls)"); return
         }
-        #expect(repo.calls.last == .deleteFilesBySnapId(snapId: snapId, userId: userId))
+        #expect(repo.calls.last == .discardUnused(snapId: snapId, userId: userId))
         // The close's own delete ran inside the cancelled pick; the post-upload
         // one must not, or the live request would never be sent.
-        let deletes = repo.calls.filter { $0 == .deleteFilesBySnapId(snapId: snapId, userId: userId) }.count
+        let deletes = repo.calls.filter { $0 == .discardUnused(snapId: snapId, userId: userId) }.count
         #expect(deletes == 2)
         #expect(repo.deletesInCancelledTask == [snapId])
         #expect(coordinator.formSnap == nil)
@@ -203,7 +203,7 @@ struct SnapUploadCoordinatorPickTests {
         coordinator.abortCommit()
         await coordinator.removePending(userId: userId)
         #expect(coordinator.formSnap == nil)
-        #expect(repo.calls == [.deleteFilesBySnapId(snapId: saved.id, userId: userId)])
+        #expect(repo.calls == [.discardUnused(snapId: saved.id, userId: userId)])
 
         await coordinator.ingest(makeJPEG(), uti: "public.jpeg", userId: userId)
         guard case .pending(let picked) = coordinator.formSnap else {
@@ -263,8 +263,8 @@ struct SnapUploadCoordinatorPickTests {
         }
         let (replaced, latest) = (uploads[0], uploads[1])
         #expect(kept.id == latest)
-        #expect(repo.calls.last == .deleteFilesBySnapId(snapId: replaced, userId: userId))
-        #expect(!repo.calls.contains(.deleteFilesBySnapId(snapId: latest, userId: userId)))
+        #expect(repo.calls.last == .discardUnused(snapId: replaced, userId: userId))
+        #expect(!repo.calls.contains(.discardUnused(snapId: latest, userId: userId)))
         #expect(repo.deletesInCancelledTask.isEmpty)
     }
 
@@ -344,7 +344,7 @@ struct SnapUploadCoordinatorPickTests {
             Issue.record("expected the second snap to stay"); return
         }
         #expect(kept.id == uploaded[1])
-        #expect(repo.calls.contains(.deleteFilesBySnapId(snapId: uploaded[0], userId: userId)))
-        #expect(!repo.calls.contains(.deleteFilesBySnapId(snapId: uploaded[1], userId: userId)))
+        #expect(repo.calls.contains(.discardUnused(snapId: uploaded[0], userId: userId)))
+        #expect(!repo.calls.contains(.discardUnused(snapId: uploaded[1], userId: userId)))
     }
 }
