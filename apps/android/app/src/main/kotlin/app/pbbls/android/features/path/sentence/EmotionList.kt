@@ -85,6 +85,9 @@ private sealed interface EmotionItem {
     }
 }
 
+/** Where the focus goes as the search closes. */
+private enum class AfterSearch { SEARCH, VALIDATE }
+
 /** Every emotion, by family (F20), with the families as shortcuts and a search over the keyboard. */
 @Composable
 internal fun EmotionList(
@@ -110,8 +113,7 @@ internal fun EmotionList(
         EmotionCell(row, words.emotionName(row), draft.emotionIds, isFull, isNight, onToggle, at)
     }
     val asked = query
-    // The search a press closed: its button takes the focus back.
-    var hasSearched by remember { mutableStateOf(false) }
+    var afterSearch by remember { mutableStateOf<AfterSearch?>(null) }
     if (asked == null) {
         EmotionFamilies(
             line = line,
@@ -120,26 +122,35 @@ internal fun EmotionList(
             list = list,
             words = words,
             isNight = isNight,
-            startsAtSearch = hasSearched,
+            afterSearch = afterSearch,
             model = model,
             onSearch = { query = "" },
             modifier = modifier,
         ) { row, at -> cell(row, model::toggleEmotion, at) }
     } else {
-        val close = {
-            hasSearched = true
+        val close = { next: AfterSearch ->
+            afterSearch = next
             query = null
         }
         val results =
             remember(sections, asked, words) {
                 if (asked.isBlank()) emptyList() else searchEmotions(sections, asked, words::emotionName).flatMap { it.rows }
             }
-        EmotionSearch(line, name, asked, onQuery = { query = it }, results, close, modifier) { row, at ->
+        EmotionSearch(line, name, asked, onQuery = { query = it }, results, { close(AfterSearch.SEARCH) }, modifier) { row, at ->
             cell(
                 row,
                 {
                     model.toggleEmotion(it)
-                    close()
+                    // Picked, what is next is to validate.
+                    close(
+                        if (model.state.value.draft.emotionIds
+                                .isEmpty()
+                        ) {
+                            AfterSearch.SEARCH
+                        } else {
+                            AfterSearch.VALIDATE
+                        },
+                    )
                 },
                 at,
             )
@@ -155,7 +166,7 @@ private fun EmotionFamilies(
     list: LazyListState,
     words: SentenceWords,
     isNight: Boolean,
-    startsAtSearch: Boolean,
+    afterSearch: AfterSearch?,
     model: SentenceModel,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -168,7 +179,14 @@ private fun EmotionFamilies(
         }
     val searchFocus = remember { FocusRequester() }
     val heading = remember { FocusRequester() }
-    ListOpening(if (startsAtSearch) searchFocus else heading, list) {
+    val validateFocus = remember { FocusRequester() }
+    val opensOn =
+        when (afterSearch) {
+            null -> heading
+            AfterSearch.SEARCH -> searchFocus
+            AfterSearch.VALIDATE -> validateFocus
+        }
+    ListOpening(opensOn, list) {
         items.indexOfFirst { item -> item is EmotionItem.Cells && item.rows.any { it.id in picked } }
     }
     val scope = rememberCoroutineScope()
@@ -242,7 +260,7 @@ private fun EmotionFamilies(
                     PbblsGlyphImage(PbblsGlyph.MAGNIFYING_MD, stringResource(R.string.sentence_search))
                 }
             },
-            main = { ValidateButton(enabled = picked.isNotEmpty(), onClick = model::validate, it) },
+            main = { ValidateButton(enabled = picked.isNotEmpty(), onClick = model::validate, it.returnsFocus(validateFocus)) },
         )
     }
 }
@@ -274,7 +292,10 @@ private fun EmotionSearch(
             SentenceLineText(
                 line,
                 PageTypography.sentenceQuestion,
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg),
+                Modifier
+                    .semantics(mergeDescendants = true) { heading() }
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.lg),
             )
         }
         Column(

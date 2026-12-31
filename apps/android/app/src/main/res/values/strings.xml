@@ -660,6 +660,7 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
+    <string name="complete_page_name">Make it a pebble, one question at a time</string>
     <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
     <string name="kept_leave">Leave</string>
     <string name="kept_keep_editing">Keep editing</string>
@@ -1363,6 +1364,7 @@
     <string name="sentence_hint_domain">up to three</string>
     <string name="sentence_all_emotion">All</string>
     <string name="sentence_all_domain">All</string>
+    <string name="sentence_loading">Loading…</string>
     <string name="sentence_validate">Validate</string>
     <string name="sentence_see_my_pebble">See my pebble</string>
     <string name="sentence_previous">Previous question</string>

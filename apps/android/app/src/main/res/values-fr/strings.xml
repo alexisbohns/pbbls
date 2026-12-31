@@ -615,7 +615,7 @@
     <string name="karma_flash_amount">+%1$d karma</string>
     <string name="karma_flash_a11y">%1$d karma gagné, %2$s</string>
     <!-- ==== Edit pebble (sub-project D) ==== -->
-    <string name="edit_pebble_title">Modifier le caillou</string>
+    <string name="edit_pebble_title">Modifier le galet</string>
     <string name="edit_pebble_discard_title">Abandonner les modifications ?</string>
     <string name="edit_pebble_discard_text">Tes modifications ne seront pas enregistrées.</string>
     <string name="edit_pebble_discard">Abandonner</string>
@@ -661,6 +661,7 @@
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
     <string name="complete_cta">En faire un galet</string>
+    <string name="complete_page_name">En faire un galet, une question à la fois</string>
     <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
     <string name="kept_leave">Quitter</string>
     <string name="kept_keep_editing">Continuer à modifier</string>
@@ -1377,6 +1378,7 @@
     <string name="sentence_hint_domain">jusqu’à trois</string>
     <string name="sentence_all_emotion">Toutes</string>
     <string name="sentence_all_domain">Tous</string>
+    <string name="sentence_loading">Chargement…</string>
     <string name="sentence_validate">Valider</string>
     <string name="sentence_see_my_pebble">Voir mon galet</string>
     <string name="sentence_previous">Question précédente</string>

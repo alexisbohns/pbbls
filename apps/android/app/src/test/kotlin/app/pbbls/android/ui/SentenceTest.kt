@@ -8,8 +8,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -25,7 +30,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -38,6 +42,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -92,12 +97,13 @@ class SentenceTest {
     private val palettes = fakeEmotionPaletteService(emotionRows.engine)
     private val refs =
         FakeReferenceDataService(
-            domains = listOf("work", "family", "friends", "health", "travel").map { Domain("d-$it", it, it, "About $it") },
+            domains = listOf("work", "family", "friends", "health", "travel", "weather").map { Domain("d-$it", it, it, "About $it") },
             hasLoaded = true,
         )
     private val stones = FakeStonePictures()
     private val buzzes = mutableListOf<TapHaptic>()
     private lateinit var model: SentenceModel
+    private lateinit var input: InputModeManager
     private var left = 0
     private var sent = 0
 
@@ -120,14 +126,15 @@ class SentenceTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 PebblesTestHarness(graph = FakeServices(referenceData = refs), palettes = palettes, stones = stones) {
                     PebblesTheme {
+                        input = LocalInputModeManager.current
                         val shown by model.state.collectAsState()
                         Sentence(
                             state = shown,
                             model = model,
                             withPeople = withPeople,
-                            title = str(R.string.complete_cta),
+                            title = str(R.string.complete_page_name),
                             name = name,
-                            onBack = { if (!model.back()) left++ },
+                            onBack = { if (!model.back(first = openedAt)) left++ },
                             onClose = { left++ },
                             openedAt = openedAt,
                             end =
@@ -145,6 +152,12 @@ class SentenceTest {
     private fun text(id: Int): SemanticsNodeInteraction = compose.onNodeWithText(str(id))
 
     private fun named(id: Int): SemanticsNodeInteraction = compose.onNodeWithContentDescription(str(id))
+
+    /** The question before, whose press says where it leads. */
+    private val isPrevious =
+        SemanticsMatcher("leads to the previous question") {
+            it.config.getOrNull(SemanticsActions.OnClick)?.label == str(R.string.sentence_previous)
+        }
 
     /** The question asked, with its answer: the one heading on the page beside the moment's name. */
     private fun heading(stem: Int): SemanticsNodeInteraction = compose.onNode(isHeading() and hasText(str(stem)))
@@ -182,8 +195,10 @@ class SentenceTest {
         open()
         compose.figure(R.string.sentence_duration_month).performClick()
         heading(R.string.sentence_stem_polarity).assertIsDisplayed()
-        val previous = compose.onNode(hasClickAction() and hasContentDescription(str(R.string.sentence_previous), substring = true))
-        previous.assert(hasContentDescription(str(R.string.sentence_duration_month), substring = true))
+        val previous = compose.onNode(isPrevious)
+        // Two texts, as on the page: joining them is each language's business.
+        previous.assert(hasText(str(R.string.sentence_stem_duration)) and hasText(str(R.string.sentence_duration_month)))
+        previous.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         assertTrue(previous.getBoundsInRoot().bottom <= heading(R.string.sentence_stem_polarity).getBoundsInRoot().top)
         named(R.string.action_close).assertIsDisplayed()
 
@@ -237,22 +252,65 @@ class SentenceTest {
     @Test
     fun `an answer from the full list takes a cell`() {
         open(almostDone)
-        val before = compose.cell(str(R.string.domain_travel_name)).getBoundsInRoot()
-        compose.cell(str(R.string.domain_travel_name)).performClick()
-        assertEquals("cells stay where they are", before, compose.cell(str(R.string.domain_travel_name)).getBoundsInRoot())
+        val weather = str(R.string.domain_weather_name)
+        val stay = listOf(work, str(R.string.domain_health_name), str(R.string.domain_travel_name))
+        val places = { stay.map { compose.cell(it).getBoundsInRoot() } }
+        val before = places()
+        compose.cell(weather).assertDoesNotExist()
+        text(R.string.sentence_all_domain).performClick()
+        compose.onNode(hasText(weather) and isToggleable()).performScrollTo().performClick()
+        text(R.string.sentence_validate).performClick()
+        compose.waitForIdle()
+        compose.cell(weather).assertIsDisplayed().assertIsOn()
+        assertEquals("cells stay where they are", before, places())
     }
 
     @Test
     fun `opened on a later question, nothing is shown before it and Back leaves`() {
         open(answered, openedAt = SentenceQuestion.EMOTION)
-        compose.onNode(hasContentDescription(str(R.string.sentence_previous), substring = true)).assertDoesNotExist()
+        compose.onNode(isPrevious).assertDoesNotExist()
         named(R.string.action_close).assertDoesNotExist()
+        swipe(compose.onRoot(), dy = 90f)
+        assertEquals("nor by swipe", SentenceQuestion.EMOTION, state.question)
+        named(R.string.record_back_a11y).performClick()
+        assertEquals(1, left)
+        assertEquals(SentenceQuestion.EMOTION, state.question)
+    }
+
+    /** Canvas page 6: the eye finds the question where it left it. */
+    @Test
+    fun `the four questions stand at one place, and the figures leave room under them`() {
+        open()
+        val centres = mutableListOf<Float>()
+
+        fun note(stem: Int) = heading(stem).getBoundsInRoot().let { centres += (it.top + it.bottom).value / 2 }
+        note(R.string.sentence_stem_duration)
+        val figure = compose.figure(R.string.sentence_duration_day).getBoundsInRoot()
+        assertTrue("${figure.bottom}", figure.bottom <= compose.onRoot().getBoundsInRoot().bottom - 24.dp)
+        compose.figure(R.string.sentence_duration_day).performClick()
+        note(R.string.sentence_stem_polarity)
+        compose.figure(R.string.sentence_polarity_neutral).performClick()
+        note(R.string.sentence_stem_open_emotion)
+        compose.runOnIdle { model.toggleEmotion("emotion-joy") }
+        text(R.string.sentence_validate).performClick()
+        note(R.string.sentence_stem_open_domain)
+        assertTrue("$centres", centres.max() - centres.min() < 1f)
+    }
+
+    /** A short page keeps what it has for the question itself. */
+    @Test
+    @Config(qualifiers = "w320dp-h400dp-port-420dpi")
+    fun `on a short page the figures take no more than their own height`() {
+        open()
+        compose.figure(R.string.sentence_duration_day).assertIsDisplayed()
+        heading(R.string.sentence_stem_duration).assertIsDisplayed()
     }
 
     @Test
     fun `without a name the header still says what the page is`() {
         open(name = null)
-        named(R.string.complete_cta).assertExists()
+        // Of no size, a screen reader would pass over it.
+        named(R.string.complete_page_name).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
     }
 
     /** The page stands on a bare ground: what names no colour of its own must still read at night. */
@@ -357,6 +415,42 @@ class SentenceTest {
         text(R.string.sentence_all_emotion).assertIsFocused()
     }
 
+    private fun withKeyboard() = compose.runOnIdle { assertTrue(input.requestInputMode(InputMode.Keyboard)) }
+
+    /** Its button leaves with the line, and the focus with it. */
+    @Test
+    fun `once a retry brings the cells the question has the focus`() {
+        emotionRows.isUp = false
+        open(answered)
+        withKeyboard()
+        text(R.string.action_retry).requestFocus()
+        text(R.string.action_retry).assertIsFocused()
+        emotionRows.isUp = true
+        text(R.string.action_retry).performClick()
+        compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
+        heading(R.string.sentence_stem_open_emotion).assertIsFocused()
+    }
+
+    /** What is next is to validate; only a search left without a pick goes back to its button. */
+    @Test
+    fun `after a search the focus is on Validate when something was picked, else on the search`() {
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        open(answered)
+        text(R.string.sentence_all_emotion).performClick()
+        named(R.string.sentence_search).performClick()
+        named(R.string.sentence_search_close).performClick()
+        named(R.string.sentence_search).assertIsFocused().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("PEA")
+        compose.cell("peace").performClick()
+        text(R.string.sentence_validate).assertIsFocused()
+
+        named(R.string.sentence_search).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("PEA")
+        compose.cell("peace").performClick()
+        text(R.string.sentence_validate).assertIsNotEnabled()
+        named(R.string.sentence_search).assertIsFocused()
+    }
+
     /** What a screen reader walks, top to bottom: every question can be answered from it alone. */
     @Test
     fun `the page is read from its way back to its last button`() {
@@ -365,7 +459,7 @@ class SentenceTest {
             listOf(
                 named(R.string.record_back_a11y),
                 compose.onNode(isHeading() and hasText("Swim")),
-                compose.onNode(hasContentDescription(str(R.string.sentence_previous), substring = true)),
+                compose.onNode(isPrevious),
                 heading(R.string.sentence_stem_open_domain),
                 text(R.string.sentence_hint_domain),
                 compose.cell(work),
@@ -381,7 +475,7 @@ class SentenceTest {
         listOf(
             named(R.string.record_back_a11y),
             named(R.string.action_close),
-            compose.onNode(hasContentDescription(str(R.string.sentence_previous), substring = true)),
+            compose.onNode(isPrevious),
             compose.cell(work),
             text(R.string.sentence_all_domain),
             text(R.string.sentence_see_my_pebble),
@@ -443,6 +537,7 @@ class SentenceTest {
         named(R.string.sentence_search).performClick()
         val field = compose.onNode(hasSetTextAction())
         field.assertIsFocused()
+        heading(R.string.sentence_stem_open_emotion).assertIsDisplayed()
         compose.cell("joy").assertDoesNotExist()
         named(R.string.sentence_search_close).assertIsDisplayed()
         field.performTextInput("zzz")
@@ -506,7 +601,7 @@ class SentenceTest {
     @Test
     fun `while they load nothing is said to have failed`() {
         open(answered, loads = false)
-        text(R.string.voice_loading).assertIsDisplayed()
+        text(R.string.sentence_loading).assertIsDisplayed()
         text(R.string.action_retry).assertDoesNotExist()
     }
 

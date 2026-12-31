@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +59,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PageTypography
+import app.pbbls.android.core.designsystem.PebblesActionHeight
 import app.pbbls.android.core.designsystem.PebblesPrimaryButton
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.Spacing
@@ -76,9 +79,13 @@ import kotlinx.coroutines.launch
 private const val ENTER_MS = 300
 private const val LEAVE_MS = 120
 private val CHOICES = 272.dp
-private val PREVIOUS = 48.dp
+private val TARGET = 48.dp
 private val HANDLE_WIDTH = 38.dp
 private val HANDLE_HEIGHT = 4.dp
+
+/** What ten cells take, and the bar under them. Every question leaves both, so that the four stand at one place. */
+private val CELLS = HANDLE_HEIGHT + Spacing.sm + CHOICES
+private val BAR = PebblesActionHeight + Spacing.md * 2
 private const val HANDLE_ALPHA = 0.3f
 
 /** The button after the last question. Its [error] stays until a press succeeds; without [takesPress] none can, and none is offered. */
@@ -175,6 +182,16 @@ internal fun Sentence(
                             (if (listClosedAt == page.question && rowsReady) all else heading).requestFocus()
                             listClosedAt = null
                         }
+                        // Retry leaves with its line once the cells are there: the question takes its focus.
+                        val focused = LocalFocusManager.current
+                        val wasMissing = remember { !rowsReady }
+                        LaunchedEffect(rowsReady) {
+                            if (!rowsReady || !wasMissing || !sources.hasAsked) return@LaunchedEffect
+                            withFrameNanos { }
+                            // It may hold it since it opened, under a screen reader that has gone to the button since.
+                            focused.clearFocus()
+                            heading.requestFocus()
+                        }
                         Column(
                             Modifier
                                 .fillMaxSize()
@@ -189,6 +206,13 @@ internal fun Sentence(
                             }
                             QuestionPage(
                                 modifier = Modifier.weight(1f),
+                                // Large, the cells are one column and scroll.
+                                reserved =
+                                    when {
+                                        isLargeText() -> 0.dp
+                                        page.question < SentenceQuestion.EMOTION -> CELLS + BAR
+                                        else -> CELLS
+                                    },
                                 before = {
                                     if (previous != null) {
                                         PreviousQuestion(lines(previous), onBack, Modifier.slidesIn(this@AnimatedContent, slide))
@@ -251,7 +275,8 @@ private fun MomentName(
     faces: @Composable () -> Unit,
 ) {
     Row(
-        Modifier.semantics(mergeDescendants = true) {
+        // Of no size, it would say nothing.
+        Modifier.sizeIn(minWidth = TARGET, minHeight = TARGET).semantics(mergeDescendants = true) {
             heading()
             if (name == null) contentDescription = title
         },
@@ -303,16 +328,14 @@ private fun PreviousQuestion(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val said = stringResource(R.string.sentence_previous)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SentenceLineText(
         line,
         PageTypography.sentenceBefore.copy(color = muted),
         modifier
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = said, role = Role.Button, onClick = onBack)
-            .semantics(mergeDescendants = true) { contentDescription = said + ", " + line.stem + " " + line.answer?.text.orEmpty() }
-            .heightIn(min = PREVIOUS)
+            .clickable(onClickLabel = stringResource(R.string.sentence_previous), role = Role.Button, onClick = onBack)
+            .heightIn(min = TARGET)
             .padding(horizontal = Spacing.md),
     )
 }
@@ -346,14 +369,16 @@ private fun Answers(
     sources: SentenceSources,
     cells: @Composable () -> Unit,
 ) {
+    // No bar stands under them.
+    val underFigures = Modifier.padding(bottom = Spacing.xl)
     when (question) {
         SentenceQuestion.DURATION -> {
             val answers = (1..3).map { FigureAnswer(it, stringResource(SentenceStrings.duration(it))) { DurationFigure(it) } }
-            FigureCells(answers, draft.intensity, model::pickDuration)
+            FigureCells(answers, draft.intensity, model::pickDuration, underFigures)
         }
         SentenceQuestion.POLARITY -> {
             val answers = (-1..1).map { FigureAnswer(it, stringResource(SentenceStrings.polarity(it))) { PolarityFigure(it) } }
-            FigureCells(answers, draft.positiveness, model::pickPolarity)
+            FigureCells(answers, draft.positiveness, model::pickPolarity, underFigures)
         }
         SentenceQuestion.EMOTION, SentenceQuestion.DOMAIN ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -415,7 +440,7 @@ private fun MissingRows(
             )
         } else {
             Text(
-                stringResource(R.string.voice_loading),
+                stringResource(R.string.sentence_loading),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -428,6 +453,7 @@ private class SentenceSources(
     private val missing: Set<SentenceQuestion>,
     private val failed: Set<SentenceQuestion>,
     val isAsking: Boolean,
+    val hasAsked: Boolean,
     val askAgain: () -> Unit,
 ) {
     fun isEmpty(question: SentenceQuestion): Boolean = question in missing
@@ -454,6 +480,7 @@ private fun rememberSources(): SentenceSources {
                 SentenceQuestion.DOMAIN.takeIf { hasAsked || refs.loadFailed || refs.hasLoaded },
             ),
         isAsking = isAsking,
+        hasAsked = hasAsked,
         askAgain = {
             if (!isAsking) {
                 hasAsked = true
@@ -489,9 +516,12 @@ private fun rememberCells(
 /**
  * The question in the middle of what the answers leave, the one before it over it, and the answers at the bottom. A page too
  * short for them scrolls.
+ *
+ * @param reserved the height the question leaves to the answers at least, where the page has it.
  */
 @Composable
 private fun QuestionPage(
+    reserved: Dp,
     before: @Composable () -> Unit,
     question: @Composable () -> Unit,
     after: @Composable () -> Unit,
@@ -503,7 +533,7 @@ private fun QuestionPage(
         val scroll = rememberScrollState()
         // Off where there is nothing to scroll, so that the finger is the swipe's.
         Box(Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)) {
-            QuestionLayout(height, before, question, after, answers)
+            QuestionLayout(height, reserved, before, question, after, answers)
         }
     }
 }
@@ -511,6 +541,7 @@ private fun QuestionPage(
 @Composable
 private fun QuestionLayout(
     height: Dp,
+    reserved: Dp,
     before: @Composable () -> Unit,
     question: @Composable () -> Unit,
     after: @Composable () -> Unit,
@@ -530,7 +561,7 @@ private fun QuestionLayout(
         val bottom = choices?.height ?: 0
         val total = maxOf(height.roundToPx(), top + middle + foot + bottom)
         // Equal shares over and under it, unless what stands there needs more.
-        val room = total - bottom
+        val room = total - reserved.roundToPx().coerceIn(bottom, maxOf(bottom, total - top - middle - foot))
         val askedAt = ((room - middle) / 2).coerceIn(top, maxOf(top, room - foot - middle))
         layout(constraints.maxWidth, total) {
             fun centred(width: Int) = (constraints.maxWidth - width) / 2

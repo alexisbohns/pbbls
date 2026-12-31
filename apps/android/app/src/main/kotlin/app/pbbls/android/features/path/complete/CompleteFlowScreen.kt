@@ -328,7 +328,7 @@ internal fun CompleteFlowContent(
                     state = uiState.sentence,
                     model = model,
                     withPeople = uiState.people.isNotEmpty(),
-                    title = stringResource(R.string.complete_cta),
+                    title = stringResource(R.string.complete_page_name),
                     name = uiState.momentName,
                     faces = { PeopleFaces(uiState.people.mapNotNull { id -> souls.firstOrNull { it.id == id } }) },
                     onBack = onBack,

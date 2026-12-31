@@ -13,6 +13,7 @@ import app.pbbls.android.core.data.stones.StonePictureJob
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sentence.SentenceModel
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
@@ -108,20 +109,27 @@ class CompleteFlowStoneTest {
             }
         }
         compose.waitForIdle()
-        compose.runOnIdle {
-            vm.machine().run {
-                pickDuration(3)
-                pickPolarity(1)
+        // Each question and each list is on screen in turn, in the flow that holds the stone.
+        listOf<SentenceModel.() -> Unit>(
+            { pickDuration(3) },
+            { pickPolarity(1) },
+            {
                 toggleEmotion("emotion-fear")
                 toggleEmotion("emotion-joy")
-                validate()
-                toggleDomain("d-1")
-            }
+            },
+            { openList() },
+            { validate() },
+            { toggleDomain("d-1") },
+            { openList() },
+            { closeList() },
+        ).forEach { step ->
+            compose.runOnIdle { vm.machine().step() }
+            compose.waitForIdle()
+            assertEquals("no stone before the end", emptyList<StonePictureJob>(), stones.asked)
         }
         val save = CompletableDeferred<Unit>()
         compose.runOnIdle {
             assertEquals("the birth is readied as soon as the feeling is known", 1, stones.awaitedBirths.size)
-            stones.asked.clear()
             writes.gate = save
             vm.complete()
         }
