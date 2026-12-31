@@ -19,16 +19,18 @@ fun changedPeople(
     now: List<String>,
 ): List<String> = mergePeople(now - (start - chosen.toSet()).toSet(), chosen - start.toSet())
 
+/** Whoever a choice that went from [start] to [chosen] adds or takes off. */
+fun touchedPeople(
+    start: List<String>,
+    chosen: List<String>,
+): Set<String> = (start - chosen.toSet()).toSet() + (chosen - start.toSet())
+
 /**
- * Where a choice now starts from, after a write of [sent] over [start] whose answer was lost and a read that says [now].
- * Whoever that write added or took off is as the read says; without this, taking them off again would be no change.
+ * Where a choice now starts from, after writes over [start] that added or took off [touched] and had no answer, and a read
+ * that says [now]. The touched ones are as the read says; without this, taking them off again would be no change.
  */
 fun settledPeople(
     start: List<String>,
-    sent: List<String>,
+    touched: Set<String>,
     now: List<String>,
-): List<String> {
-    val removed = start - sent.toSet()
-    val added = sent - start.toSet()
-    return start.filter { it !in removed || it in now } + added.filter { it in now }
-}
+): List<String> = start.filter { it !in touched || it in now } + now.filter { it in touched && it !in start }

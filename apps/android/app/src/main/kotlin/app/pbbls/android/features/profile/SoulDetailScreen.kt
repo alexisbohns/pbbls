@@ -196,8 +196,7 @@ fun SoulDetailContent(
                     SoulHeader(soul = state.soul, momentCount = state.moments.size)
                     if (state.moments.isEmpty()) {
                         ProfileEmptyState(
-                            title = stringResource(R.string.soul_detail_no_moments_title),
-                            message = stringResource(R.string.soul_detail_empty_message),
+                            title = stringResource(R.string.soul_detail_empty_message),
                         )
                     } else {
                         Column(

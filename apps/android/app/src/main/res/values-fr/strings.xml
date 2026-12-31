@@ -441,7 +441,6 @@
     <string name="souls_detail_placeholder">Choisissez une âme pour voir les pebbles que vous partagez.</string>
     <string name="soul_detail_empty_title">Pas encore de pebbles</string>
     <string name="soul_detail_empty_message">Aucun moment avec cette âme pour l\'instant.</string>
-    <string name="soul_detail_no_moments_title">Pas encore de moments</string>
     <string name="soul_detail_load_error">Impossible de charger les pebbles.</string>
     <string name="soul_edit_title">Modifier l\'âme</string>
     <string name="soul_form_glyph_choose">Touchez pour choisir</string>

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -116,9 +118,12 @@ class SoulChooserHostTest {
             return inner.createSoul(name)
         }
 
-        override suspend fun refreshSouls() {
+        override suspend fun refreshSouls(): Boolean {
+            // Read before the wait: what the server had when it was asked.
+            val asked = inner.soulsOnRefresh ?: inner.souls
             refresh.await()
-            inner.refreshSouls()
+            inner.soulsOnRefresh = asked
+            return inner.refreshSouls()
         }
     }
 
@@ -177,6 +182,52 @@ class SoulChooserHostTest {
         compose.onNodeWithText(str(R.string.souls_done_count, 2)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("s2", "s-web"), chosen)
+    }
+
+    @Test
+    fun `a refresh that fails takes nobody off the choice`() {
+        chosen = listOf("s2", "s-web")
+        refs.refreshFails = true
+        host()
+        openSheet()
+        compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
+        compose.onNodeWithText(str(R.string.souls_done_count, 3)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("s2", "s-web", "s1"), chosen)
+    }
+
+    @Test
+    fun `a person created here stays chosen when the opening refresh, read before them, answers after`() {
+        val slow = Slow(refs)
+        slow.refresh = CompletableDeferred()
+        slow.create.complete(Unit)
+        host(slow)
+        openSheet()
+        addAna()
+        slow.refresh.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(false, refs.souls.any { it.name == "Ana" })
+        compose.onNodeWithContentDescription(str(R.string.souls_remove_named, "Ana")).assertExists()
+        compose.onNodeWithText(str(R.string.souls_done_count, 2)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("s2", "soul-Ana"), chosen)
+    }
+
+    @Test
+    fun `Done tapped while the sheet is on its way out does nothing`() {
+        host()
+        openSheet()
+        compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(str(R.string.onboarding_back)).performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText(str(R.string.souls_done_count, 2)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(listOf("s2"), chosen)
+        compose.onAllNodesWithText(str(R.string.souls_done_count, 2)).assertCountEquals(0)
     }
 
     @Test

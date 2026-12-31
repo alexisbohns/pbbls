@@ -205,7 +205,7 @@ class WhoWasThereTest : AppUiTest() {
         openChooser()
         toggle("Léa")
         writes.losePeopleAnswer = true
-        writes.onPeople = { moments.moments = emptyMap() }
+        writes.onPeople = { moments.failMoment = IOException("offline") }
         onText(R.string.souls_done_count, 1).performClick()
         compose.waitForIdle()
         onText(R.string.moment_save_error_generic).assertIsDisplayed()
@@ -215,6 +215,7 @@ class WhoWasThereTest : AppUiTest() {
         compose.waitForIdle()
         row(string(R.string.souls_who_was_there)).assertDoesNotExist()
 
+        moments.failMoment = null
         moments.moments = mapOf("moment-1" to bare(lea))
         onText(R.string.profile_retry).performClick()
         compose.waitForIdle()

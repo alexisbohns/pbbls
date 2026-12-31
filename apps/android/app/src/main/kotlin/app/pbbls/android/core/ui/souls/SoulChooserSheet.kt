@@ -83,7 +83,7 @@ fun SoulChooserSheet(
 ) {
     val refs = LocalReferenceDataService.current
     val scope = rememberCoroutineScope()
-    // The cache may not know someone noted on another device: nobody loses their pill before the refresh has answered.
+    // The cache may not know someone noted on another device: nobody loses their pill until a refresh has brought the list.
     var isRefreshed by remember { mutableStateOf(false) }
     val state =
         rememberSoulChooserState(
@@ -99,13 +99,18 @@ fun SoulChooserSheet(
             confirmValueChange = { target -> target != SheetValue.Hidden || mayLeave },
         )
     val onCreate = rememberSoulCreate(state, refs, onAchievementCheck)
-    val hide: () -> Unit = { if (mayLeave) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
+    // From the first frame of any way out, Done rests: a write that failed then would have no sheet to say so on.
+    var isLeaving by remember { mutableStateOf(false) }
+    val hide: () -> Unit = {
+        if (mayLeave && !isLeaving) {
+            isLeaving = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        }
+    }
 
     SideEffect { state.isLocked = isSaving }
-    LaunchedEffect(Unit) {
-        refs.refreshSouls()
-        isRefreshed = true
-    }
+    // Again on an error: a person who is gone can only leave the choice once a refresh says so.
+    LaunchedEffect(error) { if (!isRefreshed) isRefreshed = refs.refreshSouls() }
     // The field and the keyboard need the height; a half sheet would leave them a sliver.
     LaunchedEffect(state.isSearching) { if (state.isSearching && startsPartial) sheetState.expand() }
 
@@ -132,7 +137,7 @@ fun SoulChooserSheet(
             loadFailed = refs.loadFailed,
             hapticsOn = hapticsOn,
             onBack = hide,
-            onDone = { onConfirm(state.selection) },
+            onDone = { if (!isLeaving && sheetState.targetValue != SheetValue.Hidden) onConfirm(state.selection) },
             onCreate = onCreate,
             onRetry = { scope.launch { refs.load() } },
             isSaving = isSaving,

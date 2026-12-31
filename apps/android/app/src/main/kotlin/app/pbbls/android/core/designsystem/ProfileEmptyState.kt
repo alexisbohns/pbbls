@@ -14,7 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * Centered title + hint for a surface with nothing to show — the iOS
+ * Centered title + optional hint for a surface with nothing to show — the iOS
  * `ContentUnavailableView` analog (text-only; the SF-symbol slot doesn't
  * carry enough meaning to justify porting per-screen artwork).
  */
@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ProfileEmptyState(
     title: String,
-    message: String,
+    message: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -37,11 +37,13 @@ internal fun ProfileEmptyState(
             color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        message?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

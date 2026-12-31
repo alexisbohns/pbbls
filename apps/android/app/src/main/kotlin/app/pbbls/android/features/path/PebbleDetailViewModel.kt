@@ -265,6 +265,12 @@ class PebbleDetailViewModel
         fun onResumed() {
             resumeCount += 1
             if (resumeCount > 1) {
+                // Complete closed on a write of the people that had no answer.
+                val id = momentId
+                if (id != null && pathChanges.takeUnsurePeople(id)) {
+                    onPeopleUnknown(id)
+                    return
+                }
                 // A local read, before the network one: a ✕ from Complete is on screen at once, and offline too.
                 detail?.let {
                     hasDraft = draftFor(it)

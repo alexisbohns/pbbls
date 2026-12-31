@@ -20,8 +20,8 @@ class MomentPeopleTest {
     @Test
     fun `after a lost write the choice starts from what the read says of it`() {
         val start = listOf("a")
-        val sent = listOf("b")
-        assertEquals("landed", listOf("b"), settledPeople(start, sent, now = listOf("b", "x")))
-        assertEquals("did not land", listOf("a"), settledPeople(start, sent, now = listOf("a", "x")))
+        val touched = touchedPeople(start, chosen = listOf("b"))
+        assertEquals("landed", listOf("b"), settledPeople(start, touched, now = listOf("b", "x")))
+        assertEquals("did not land", listOf("a"), settledPeople(start, touched, now = listOf("a", "x")))
     }
 }

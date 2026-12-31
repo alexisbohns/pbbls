@@ -101,10 +101,16 @@ class SoulChooserState(
                     }
             }
 
-    /** A fresh fetch: a chosen soul that is gone costs a pill, not a `soul_not_owned`. */
+    /** Whoever was created here. */
+    private val created = mutableListOf<SoulWithGlyph>()
+
+    /**
+     * A fresh fetch: a chosen soul that is gone costs a pill, not a `soul_not_owned`. Never one [created] here: the fetch
+     * may have been read before them.
+     */
     fun replaceSouls(fresh: List<SoulWithGlyph>) {
-        souls = fresh
         val known = fresh.mapTo(HashSet()) { it.id }
+        souls = fresh + created.filter { known.add(it.id) }
         selection = selection.filter { it in known }
     }
 
@@ -117,6 +123,7 @@ class SoulChooserState(
     }
 
     fun didCreate(soul: SoulWithGlyph) {
+        created += soul
         if (souls.none { it.id == soul.id }) souls = souls + soul
         if (mode is SoulChooserMode.Pick && soul.id !in selection) selection = selection + soul.id
         closeSearch()

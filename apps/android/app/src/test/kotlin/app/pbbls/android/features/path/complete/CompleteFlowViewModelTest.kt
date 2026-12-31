@@ -22,6 +22,7 @@ import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
@@ -79,6 +80,7 @@ class CompleteFlowViewModelTest {
         val achievements = FakeAchievementsService()
         val supabase = FakeSupabaseService(session = testSession("user-1"))
         val focusRequests = PathFocusRequests()
+        val pathChanges = PathChanges()
         val memory = FakeRecordFlowMemory()
 
         /** What a probe of a photo's bounds answers, by the thumb's url (which the provider below makes the storage prefix). */
@@ -120,6 +122,7 @@ class CompleteFlowViewModelTest {
                 memory = memory,
                 snapAspect = snapAspect,
                 palettes = fakeEmotionPaletteService(),
+                pathChanges = pathChanges,
             )
 
         val viewModel = newViewModel()
@@ -2155,5 +2158,115 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             assertTrue(h.write.people.isEmpty())
             assertEquals(listOf("s-lea"), h.souls)
+        }
+
+    @Test
+    fun `a changed choice is not written from the start read when the fresh one fails, an unchanged one still makes the pebble`() =
+        runTest {
+            val h = harness()
+            h.momentWith(lea)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.machine().toggleSoul("s-tom")
+            h.read.failMoment = java.io.IOException("offline")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertTrue(h.write.order.isEmpty())
+            assertEquals(R.string.complete_partial_failure, h.viewModel.uiState.value.flow.errorRes)
+            assertEquals(listOf("s-lea", "s-tom"), h.souls)
+
+            h.viewModel.machine().toggleSoul("s-tom")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(listOf("pebble"), h.write.order)
+        }
+
+    @Test
+    fun `a refresh that fails takes nobody off the choice`() =
+        runTest {
+            val h = harness()
+            h.momentWith()
+            h.refs.souls = listOf(UiFixtures.soul(id = "s-lea", name = "Léa"))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.machine().setSouls(listOf("s-lea", "s-web"))
+            h.refs.refreshFails = true
+            h.write.failOnPeople = postgrestException("soul_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(listOf("s-lea", "s-web"), h.souls)
+            assertTrue(h.write.completed.isEmpty())
+        }
+
+    @Test
+    fun `a lost write may still land, so undoing the pick is written though the read shows the old list`() =
+        runTest {
+            val h = harness()
+            h.momentWith(lea)
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.machine().toggleSoul("s-tom")
+            h.write.losePeopleAnswer = true
+            h.viewModel.complete()
+            advanceUntilIdle()
+            h.viewModel.machine().toggleSoul("s-tom")
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals("m-1" to listOf("s-lea"), h.write.people.last())
+            assertEquals(listOf("people", "people", "pebble"), h.write.order)
+        }
+
+    @Test
+    fun `left after a lost answer, the page underneath is told its people are unsure, and not once they are written`() =
+        runTest {
+            for (retries in listOf(false, true)) {
+                val h = harness()
+                h.momentWith(lea)
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                h.answerEverything()
+                h.viewModel.machine().toggleSoul("s-tom")
+                h.write.losePeopleAnswer = true
+                h.viewModel.complete()
+                advanceUntilIdle()
+                if (retries) h.viewModel.complete() else h.viewModel.onClose()
+                advanceUntilIdle()
+                assertEquals("retried: $retries", !retries, h.pathChanges.takeUnsurePeople("m-1"))
+            }
+        }
+
+    @Test
+    fun `after a lost answer, someone noted elsewhere before it is not taken for a pick made here`() =
+        runTest {
+            val zoe = SoulRef("s-zoe", "Zoé")
+            for (landed in listOf(true, false)) {
+                val h = harness()
+                h.momentWith(lea)
+                h.viewModel.start("m-1")
+                advanceUntilIdle()
+                h.answerEverything()
+                h.viewModel.machine().toggleSoul("s-tom")
+                h.momentWith(lea, zoe)
+                h.write.losePeopleAnswer = true
+                h.viewModel.complete()
+                advanceUntilIdle()
+
+                if (landed) h.momentWith(lea, tom, zoe)
+                h.viewModel.complete()
+                advanceUntilIdle()
+                assertEquals("landed $landed", 2, h.write.people.size)
+                assertEquals(
+                    "landed $landed",
+                    setOf("s-lea", "s-tom", "s-zoe"),
+                    h.write.people
+                        .last()
+                        .second
+                        .toSet(),
+                )
+                assertEquals(1, h.write.completed.size)
+            }
         }
 }

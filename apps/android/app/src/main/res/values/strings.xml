@@ -436,7 +436,6 @@
     <string name="souls_detail_placeholder">Pick a soul to see the pebbles you share.</string>
     <string name="soul_detail_empty_title">No pebbles yet</string>
     <string name="soul_detail_empty_message">No moments with this soul yet.</string>
-    <string name="soul_detail_no_moments_title">No moments yet</string>
     <string name="soul_detail_load_error">Couldn\'t load pebbles.</string>
     <string name="soul_edit_title">Edit soul</string>
     <string name="soul_form_glyph_choose">Tap to choose</string>

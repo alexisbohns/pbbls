@@ -1523,4 +1523,22 @@ class PebbleDetailViewModelTest {
             assertEquals("u/b", rig.choice!!.snapshot.photoPath)
             assertEquals(200f / 300, rig.choice!!.snapshot.photoRatio)
         }
+
+    /** Complete closed on a write of the people that had no answer (#1915). */
+    @Test
+    fun `back on a page whose people are unsure, it loads afresh rather than show the old list`() =
+        runTest {
+            val rig = cardRig()
+            rig.viewModel.onResumed()
+            rig.changes.peopleAreUnsure("moment-1")
+            rig.read.failMoment = java.io.IOException("offline")
+            rig.viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(PebbleDetailUiState.Error, rig.viewModel.uiState.value)
+
+            rig.read.failMoment = null
+            rig.viewModel.retry()
+            advanceUntilIdle()
+            assertTrue(rig.viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
 }

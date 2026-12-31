@@ -33,10 +33,12 @@ import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.changedPeople
 import app.pbbls.android.core.model.mergePeople
 import app.pbbls.android.core.model.settledPeople
+import app.pbbls.android.core.model.touchedPeople
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
+import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
@@ -142,6 +144,7 @@ class CompleteFlowViewModel
         private val memory: RecordFlowMemorying,
         private val snapAspect: SnapAspectCache,
         private val palettes: EmotionPaletteService,
+        private val pathChanges: PathChanges,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CompleteFlowEffect>(viewModelScope)
         val effects: Flow<CompleteFlowEffect> = effectsOut.flow
@@ -174,8 +177,8 @@ class CompleteFlowViewModel
          */
         private var momentPeople: List<String>? = null
 
-        /** The set a write sent without hearing back: the moment is read again before another is built. */
-        private var lostPeople: List<String>? = null
+        /** Whoever a write without an answer added or took off: it may still land, so until one is answered the set is written. */
+        private var unsurePeople: Set<String> = emptySet()
 
         /**
          * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
@@ -603,46 +606,55 @@ class CompleteFlowViewModel
         /**
          * Writes the people the Life step holds, when they are not the moment's already; false when that failed, and then
          * nothing may be completed. The pebble itself never carries them. [fresh] is the moment's people read just now, null
-         * when that failed: what is known from the start then stands in, unless an earlier write had no answer.
+         * when that failed: a changed set is then not written, since `set_moment_souls` would erase whoever was noted since.
          */
         private suspend fun writePeople(
             id: String,
             fresh: List<String>?,
         ): Boolean {
             val chosen = model.answers.soulIds
-            val lost = lostPeople
-            val now = fresh ?: momentPeople.takeIf { lost == null }
-            if (now == null) {
-                // Nobody to add, and the server keeps whoever is there. Otherwise the whole set cannot be told: write nothing.
-                if (chosen.isEmpty() && lost == null) return true
+            val isSure = unsurePeople.isEmpty()
+            if (fresh == null) {
+                if (isSure && chosen.toSet() == momentPeople.orEmpty().toSet()) return true
                 Log.w(TAG, "the moment's people could not be read; nothing is written")
                 model.fail(R.string.complete_partial_failure)
                 flushNow()
                 return false
             }
-            val start = if (lost == null) momentPeople.orEmpty() else settledPeople(momentPeople.orEmpty(), lost, now)
+            val start = settledPeople(momentPeople.orEmpty(), unsurePeople, fresh)
             momentPeople = start
-            lostPeople = null
-            val people = changedPeople(start, chosen, now)
-            if (people.toSet() != now.toSet()) {
+            val people = changedPeople(start, chosen, fresh)
+            if (!isSure || people.toSet() != fresh.toSet()) {
                 runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
-                    Log.e(TAG, "set_moment_souls failed", it)
-                    val error = it.toDataError()
-                    if (!error.storedNothing()) lostPeople = people
-                    // The server refused the whole set over someone who no longer exists: without them, the next try passes.
-                    if (error == DataError.Conflict("soul_not_owned")) {
-                        refs.refreshSouls()
-                        val known = refs.souls.map { soul -> soul.id }.toSet()
-                        if (refs.hasLoaded) model.settleSouls(model.answers.soulIds.filter { soul -> soul in known })
-                    }
-                    model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
-                    flushNow()
+                    onPeopleFailed(id, touchedPeople(start, chosen), it)
                     return false
                 }
             }
+            unsurePeople = emptySet()
+            pathChanges.peopleAreSettled(id)
             momentPeople = people
             model.settleSouls(people)
             return true
+        }
+
+        private suspend fun onPeopleFailed(
+            id: String,
+            touched: Set<String>,
+            failure: Throwable,
+        ) {
+            Log.e(TAG, "set_moment_souls failed", failure)
+            val error = failure.toDataError()
+            if (!error.storedNothing()) {
+                unsurePeople = unsurePeople + touched
+                pathChanges.peopleAreUnsure(id)
+            }
+            // The server refused the whole set over someone who no longer exists: without them, the next try passes.
+            if (error == DataError.Conflict("soul_not_owned") && refs.refreshSouls()) {
+                val known = refs.souls.map { it.id }.toSet()
+                model.settleSouls(model.answers.soulIds.filter { it in known })
+            }
+            model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
+            flushNow()
         }
 
         fun complete() {

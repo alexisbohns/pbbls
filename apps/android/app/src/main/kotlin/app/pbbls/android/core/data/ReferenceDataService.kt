@@ -32,7 +32,8 @@ interface ReferenceDataServicing {
 
     suspend fun load()
 
-    suspend fun refreshSouls()
+    /** Whether [souls] is what the server has now; on a failure it stays the older list. */
+    suspend fun refreshSouls(): Boolean
 
     suspend fun refreshCollections()
 
@@ -88,13 +89,14 @@ class ReferenceDataService
             }
         }
 
-        override suspend fun refreshSouls() {
+        override suspend fun refreshSouls(): Boolean =
             try {
                 souls = fetchSouls()
+                true
             } catch (e: Exception) {
                 Log.e(TAG, "souls refresh failed", e)
+                false
             }
-        }
 
         override suspend fun refreshCollections() {
             try {

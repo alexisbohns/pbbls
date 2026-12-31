@@ -53,6 +53,21 @@ class PathChanges
 
         val changes: SharedFlow<PathChange> = _changes.asSharedFlow()
 
+        private val unsurePeople = mutableSetOf<String>()
+
+        /** A write of [momentId]'s people had no answer: a page under this one must not go on showing its old list. */
+        fun peopleAreUnsure(momentId: String) {
+            unsurePeople += momentId
+        }
+
+        /** A write of them was answered. */
+        fun peopleAreSettled(momentId: String) {
+            unsurePeople -= momentId
+        }
+
+        /** Whether [momentId]'s people were left unsure, told once. */
+        fun takeUnsurePeople(momentId: String): Boolean = unsurePeople.remove(momentId)
+
         fun send(change: PathChange) {
             _changes.tryEmit(change)
         }

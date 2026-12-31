@@ -41,9 +41,13 @@ class FakeMomentReadService(
     /** Parks `loadMoment` until completed, to prove what waits for its answer. */
     var momentGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
+    /** Fails every `loadMoment` while set: no answer, unlike a moment that is not there. */
+    var failMoment: Exception? = null
+
     override suspend fun loadMoment(momentId: String): MomentDetail {
         loadedMomentIds += momentId
         momentGate?.await()
+        failMoment?.let { throw it }
         armed.fire()
         return moments[momentId] ?: throw NoSuchElementException(momentId)
     }

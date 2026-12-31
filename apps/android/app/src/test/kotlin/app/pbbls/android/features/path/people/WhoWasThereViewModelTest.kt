@@ -28,6 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 class WhoWasThereViewModelTest {
     @get:Rule
@@ -50,6 +51,12 @@ class WhoWasThereViewModelTest {
         val achievements = FakeAchievementsService()
         val karma = KarmaNotificationService(scope)
         val viewModel = fakeWhoWasThere(reads, writes, refs, snapshots, karma, achievements)
+
+        /** The page shows [detail], and the server has it so. */
+        fun open(detail: MomentDetail) {
+            reads.moments = mapOf(detail.id to detail)
+            viewModel.open(detail)
+        }
     }
 
     private fun moment(
@@ -61,7 +68,7 @@ class WhoWasThereViewModelTest {
     fun `the same people, in any order, write nothing`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.viewModel.open(moment(lea, tom))
+            h.open(moment(lea, tom))
             h.viewModel.save(listOf("s-tom", "s-lea"))
             advanceUntilIdle()
             assertTrue(h.writes.people.isEmpty())
@@ -72,10 +79,10 @@ class WhoWasThereViewModelTest {
     fun `a set can end empty, and nobody is left out for want of a cached name`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.viewModel.open(moment(lea))
+            h.open(moment(lea))
             h.viewModel.save(emptyList())
             advanceUntilIdle()
-            h.viewModel.open(moment(SoulRef("s-web", "Zoé"), lea))
+            h.open(moment(SoulRef("s-web", "Zoé"), lea))
             h.viewModel.save(listOf("s-web", "s-lea", "s-tom"))
             advanceUntilIdle()
             assertEquals(listOf(emptyList(), listOf("s-lea", "s-tom", "s-web")), h.writes.people.map { it.second })
@@ -86,7 +93,7 @@ class WhoWasThereViewModelTest {
         runTest {
             val h = Harness(backgroundScope)
             h.writes.gate = CompletableDeferred()
-            h.viewModel.open(moment())
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
@@ -104,7 +111,7 @@ class WhoWasThereViewModelTest {
             val h = Harness(backgroundScope)
             h.writes.karmaTotalBefore = 1
             h.writes.karmaTotalAfter = 4
-            h.viewModel.open(moment(pebble = UiFixtures.momentPebble()))
+            h.open(moment(pebble = UiFixtures.momentPebble()))
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             assertEquals(1, h.achievements.fireCheckCount)
@@ -115,7 +122,7 @@ class WhoWasThereViewModelTest {
     fun `a bare moment checks nothing and reads no karma`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.viewModel.open(moment())
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             assertEquals(1, h.writes.people.size)
@@ -128,7 +135,7 @@ class WhoWasThereViewModelTest {
         runTest {
             val h = Harness(backgroundScope)
             h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea", "s-other")))
-            h.viewModel.open(moment(lea))
+            h.open(moment(lea))
             h.viewModel.save(emptyList())
             advanceUntilIdle()
             assertEquals(CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-other")), h.snapshots.stored["moment-1"]?.second)
@@ -140,7 +147,7 @@ class WhoWasThereViewModelTest {
             val h = Harness(backgroundScope)
             val effects = recordEffects(h.viewModel.effects)
             h.writes.failOnPeople = postgrestException("moment_not_found", sqlState = "P0002", status = HttpStatusCode.NotFound)
-            h.viewModel.open(moment())
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             assertNull(h.viewModel.sheet.value)
@@ -157,7 +164,7 @@ class WhoWasThereViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             h.writes.losePeopleAnswer = true
             h.writes.onPeople = { h.reads.moments = mapOf("moment-1" to moment(lea)) }
-            h.viewModel.open(moment())
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             assertNull(h.viewModel.sheet.value)
@@ -172,7 +179,8 @@ class WhoWasThereViewModelTest {
             val h = Harness(backgroundScope)
             val effects = recordEffects(h.viewModel.effects)
             h.writes.losePeopleAnswer = true
-            h.viewModel.open(moment())
+            h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             h.viewModel.save(listOf("s-tom"))
@@ -203,9 +211,11 @@ class WhoWasThereViewModelTest {
             val h = Harness(backgroundScope)
             val zoe = SoulRef("s-zoe", "Zoé")
             h.writes.losePeopleAnswer = true
-            h.viewModel.open(moment())
+            h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
+            h.open(moment())
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
+            h.reads.failMoment = null
             // It had landed, and someone else was noted since.
             h.reads.moments = mapOf("moment-1" to moment(lea, zoe))
             h.viewModel.save(listOf("s-tom"))
@@ -225,14 +235,147 @@ class WhoWasThereViewModelTest {
         runTest {
             val h = Harness(backgroundScope)
             h.writes.losePeopleAnswer = true
-            h.viewModel.open(moment(tom))
+            h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
+            h.open(moment(tom))
             h.viewModel.save(listOf("s-tom", "s-lea"))
             advanceUntilIdle()
+            h.reads.failMoment = null
             // It had landed: the server still holds Léa.
             h.reads.moments = mapOf("moment-1" to moment(lea, tom))
             h.viewModel.save(listOf("s-tom"))
             advanceUntilIdle()
             assertEquals(listOf(listOf("s-lea", "s-tom"), listOf("s-tom")), h.writes.people.map { it.second })
             assertNull(h.viewModel.sheet.value)
+        }
+
+    // --- the page may be old ---
+
+    @Test
+    fun `someone noted elsewhere after the page was read stays, and the page then shows them`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            val zoe = SoulRef("s-zoe", "Zoé")
+            h.open(moment(tom))
+            h.reads.moments = mapOf("moment-1" to moment(tom, zoe))
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            assertEquals(listOf(listOf("s-lea", "s-tom", "s-zoe")), h.writes.people.map { it.second })
+            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(lea, tom, zoe))), effects.values)
+            effects.stop()
+        }
+
+    @Test
+    fun `when the people cannot be read nothing is written, the choice is kept and the next Done tries again`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.open(moment(tom))
+            h.reads.failMoment = IOException("offline")
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            assertTrue(h.writes.people.isEmpty())
+            assertNotNull(
+                h.viewModel.sheet.value
+                    ?.errorRes,
+            )
+            assertEquals(
+                false,
+                h.viewModel.sheet.value
+                    ?.isSaving,
+            )
+
+            h.reads.failMoment = null
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            assertEquals(listOf(listOf("s-lea", "s-tom")), h.writes.people.map { it.second })
+        }
+
+    @Test
+    fun `a moment that is not there any more when it is read closes the sheet`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.open(moment())
+            h.reads.moments = emptyMap()
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertTrue(h.writes.people.isEmpty())
+            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.MomentGone("moment-1")), effects.values)
+            effects.stop()
+        }
+
+    @Test
+    fun `a lost write may still land after a read that shows the old list, so Done with that list writes it`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.writes.losePeopleAnswer = true
+            h.open(moment(tom))
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            assertNotNull(
+                h.viewModel.sheet.value
+                    ?.errorRes,
+            )
+            h.viewModel.save(listOf("s-tom"))
+            advanceUntilIdle()
+            assertEquals(
+                listOf("s-tom"),
+                h.writes.people
+                    .last()
+                    .second,
+            )
+            assertEquals(2, h.writes.people.size)
+            assertNull(h.viewModel.sheet.value)
+        }
+
+    @Test
+    fun `someone the cache lost is named after a refresh, not left blank`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.refs.soulsOnRefresh = h.refs.souls + UiFixtures.soul(id = "s-ana", name = "Ana")
+            h.open(moment())
+            h.viewModel.save(listOf("s-ana"))
+            advanceUntilIdle()
+            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(SoulRef("s-ana", "Ana")))), effects.values)
+            effects.stop()
+        }
+
+    @Test
+    fun `after a lost answer, someone noted elsewhere before it is not taken for a pick made here`() =
+        runTest {
+            val zoe = SoulRef("s-zoe", "Zoé")
+            for (landed in listOf(true, false)) {
+                for (isReadAtOnce in listOf(true, false)) {
+                    // Landed and read at once is saved there and then: the case above.
+                    if (landed && isReadAtOnce) continue
+                    val h = Harness(backgroundScope)
+                    h.open(moment(tom))
+                    h.reads.moments = mapOf("moment-1" to moment(tom, zoe))
+                    h.writes.losePeopleAnswer = true
+                    h.writes.onPeople = { if (!isReadAtOnce) h.reads.failMoment = IOException("offline") }
+                    h.viewModel.save(listOf("s-tom", "s-lea"))
+                    advanceUntilIdle()
+                    assertNotNull(
+                        h.viewModel.sheet.value
+                            ?.errorRes,
+                    )
+
+                    h.reads.failMoment = null
+                    h.writes.onPeople = {}
+                    if (landed) h.reads.moments = mapOf("moment-1" to moment(lea, tom, zoe))
+                    h.viewModel.save(listOf("s-tom", "s-lea"))
+                    advanceUntilIdle()
+                    val case = "landed $landed, read at once $isReadAtOnce"
+                    assertEquals(case, 2, h.writes.people.size)
+                    assertEquals(
+                        case,
+                        listOf("s-lea", "s-tom", "s-zoe"),
+                        h.writes.people
+                            .last()
+                            .second,
+                    )
+                }
+            }
         }
 }
