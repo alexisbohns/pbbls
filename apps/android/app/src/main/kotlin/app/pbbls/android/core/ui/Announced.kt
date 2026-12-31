@@ -49,8 +49,8 @@ internal data class Failure(
     /** It stands, and does not show for now: said when it does, unless it was already. */
     val isHidden: Boolean = false,
 ) {
-    /** What is remembered of one that was said. */
-    val mark: String get() = "$times $text"
+    /** What is remembered of one that was said: it goes to saved state, where nobody's name may. */
+    val mark: String get() = "$times ${text.hashCode()}"
 }
 
 @Composable
