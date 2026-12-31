@@ -253,10 +253,44 @@ final class KeptModel: Identifiable {
         await share(audience.sharing, names: audience.names(of: audience.pick.people))
     }
 
-    /// Asks again for what was refused, and for nobody else.
+    /// Asks again for what was refused, and for nobody else. When the line could not
+    /// name everyone, this tap only finds who they are, and the next one shares.
     func retryShare() async {
         guard !isBusy, let pending, pending.failure == .refused else { return }
+        guard !pending.missesAName else { return await nameEveryone() }
         await share(pending.sharing, names: pending.names)
+    }
+
+    private func nameEveryone() async {
+        isSharing = true
+        defer { isSharing = false }
+        problem = nil
+        let reading = beginReading()
+        async let people: Void = audience.loadPeople()
+        let fresh = try? await fetch()
+        await people
+        guard let fresh, !audience.peopleFailed, let connections = audience.connections else { return cannotOpen() }
+        land(fresh, reading)
+        // The read may have found it shared.
+        guard let pending, pending.failure == .refused else { return }
+        let asked = pending.sharing
+        let left = MomentSharing(level: asked.level,
+                                 connectionIds: asked.connectionIds.intersection(connections.map(\.id)),
+                                 photosShared: asked.photosShared)
+        keepRefused(left, asked: asked, names: audience.names(among: left, otherwise: pending.names))
+    }
+
+    /// What a Retry may still ask for, or that nobody is left to ask for.
+    private func keepRefused(_ left: MomentSharing, asked: MomentSharing, names: [String]) {
+        guard left.isShared else {
+            pendings.saved(.onlyMe, for: id)
+            // swiftlint:disable:next line_length
+            note = String(localized: "Your moment is kept, for you only. Nobody you picked is still connected with you.")
+            return
+        }
+        let someoneLeft = left.connectionIds != asked.connectionIds
+        note = someoneLeft ? String(localized: "Someone you picked is no longer a connection.") : nil
+        pendings.set(.init(sharing: left, failure: .refused, names: names), for: id)
     }
 
     private func share(_ asked: MomentSharing, names: [String]) async {
@@ -280,16 +314,9 @@ final class KeptModel: Identifiable {
             note = nil
             audience.rememberPhotoAnswer()
         case .keptShareRefused(_, let left):
-            if left.isShared {
-                let someoneLeft = outcome?.lostSomeone(from: asked) == true
-                note = someoneLeft ? String(localized: "Someone you picked is no longer a connection.") : nil
-                let names = someoneLeft ? audience.names(among: left, otherwise: names) : names
-                pendings.set(.init(sharing: left, failure: .refused, names: names), for: id)
-            } else {
-                pendings.saved(.onlyMe, for: id)
-                // swiftlint:disable:next line_length
-                note = String(localized: "Your moment is kept, for you only. Nobody you picked is still connected with you.")
-            }
+            let someoneLeft = left.connectionIds != asked.connectionIds
+            keepRefused(left, asked: asked,
+                        names: someoneLeft ? audience.names(among: left, otherwise: names) : names)
             // Last: the names above are of people it takes off the row.
             await audience.refused(without: asked.connectionIds.subtracting(left.connectionIds))
         case let .keptShareUnchecked(_, sharing):

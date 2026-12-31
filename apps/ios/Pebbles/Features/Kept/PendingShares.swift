@@ -24,6 +24,9 @@ final class PendingShares {
         /// Whom it is for, in the order picked.
         var names: [String]
 
+        /// Three people, all named, are counted by design: that is not a missing name.
+        var missesAName: Bool { sharing.level == .people && names.count < sharing.connectionIds.count }
+
         /// "Kept for you. Léa can't see it yet", or that it could not be checked.
         var message: String {
             guard failure == .refused else { return unansweredShareMessage }

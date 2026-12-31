@@ -84,6 +84,46 @@ struct VoiceRecorderSheetModelTests {
         #expect(rig.kept.first.map { FileManager.default.fileExists(atPath: $0.fileURL.path) } == true)
     }
 
+    /// The view is told of a stop at its next update: these never tell it.
+    @Test("a stopped take is kept though its sheet is cancelled or gone before the view knew", arguments: [1, 2])
+    func keptBeforeTheViewKnows(closings: Int) async {
+        let rig = Rig(keepsOnStop: true)
+        rig.capture.endMs = 5_000
+        rig.model.machine.send(.record)
+        await waitUntil { rig.recorderClock.sleeperCount == 1 }
+        rig.model.machine.send(.stop)
+        for _ in 0..<closings { rig.model.cancel() }
+        #expect(rig.kept.count == 1 && rig.cancelCalls == 0)
+        #expect(rig.kept.first.map { FileManager.default.fileExists(atPath: $0.fileURL.path) } == true)
+    }
+
+    @Test("an interruption, or the app leaving the screen, hands the take over at once: no view is updated there")
+    func keptOnInterruption() async {
+        let rig = Rig(keepsOnStop: true)
+        rig.capture.endMs = 3_000
+        rig.model.machine.send(.record)
+        await waitUntil { rig.recorderClock.sleeperCount == 1 }
+        rig.capture.interrupt()
+        #expect(rig.kept.map(\.durationMs) == [3_000])
+        rig.model.cancel()
+        #expect(rig.kept.count == 1 && rig.cancelCalls == 0)
+    }
+
+    @Test("the 60 s cap hands the take over by itself")
+    func keptAtTheCap() async {
+        let rig = Rig(keepsOnStop: true)
+        rig.capture.endMs = 60_000
+        rig.model.machine.send(.record)
+        for _ in 1...60 {
+            await waitUntil { rig.recorderClock.sleeperCount == 1 }
+            rig.recorderClock.advance(by: .seconds(1))
+        }
+        await waitUntil { rig.recorder.state != .recording }
+        #expect(rig.kept.map(\.durationMs) == [60_000])
+        rig.model.cancel()
+        #expect(rig.kept.count == 1 && rig.cancelCalls == 0)
+    }
+
     @Test("a recording under one second is thrown away, and the recorder stays")
     func tooShort() async {
         let rig = Rig(keepsOnStop: true)

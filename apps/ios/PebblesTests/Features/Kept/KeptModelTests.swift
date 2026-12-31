@@ -318,6 +318,113 @@ struct KeptModelTests: KeepFixtures {
         #expect(rig.model.note == nil)
     }
 
+    @Test("Retry with someone unnamed first reads who they are and shares nothing; the next one shares")
+    func retryNamesEveryoneFirst() async throws {
+        let rig = try await photoPage()
+        let asked = MomentSharing(level: .people, connectionIds: [Self.lea, Self.tom], photosShared: true)
+        // As another page leaves it: refused, with no name.
+        rig.pendings.set(.init(sharing: asked, failure: .refused, names: []), for: rig.id)
+        rig.server.readsFail = true
+        await rig.model.retryShare()
+        #expect(rig.server.shares.isEmpty && rig.model.pending?.names == [] && rig.model.problem != nil)
+        rig.server.readsFail = false
+        await rig.model.retryShare()
+        #expect(rig.server.shares.isEmpty && rig.model.pending?.names == ["Léa", "Tom"] && rig.model.problem == nil)
+        await rig.model.retryShare()
+        #expect(rig.server.shares.map(\.sharing) == [asked] && rig.model.pending == nil)
+    }
+
+    @Test("that read finds someone no longer connected off the Retry, or the moment shared already")
+    func retryReadsFirst() async throws {
+        let rig = try await photoPage()
+        rig.server.connections = [Self.tom]
+        rig.pendings.set(.init(sharing: people(Self.lea, Self.tom), failure: .refused, names: ["Tom"]), for: rig.id)
+        await rig.model.retryShare()
+        #expect(rig.server.shares.isEmpty && rig.model.pending?.sharing == people(Self.tom))
+        #expect(rig.model.pending?.names == ["Tom"] && rig.model.note != nil)
+        rig.server.connections = []
+        rig.pendings.set(.init(sharing: people(Self.lea), failure: .refused, names: []), for: rig.id)
+        await rig.model.retryShare()
+        #expect(rig.server.shares.isEmpty && rig.model.pending == nil && rig.model.isAtMe && rig.model.note != nil)
+
+        let shared = try await photoPage()
+        _ = await shared.server.flow().share(shared.id, people(Self.lea))
+        shared.pendings.set(.init(sharing: people(Self.lea), failure: .refused, names: []), for: shared.id)
+        await shared.model.retryShare()
+        #expect(shared.server.shares.count == 1 && shared.model.pending == nil && shared.model.sharing?.isShared == true)
+    }
+
+    @Test("three people all named are counted by design: the Retry shares at once")
+    func retryCountedByDesign() async throws {
+        let rig = try await photoPage()
+        let ana = UUID()
+        rig.server.connections.append(ana)
+        rig.pendings.set(.init(sharing: people(Self.lea, Self.tom, ana), failure: .refused,
+                               names: ["Léa", "Tom", "Ana"]), for: rig.id)
+        await rig.model.retryShare()
+        #expect(rig.server.shares.count == 1)
+    }
+
+    @Test("Retry sends exactly what was refused, the photo's answer included")
+    func retrySendsWhatWasRefused() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        // Not the usual answer.
+        rig.model.audience.photo.pick(false)
+        rig.server.shareFaults = [.refused("not_authorized")]
+        await rig.model.show()
+        rig.model.audience.photo.pick(true)
+        await rig.model.retryShare()
+        #expect(rig.server.shares.map(\.sharing) == [people(Self.lea), people(Self.lea)])
+    }
+
+    @Test("Show sends the photo's answer that was on screen at the tap")
+    func showSendsTheAnswerAtTheTap() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        rig.server.onSave = { rig.model.audience.photo.pick(false) }
+        await rig.model.show()
+        #expect(rig.server.shares.map(\.sharing.photosShared) == [true])
+    }
+
+    @Test("after a lost answer nobody is named, while the moment is read again included")
+    func namesNobodyWhileReading() async throws {
+        let rig = try await shown(.lostAnswer)
+        #expect(rig.model.sharing == nil)
+        var during: MomentSharing? = .onlyMe
+        rig.server.beforeAnswer = { during = rig.model.sharing }
+        await rig.model.checkSharing()
+        #expect(during == nil && rig.model.sharing?.connectionIds == [Self.lea])
+    }
+
+    @Test("while a sharing is being sent, Done does nothing, and its refusal is seen")
+    func doneWaitsForTheSharing() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        rig.server.shareFaults = [.refused("not_authorized")]
+        var left: [KeptModel.Opening?] = []
+        rig.server.duringSave = { left.append(await rig.model.go(.done)) }
+        var wasBusy = false
+        rig.server.onShare = { wasBusy = rig.model.isBusy }
+        await rig.model.show()
+        #expect(left == [nil] && wasBusy && rig.model.pending?.failure == .refused)
+    }
+
+    @Test("a failed save keeps the page, while the first read is still running included",
+          arguments: [KeptModel.Way.done, .people, .pebble, .sharing])
+    func failedSaveDuringTheFirstRead(way: KeptModel.Way) async throws {
+        let rig = try await photoPage()
+        rig.model.edit(words: "Cold.")
+        rig.server.faults = [.neverArrived]
+        var stayed = false
+        rig.server.beforeAnswer = { stayed = await rig.model.go(way) == nil }
+        await rig.model.read()
+        #expect(stayed && rig.model.fields.failure != nil && rig.model.fields.draft.words == "Cold.")
+    }
+
     @Test("nobody left: it stays with the person, and nothing is left to retry")
     func nobodyLeft() async throws {
         let rig = try await photoPage()

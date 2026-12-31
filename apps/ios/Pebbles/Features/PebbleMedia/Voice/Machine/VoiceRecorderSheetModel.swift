@@ -56,6 +56,9 @@ final class VoiceRecorderSheetModel {
             onRetryUpload: {},
             onFirstPlay: { [weak self] in self?.playTake() }
         )
+        if keepsOnStop {
+            recorder.onFinished = { [weak self] in self?.keep() }
+        }
     }
 
     // MARK: - Reading
@@ -84,10 +87,8 @@ final class VoiceRecorderSheetModel {
             loadedFile = nil
             return
         }
-        if keepsOnStop {
-            keep()
-            return
-        }
+        // Handed over already.
+        guard !keepsOnStop else { return }
         guard loadedFile != take.fileURL else { return }
         loadedFile = take.fileURL
         player.load(local: take.fileURL)
