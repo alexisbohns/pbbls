@@ -280,7 +280,7 @@ struct TagString: Shape {
         let t = layout.tag.width / 100
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: eyelet.x + flip * x * t, y: eyelet.y + y * t) }
         // The apex sits a string's thickness under the object's top.
-        let apexY = layout.tag.minY - TagAssembly.loopRise + 1.6 * t
+        let apexY = layout.tag.minY - (TagAssembly.loopRise - 1.6) * t
         let start = at(-1.3, -0.6)
         let end = at(1.4, -0.9)
         let apex = CGPoint(x: eyelet.x - flip * 1.5 * t, y: apexY)
