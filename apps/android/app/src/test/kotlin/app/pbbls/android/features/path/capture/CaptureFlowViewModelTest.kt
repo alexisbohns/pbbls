@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -269,6 +270,64 @@ class CaptureFlowViewModelTest {
             runCurrent()
             assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.flow.errorRes)
             assertTrue(h.writes.saved.isEmpty())
+        }
+
+    /** Said to who pressed too soon: false as soon as the wait is over, whatever ended it. */
+    @Test
+    fun `a wait that was said goes away with it`() =
+        runTest {
+            val ends =
+                mapOf<String, (Harness) -> Unit>(
+                    "it is up" to { it.snapRepo.uploadGate?.complete(Unit) },
+                    "it is taken off" to { it.viewModel.onRemovePhoto() },
+                )
+            for ((name, end) in ends) {
+                val h = Harness()
+                h.snapRepo.uploadGate = CompletableDeferred()
+                pickPhoto(h.viewModel)
+                settle()
+                h.viewModel.machine().goTo(CaptureStep.MOMENT)
+                h.viewModel.machine().setName("Walk")
+                h.viewModel.save()
+                runCurrent()
+                assertEquals(name, R.string.pebble_save_error_photo_uploading, h.ui.flow.errorRes)
+                end(h)
+                advanceUntilIdle()
+                settle()
+                assertNull(name, h.ui.flow.errorRes)
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals(name, 1, h.writes.saved.size)
+            }
+        }
+
+    @Test
+    fun `a failed photo that was said goes away as it is sent again, and a refused save stays said`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.failUploads = IllegalStateException("offline")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.save()
+            runCurrent()
+            assertEquals(R.string.pebble_save_error_photo_failed, h.ui.flow.errorRes)
+            h.snapRepo.failUploads = null
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertNull(h.ui.flow.errorRes)
+
+            h.writes.failNext = IllegalStateException("boom")
+            h.viewModel.save()
+            advanceUntilIdle()
+            val said = h.ui.flow.errorRes
+            assertNotNull(said)
+            h.viewModel.onRemovePhoto()
+            advanceUntilIdle()
+            settle()
+            assertEquals("not a wait", said, h.ui.flow.errorRes)
         }
 
     @Test

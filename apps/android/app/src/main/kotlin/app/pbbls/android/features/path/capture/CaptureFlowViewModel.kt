@@ -35,6 +35,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.SAVE_WAITS
 import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
@@ -395,7 +396,14 @@ class CaptureFlowViewModel
         /** The library tile's busy state: a photo being read, or made ready for its upload. */
         private val isPicking: Boolean get() = pickCount > 0 || cropGate.isLoading
 
+        /** "Photo is still uploading." was said to who pressed too soon: it is not true for longer than the wait. */
+        private fun endWaits() {
+            val stillWaits = waitingFor
+            SAVE_WAITS.forEach { if (it != stillWaits) model.waitIsOver(it) }
+        }
+
         private fun publishPick() {
+            endWaits()
             _uiState.update { it.copy(isPicking = isPicking, canCrop = cropSource != null, snapBlockedMessageRes = blockedBySnap()) }
             saveOnceLanded()
         }
@@ -485,6 +493,7 @@ class CaptureFlowViewModel
                     // showed through the exit animation instead of flipping to "Add a photo".
                     if (model.state.value.isSaved) return@collect
                     model.hasSnap = snap != null
+                    endWaits()
                     // Advance on a new snap id only: an upload state change (FAILED to UPLOADED after a retry) keeps
                     // the same id, and must not bounce someone who came back through Change photo.
                     val id = (snap as? FormSnap.Pending)?.snap?.id
@@ -511,6 +520,7 @@ class CaptureFlowViewModel
                     // As for the photo: the screen keeps what it showed through the exit animation.
                     if (model.state.value.isSaved) return@collect
                     model.hasVoice = voice != null
+                    endWaits()
                     if (persistsDraft) keepVoice(voice)
                     _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
                     saveOnceLanded()

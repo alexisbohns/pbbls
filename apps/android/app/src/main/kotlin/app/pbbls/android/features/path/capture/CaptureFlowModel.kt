@@ -85,6 +85,9 @@ class CaptureFlowModel(
         _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, errorRes = messageRes, failures = it.failures + 1) }
     }
 
+    /** The line of a wait goes with the wait; a save's own answer stays. */
+    fun waitIsOver(messageRes: Int) = _state.update { if (it.errorRes == messageRes) it.copy(errorRes = null) else it }
+
     companion object {
         const val NAME_LIMIT = 40
         const val DESCRIPTION_LIMIT = 280

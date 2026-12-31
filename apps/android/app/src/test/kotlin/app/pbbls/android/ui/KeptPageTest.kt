@@ -199,6 +199,16 @@ class KeptPageTest {
         assertEquals(1, names.size)
     }
 
+    /** What stays private is said in the moment page's own sentence, and only once someone else is picked (contract 7). */
+    @Test
+    fun `the page says what stays private as soon as someone is picked`() {
+        val page = host(voice = null)
+        compose.onNodeWithText(str(R.string.sharing_always_private)).assertDoesNotExist()
+        page.onPerson("c-1")
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.sharing_always_private)).assertIsDisplayed()
+    }
+
     @Test
     fun openingThePickerSavesNothing() {
         host()

@@ -903,6 +903,61 @@ class EditMomentViewModelTest {
             assertEquals(sent + 1, h.snapRepo.uploaded.size)
         }
 
+    /** False as soon as the wait is over, whatever ended it. */
+    @Test
+    fun `a wait that was said goes away with it`() =
+        runTest {
+            val uri = Uri.parse("content://media/picked/1")
+
+            fun waiting() =
+                Harness(scope = backgroundScope).apply {
+                    media.processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2))
+                    read.moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = null))
+                    viewModel.start("moment-1")
+                    runCurrent()
+                    viewModel.onPhotoPicked(uri)
+                    runCurrent()
+                }
+
+            fun saidThenGone(
+                h: Harness,
+                messageRes: Int,
+                end: () -> Unit,
+            ) {
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                h.viewModel.save()
+                assertEquals(messageRes, h.content.saveErrorRes)
+                end()
+                advanceUntilIdle()
+                Snapshot.sendApplyNotifications()
+                advanceUntilIdle()
+                assertNull(h.content.saveErrorRes)
+            }
+
+            val cropping = waiting()
+            saidThenGone(cropping, R.string.pebble_save_error_photo_uploading) { cropping.viewModel.onCropCancelled() }
+
+            val sending = waiting()
+            sending.snapRepo.uploadGate = CompletableDeferred()
+            sending.viewModel.onCropDone()
+            runCurrent()
+            saidThenGone(sending, R.string.pebble_save_error_photo_uploading) { sending.snapRepo.uploadGate?.complete(Unit) }
+
+            val failed = waiting()
+            failed.snapRepo.failUploads = IOException("offline")
+            failed.viewModel.onCropDone()
+            advanceUntilIdle()
+            saidThenGone(failed, R.string.pebble_save_error_photo_failed) { failed.viewModel.onRemovePhoto() }
+
+            val recorded = Harness(scope = backgroundScope)
+            loadVoice(recorded)
+            // It tries again by itself a while later.
+            recorded.voices.repo.uploadResults += IOException("offline")
+            recordAndKeep(recorded)
+            saidThenGone(recorded, R.string.voice_save_error_uploading) {}
+        }
+
     @Test
     fun `a voice being recorded, kept or taken off is a change`() =
         runTest {

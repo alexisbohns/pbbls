@@ -174,14 +174,34 @@ class EditMomentViewModel
 
         init {
             viewModelScope.launch {
-                voiceForm.voice.collect { voice -> updateContent { it.copy(voice = voice) } }
+                voiceForm.voice.collect { voice ->
+                    updateContent { it.copy(voice = voice) }
+                    endWaits()
+                }
             }
             viewModelScope.launch {
                 snapshotFlow { snaps.formSnap }.collect { snap ->
                     updateContent { it.copy(snap = snap) }
+                    endWaits()
                     readUsualAnswer()
                 }
             }
+        }
+
+        /** What a save would wait for: a photo or a voice on its way, or one that failed. */
+        @get:StringRes
+        private val waitingFor: Int?
+            get() =
+                when {
+                    snaps.isUploading || cropGate.isActive -> R.string.pebble_save_error_photo_uploading
+                    snaps.hasFailed -> R.string.pebble_save_error_photo_failed
+                    else -> voiceForm.block?.messageRes
+                }
+
+        /** What a save was told to wait for goes with the wait; a save's own answer stays. */
+        private fun endWaits() {
+            val stillWaits = waitingFor
+            updateContent { if (it.saveErrorRes in SAVE_WAITS && it.saveErrorRes != stillWaits) it.copy(saveErrorRes = null) else it }
         }
 
         /** Guarded: a rotation re-runs the screen's `LaunchedEffect` and must not discard edits. */
@@ -281,6 +301,7 @@ class EditMomentViewModel
                         return@launch
                     }
                     if (source != null) updateContent { it.copy(cropping = CropSession(source, token)) }
+                    endWaits()
                 }
         }
 
@@ -289,6 +310,7 @@ class EditMomentViewModel
             val session = content?.cropping ?: return
             cropGate.release(session.token)
             updateContent { it.copy(cropping = null) }
+            endWaits()
         }
 
         /**
@@ -312,6 +334,7 @@ class EditMomentViewModel
                         .onFailure { Log.e(TAG, "cropped photo processing failed", it) }
                 } finally {
                     cropGate.release(session.token)
+                    endWaits()
                 }
             }
         }
@@ -383,16 +406,8 @@ class EditMomentViewModel
         fun save() {
             val state = content ?: return
             if (!state.canSave || voiceForm.isSheetOpen) return
-            if (snaps.isUploading || cropGate.isActive) {
-                updateContent { it.refused(R.string.pebble_save_error_photo_uploading) }
-                return
-            }
-            if (snaps.hasFailed) {
-                updateContent { it.refused(R.string.pebble_save_error_photo_failed) }
-                return
-            }
-            voiceForm.block?.let { block ->
-                updateContent { it.refused(block.messageRes) }
+            waitingFor?.let { messageRes ->
+                updateContent { it.refused(messageRes) }
                 return
             }
             val momentId = loadedMomentId ?: return
