@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.CompleteSnapshotStoring
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.data.KarmaNotificationService
+import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
@@ -103,6 +104,7 @@ class RootViewModel
         private val stoneStore: StonePictureStoring,
         private val haptics: HapticsPreference,
         private val pendingShares: PendingShares,
+        private val linkDeclines: LinkDeclining,
         private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val _uiState =
@@ -199,6 +201,8 @@ class RootViewModel
                 clearStones()
                 // Who a failed share was for (F12): people's names, in memory only.
                 pendingShares.clearAll()
+                // Which of someone's people are not their connections (F16).
+                linkDeclines.clearAll()
             }
             if (!isInitializing && userId != null) {
                 if (lastSignedInUserId != null && lastSignedInUserId != userId) {

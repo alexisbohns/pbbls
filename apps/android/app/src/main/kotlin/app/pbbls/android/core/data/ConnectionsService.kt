@@ -6,8 +6,12 @@ import app.pbbls.android.R
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.SharedMoment
 import app.pbbls.android.core.model.SharedMomentsPage
+import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.WholeSecondTimestampSerializer
+import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -55,6 +59,15 @@ interface ConnectionsServicing {
         momentId: String?,
         limit: Int = 8,
     ): List<String>
+
+    /** Every person of the journal and the connection they are, if any. */
+    suspend fun soulLinks(): List<SoulLink>
+
+    /** Makes a person one of the caller's connections, or nobody with a null. Shares nothing; the other side is never told. */
+    suspend fun linkSoul(
+        soulId: String,
+        connectionId: String?,
+    )
 }
 
 /**
@@ -158,6 +171,19 @@ class ConnectionsService
             supabase.client.postgrest
                 .rpc("sharing_suggestions", sharingSuggestionsParams(momentId, limit))
                 .decodeAs()
+
+        override suspend fun soulLinks(): List<SoulLink> =
+            supabase.client
+                .from("souls")
+                .select(Columns.list("id", "name", "connection_id")) { order("name", Order.ASCENDING) }
+                .decodeList()
+
+        override suspend fun linkSoul(
+            soulId: String,
+            connectionId: String?,
+        ) {
+            supabase.client.postgrest.rpc("link_soul", linkSoulParams(soulId, connectionId))
+        }
     }
 
 /** A moment not kept yet is left out rather than sent as null. Pure; JVM-tested. */

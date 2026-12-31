@@ -19,6 +19,8 @@ import app.pbbls.android.core.data.GlyphService
 import app.pbbls.android.core.data.GlyphServicing
 import app.pbbls.android.core.data.HomeService
 import app.pbbls.android.core.data.HomeServicing
+import app.pbbls.android.core.data.LinkDeclines
+import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.LogsService
 import app.pbbls.android.core.data.LogsServicing
 import app.pbbls.android.core.data.MomentReadService
@@ -130,6 +132,10 @@ interface ServiceBindings {
     @Binds
     @Singleton
     fun bindCompleteSnapshotStoring(impl: CompleteSnapshotStore): CompleteSnapshotStoring
+
+    @Binds
+    @Singleton
+    fun bindLinkDeclining(impl: LinkDeclines): LinkDeclining
 
     @Binds
     @Singleton

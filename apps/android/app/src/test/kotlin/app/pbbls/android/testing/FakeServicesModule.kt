@@ -9,6 +9,7 @@ import app.pbbls.android.core.data.ConsentServicing
 import app.pbbls.android.core.data.GlyphMarketServicing
 import app.pbbls.android.core.data.GlyphServicing
 import app.pbbls.android.core.data.HomeServicing
+import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.LogsServicing
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
@@ -221,6 +222,9 @@ object FakeServicesModule {
     fun fakeCompleteSnapshotStore() = FakeCompleteSnapshotStore()
 
     @Provides @Singleton
+    fun fakeLinkDeclines() = FakeLinkDeclines()
+
+    @Provides @Singleton
     fun fakeSnapWrite() = FakeSnapWriteRepository()
 
     @Provides @Singleton
@@ -316,6 +320,9 @@ object FakeServicesModule {
 
     @Provides
     fun completeSnapshotStore(fake: FakeCompleteSnapshotStore): CompleteSnapshotStoring = fake
+
+    @Provides
+    fun linkDeclines(fake: FakeLinkDeclines): LinkDeclining = fake
 
     @Provides
     fun snapWrite(fake: FakeSnapWriteRepository): SnapWriteRepositing = fake

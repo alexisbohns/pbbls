@@ -11,6 +11,7 @@ import app.pbbls.android.features.path.kept.PendingShare
 import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
+import app.pbbls.android.testing.FakeLinkDeclines
 import app.pbbls.android.testing.FakeProfileService
 import app.pbbls.android.testing.FakeStonePictureStore
 import app.pbbls.android.testing.FakeStonePictures
@@ -83,6 +84,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -108,6 +110,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -133,6 +136,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -162,6 +166,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 haptics(),
                 PendingShares(),
+                FakeLinkDeclines(),
                 SavedStateHandle(),
             )
 
@@ -191,6 +196,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 haptics(),
                 PendingShares(),
+                FakeLinkDeclines(),
                 SavedStateHandle(),
             )
 
@@ -216,6 +222,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 haptics(),
                 PendingShares(),
+                FakeLinkDeclines(),
                 SavedStateHandle(),
             )
 
@@ -241,6 +248,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -265,6 +273,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     handle,
                 )
 
@@ -283,6 +292,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     handle,
                 )
             assertEquals("tok-1", restored.uiState.value.pendingInvite)
@@ -303,6 +313,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
             vm.onInviteTokenReceived("tok-1")
@@ -330,6 +341,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
             supabase.emitResolved(session = session(userId = "u1"))
@@ -360,6 +372,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -392,6 +405,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -422,6 +436,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
             achievementNotify.present(listOf(card("first-soul"), card("first-glyph")))
@@ -455,6 +470,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
             achievementNotify.present(listOf(card("first-soul"), card("first-glyph")))
@@ -493,6 +509,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -524,6 +541,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     haptics(),
                     PendingShares(),
+                    FakeLinkDeclines(),
                     SavedStateHandle(),
                 )
 
@@ -551,6 +569,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 haptics(),
                 PendingShares(),
+                FakeLinkDeclines(),
                 SavedStateHandle(),
             )
 
@@ -562,6 +581,35 @@ class RootViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, wraps.clearAllCount)
+        }
+
+    @Test
+    fun `signing out forgets every No to a link, and signing in does not`() =
+        runTest(rule.dispatcher) {
+            val supabase = FakeSupabaseService()
+            val declines = FakeLinkDeclines().apply { decline("u1", "soul-1", "c-1") }
+            RootViewModel(
+                supabase,
+                FakeProfileService(),
+                karma(),
+                achievements(),
+                FakeCompleteSnapshotStore(),
+                FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
+                haptics(),
+                PendingShares(),
+                declines,
+                SavedStateHandle(),
+            )
+
+            supabase.emitResolved(session = session(userId = "u1"))
+            advanceUntilIdle()
+            assertTrue(declines.isDeclined("u1", "soul-1", "c-1"))
+
+            supabase.emitResolved(session = null)
+            advanceUntilIdle()
+            assertTrue(declines.declined.isEmpty())
         }
 
     @Test
@@ -584,6 +632,7 @@ class RootViewModelTest {
                 stoneStore,
                 haptics(),
                 PendingShares(),
+                FakeLinkDeclines(),
                 SavedStateHandle(),
             )
 
@@ -619,6 +668,7 @@ class RootViewModelTest {
             stoneStore,
             haptics(),
             PendingShares(),
+            FakeLinkDeclines(),
             SavedStateHandle(),
         )
         return users.map { user ->
@@ -669,6 +719,7 @@ class RootViewModelTest {
             FakeStonePictureStore(),
             haptics(),
             shares,
+            FakeLinkDeclines(),
             SavedStateHandle(),
         )
         return users.map { user ->
