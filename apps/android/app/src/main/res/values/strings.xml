@@ -690,6 +690,15 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
+    <string name="kept_done">Done</string>
+    <string name="kept_more">If you like</string>
+    <string name="kept_people_detail">Just for you, nobody is told</string>
+    <string name="kept_pebble_detail">A sentence to complete, and your stone appears</string>
+    <string name="kept_voice_detail">It stays yours, always</string>
+    <string name="kept_photo_title">Your photo</string>
+    <string name="kept_voice_title">Your voice</string>
+    <string name="kept_check_again">Check again</string>
+    <string name="kept_not_added">%1$s can’t see this moment yet</string>
     <string name="capture_close_title">Keep this moment?</string>
     <string name="capture_moment_title">Your moment</string>
     <string name="capture_new_title">New moment</string>
@@ -702,7 +711,6 @@
     <string name="capture_just_write">Just write</string>
     <string name="capture_take_photo_a11y">Take a photo</string>
     <string name="capture_library">Library</string>
-    <string name="capture_save_and_pebble">Save &amp; make it a pebble</string>
     <string name="capture_when_a11y">When</string>
     <string name="capture_when_sheet_title">When did it happen?</string>
     <string name="capture_when_today">Today</string>

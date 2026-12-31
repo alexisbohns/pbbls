@@ -794,7 +794,7 @@ internal fun PebbleDetailContent(
 }
 
 /** The moment is shared and its photo is not. */
-private val MomentDetail.photoStaysPrivate: Boolean
+internal val MomentDetail.photoStaysPrivate: Boolean
     get() = snaps.isNotEmpty() && sharing?.let { it.isShared && !it.photosShared } == true
 
 /**

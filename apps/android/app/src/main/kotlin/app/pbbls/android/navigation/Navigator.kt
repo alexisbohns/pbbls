@@ -133,15 +133,26 @@ class Navigator(
     }
 
     /**
-     * Lands on [momentId]'s page on the Path: pops the entry it is called from (the quick save's sheet, the Complete
-     * flow), switches to the Path popped to its root, and opens the moment there (#1744). The page opens at rest, with
+     * Lands on [momentId]'s page on the Path: pops the Complete flow it is called from and the page of the moment just
+     * kept beneath it, switches to the Path popped to its root, and opens the moment there (#1744). The page opens at rest, with
      * the pebble already drawn; only a page that was already open on the bare moment prints it, on its resume reload.
      * The Path's own focus is the moment's week.
      */
     fun landOnMoment(momentId: String) {
-        goBack()
+        closeWithKept(momentId)
         openAtRoot(PebblesKey.Path)
         navigateToDetail(PebblesKey.PebbleDetail(momentId))
+    }
+
+    /**
+     * Pops the Complete flow of [momentId], and the page of the moment just kept it was opened from: that one is over
+     * once its pebble is made.
+     */
+    fun closeWithKept(momentId: String) {
+        goBack()
+        val stack = state.currentStack
+        val below = stack.lastOrNull()
+        if (stack.size > 1 && below is PebblesKey.Kept && below.momentId == momentId) stack.removeAt(stack.lastIndex)
     }
 
     /** Reselecting a tab pops it to its root and signals anyone resetting scroll. */

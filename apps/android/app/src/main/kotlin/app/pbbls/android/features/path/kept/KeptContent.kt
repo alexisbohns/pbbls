@@ -1,0 +1,465 @@
+package app.pbbls.android.features.path.kept
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pbbls.android.R
+import app.pbbls.android.core.designsystem.PbblsGlyph
+import app.pbbls.android.core.designsystem.PbblsGlyphImage
+import app.pbbls.android.core.designsystem.PbblsGlyphSize
+import app.pbbls.android.core.designsystem.PebblesTopBar
+import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
+import app.pbbls.android.core.designsystem.Spacing
+import app.pbbls.android.core.designsystem.readableWidth
+import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.EditLoadError
+import app.pbbls.android.features.path.capture.CaptureDraft
+import app.pbbls.android.features.path.capture.WhenSource
+import app.pbbls.android.features.path.card.BareObject
+import app.pbbls.android.features.path.flow.steps.MomentField
+import app.pbbls.android.features.path.flow.steps.MomentMediaActions
+import app.pbbls.android.features.path.flow.steps.MomentPhoto
+import app.pbbls.android.features.path.flow.steps.RecordMomentStep
+import app.pbbls.android.features.path.objects.MomentObject
+import app.pbbls.android.features.path.objects.MomentObjectDrawings
+import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.people.peopleNames
+import app.pbbls.android.features.path.photoStaysPrivate
+import app.pbbls.android.features.path.sharing.KeepBar
+import app.pbbls.android.features.path.sharing.KeepNote
+import app.pbbls.android.features.path.sharing.LARGE_TEXT
+import app.pbbls.android.features.path.sharing.SHORT_WINDOW
+import app.pbbls.android.features.path.sharing.SaveVerb
+import app.pbbls.android.features.path.sharing.WhoSeesIt
+import app.pbbls.android.features.path.sharing.glyph
+import app.pbbls.android.features.path.sharing.notYetText
+import app.pbbls.android.features.path.sharing.sharingSummary
+import app.pbbls.android.features.path.sharing.words
+import app.pbbls.android.features.path.voice.VoiceChip
+import kotlinx.coroutines.launch
+
+private val MIN_TARGET = 48.dp
+private val DOOR_DISC = 44.dp
+private val CHEVRON = 16.dp
+
+/** Stateless: what the previews render. [initialField] is the field focused before any is, for them. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun KeptContent(
+    uiState: KeptUiState,
+    keptAtOnce: Boolean,
+    actions: KeptActions,
+    modifier: Modifier = Modifier,
+    isKeyboardUp: Boolean = false,
+    ratio: Float? = null,
+    soulsById: Map<String, SoulWithGlyph> = emptyMap(),
+    initialField: MomentField? = null,
+    voice: (@Composable (VoiceNote) -> Unit)? = null,
+    drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
+) {
+    val content = uiState as? KeptUiState.Content
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PebblesTopBar(
+            title = stringResource(titleOf(content?.detail, keptAtOnce)),
+            trailing = {
+                if (content?.isLeaving == true) {
+                    LoadingIndicator(Modifier.size(MIN_TARGET))
+                } else {
+                    PebblesTopBarTextButton(
+                        text = stringResource(R.string.kept_done),
+                        onClick = actions.onDone,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+        )
+        when (uiState) {
+            KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
+            KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
+            is KeptUiState.Content ->
+                if (uiState.keptAtOnce) {
+                    FieldsPage(uiState, actions, isKeyboardUp, initialField, voice)
+                } else {
+                    ObjectPage(uiState, actions, ratio, soulsById, voice, drawing)
+                }
+        }
+    }
+}
+
+private fun titleOf(
+    detail: MomentDetail?,
+    keptAtOnce: Boolean,
+): Int =
+    when {
+        !keptAtOnce || detail == null -> R.string.capture_moment_title
+        detail.snaps.isNotEmpty() -> R.string.kept_photo_title
+        detail.voice != null -> R.string.kept_voice_title
+        else -> R.string.capture_moment_title
+    }
+
+/** The moment kept from its own page: its object, who sees it and the doors (canvas A4). */
+@Composable
+private fun ObjectPage(
+    uiState: KeptUiState.Content,
+    actions: KeptActions,
+    ratio: Float?,
+    soulsById: Map<String, SoulWithGlyph>,
+    voice: (@Composable (VoiceNote) -> Unit)?,
+    drawing: (MomentObjectSpec) -> MomentObject?,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .readableWidth()
+                .padding(horizontal = Spacing.lg)
+                .padding(top = Spacing.sm, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        // The stone is a reward, never shown here: the object is the bare moment's, whatever the moment carries.
+        BareObject(uiState.detail, ratio, soulsById, drawing = drawing)
+        uiState.detail.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
+        Rest(uiState, actions)
+    }
+}
+
+/** The moment kept at once: what can be said of it, then the same rest, over "Show to…" (canvas B3 and C3). */
+@Composable
+private fun FieldsPage(
+    uiState: KeptUiState.Content,
+    actions: KeptActions,
+    isKeyboardUp: Boolean,
+    initialField: MomentField?,
+    voice: (@Composable (VoiceNote) -> Unit)?,
+) {
+    val detail = uiState.detail
+    var focused by remember { mutableStateOf(initialField) }
+    val typing = focused.takeIf { isKeyboardUp }
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val barHoldsFaces =
+        LocalDensity.current.fontScale < LARGE_TEXT && LocalWindowInfo.current.containerDpSize.height >= SHORT_WINDOW
+    val photo = detail.sortedSnaps.firstOrNull()
+    val fields = uiState.fields
+    val nameOnly = fields.name.isNotBlank() && fields.description.isBlank()
+    // It takes the photo's place, or its own under the words.
+    val machine: @Composable () -> Unit = {
+        detail.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
+    }
+
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .readableWidth()
+                    .verticalScroll(scroll)
+                    .then(
+                        if (uiState.showsBar) {
+                            Modifier
+                        } else {
+                            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        },
+                    ).padding(horizontal = Spacing.lg)
+                    .padding(top = Spacing.sm, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (photo == null && typing == null) machine()
+            RecordMomentStep(
+                draft = CaptureDraft(fields.name, fields.description, fields.happenedAt),
+                whenSource = WhenSource.NOW,
+                photo =
+                    if (photo == null) {
+                        MomentPhoto()
+                    } else {
+                        MomentPhoto(
+                            snap = FormSnap.Existing(photo.id, photo.storagePath),
+                            storagePath = photo.storagePath,
+                            canRemove = false,
+                        )
+                    },
+                actions = MomentMediaActions(),
+                typing = typing,
+                onFieldFocus = { field, isFocused ->
+                    if (isFocused) {
+                        focused = field
+                    } else {
+                        if (focused == field) focused = null
+                        actions.onFieldLeft()
+                    }
+                },
+                onNameChange = actions.onName,
+                onWordsChange = actions.onWords,
+                onWhenChange = actions.onWhen,
+                enabled = uiState.fieldsEnabled,
+                isShared = uiState.showsBar,
+                offersPhoto = false,
+                isKept = true,
+                textVersion = uiState.fieldsVersion,
+            )
+            if (typing == null) {
+                if (photo != null) machine()
+                Rest(uiState, actions)
+                if (uiState.showsBar && !barHoldsFaces) {
+                    WhoSeesIt(uiState.choice, actions.faces, actions.onPhotoAnswer, nameOnly)
+                }
+            }
+        }
+        if (uiState.showsBar) {
+            KeepBar(
+                choice = uiState.choice,
+                actions = actions.faces,
+                onPhotoAnswer = actions.onPhotoAnswer,
+                onUnfold = {
+                    focus.clearFocus()
+                    if (!barHoldsFaces) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+                },
+                canKeep = uiState.canShow,
+                isKeeping = uiState.isSharing,
+                onKeep = actions.onShow,
+                isFolded = typing != null,
+                nameOnly = nameOnly,
+                // Over the keyboard the page's own line is out of sight.
+                note = uiState.fieldsErrorRes?.takeIf { typing != null }?.let { KeepNote(stringResource(it)) },
+                holdsFaces = barHoldsFaces,
+                verb = SaveVerb.SHOW,
+            )
+        }
+    }
+}
+
+/** What both drawings share: what failed, who sees the moment, who was there, and the doors. */
+@Composable
+private fun Rest(
+    uiState: KeptUiState.Content,
+    actions: KeptActions,
+) {
+    val retry = stringResource(R.string.action_retry)
+    uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryFields) }
+    uiState.take?.let { take ->
+        Column {
+            VoiceChip(voice = take, onClick = actions.onOpenTake)
+            uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryTake) }
+        }
+    }
+    uiState.notice?.let { Notice(it, uiState, actions) }
+    uiState.seenBy?.let { SharingLine(it, uiState, actions.onSharing) }
+    peopleNames(uiState.detail.people)?.let { names ->
+        PageRow(PbblsGlyph.PEOPLE, names, stringResource(R.string.people_row_a11y, names), detail = null, actions.onPeople)
+    }
+    if (uiState.doors.isNotEmpty()) {
+        Text(
+            text = stringResource(R.string.kept_more),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = Spacing.md).semantics { heading() },
+        )
+        uiState.doors.forEach { door -> key(door) { Door(door) { actions.onDoor(door) } } }
+    }
+}
+
+@Composable
+private fun Notice(
+    notice: ShareNotice,
+    uiState: KeptUiState.Content,
+    actions: KeptActions,
+) {
+    val retry = stringResource(R.string.action_retry)
+    when (notice) {
+        ShareNotice.Refused ->
+            FailedLine(uiState.choice.words().notYetText(LocalResources.current), retry, uiState.isSharing, actions.onShow)
+        is ShareNotice.NotAdded ->
+            FailedLine(stringResource(R.string.kept_not_added, notice.name), retry, uiState.isSharing, actions.onShow)
+        ShareNotice.Unchecked ->
+            FailedLine(
+                text = stringResource(R.string.sharing_unchecked),
+                button = stringResource(R.string.kept_check_again),
+                isBusy = uiState.isChecking,
+                onPress = actions.onCheckAgain,
+            )
+        ShareNotice.StaysWithYou -> FailedLine(stringResource(R.string.sharing_stays_with_you))
+        ShareNotice.SomeoneGone -> FailedLine(stringResource(R.string.sharing_someone_gone))
+    }
+}
+
+/** What did not go through, said as it comes, and the one button that answers it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FailedLine(
+    text: String,
+    button: String? = null,
+    isBusy: Boolean = false,
+    onPress: () -> Unit = {},
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.large, color = colors.errorContainer, contentColor = colors.onErrorContainer) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TARGET).padding(start = Spacing.lg, end = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            when {
+                button == null -> Unit
+                isBusy -> LoadingIndicator(Modifier.size(MIN_TARGET))
+                else ->
+                    TextButton(onClick = onPress, modifier = Modifier.heightIn(min = MIN_TARGET)) {
+                        Text(button, style = MaterialTheme.typography.labelLarge, color = colors.onErrorContainer)
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharingLine(
+    sharing: MomentSharing,
+    uiState: KeptUiState.Content,
+    onTap: () -> Unit,
+) {
+    val label = sharingSummary(sharing, uiState.choice.connections.orEmpty())
+    val photo = stringResource(R.string.sharing_photo_stays_private).takeIf { uiState.detail.photoStaysPrivate }
+    PageRow(
+        glyph = sharing.level.glyph,
+        label = label,
+        spoken = listOfNotNull(stringResource(R.string.sharing_row_a11y, label), photo).joinToString(" "),
+        detail = photo,
+        onTap = onTap,
+    )
+}
+
+/** One answered line that opens its sheet. */
+@Composable
+private fun PageRow(
+    glyph: PbblsGlyph,
+    label: String,
+    spoken: String,
+    detail: String?,
+    onTap: () -> Unit,
+) = Block(onTap) {
+    Row(
+        modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        PbblsGlyphImage(glyph, contentDescription = null, size = PbblsGlyphSize.ROW, tint = MaterialTheme.colorScheme.primary)
+        Labels(label, detail)
+    }
+}
+
+@Composable
+private fun Door(
+    door: KeptDoor,
+    onTap: () -> Unit,
+) {
+    val (glyph, title, detail) =
+        when (door) {
+            KeptDoor.PEOPLE -> Triple(PbblsGlyph.PEOPLE, R.string.souls_who_was_there, R.string.kept_people_detail)
+            KeptDoor.PEBBLE -> Triple(PbblsGlyph.SPARKLES, R.string.complete_cta, R.string.kept_pebble_detail)
+            KeptDoor.VOICE -> Triple(PbblsGlyph.MICROPHONE, R.string.voice_add, R.string.kept_voice_detail)
+        }
+    val colors = MaterialTheme.colorScheme
+    Block(onTap) {
+        Box(Modifier.size(DOOR_DISC).background(colors.primaryContainer, CircleShape), Alignment.Center) {
+            PbblsGlyphImage(glyph, contentDescription = null, size = PbblsGlyphSize.ROW, tint = colors.onPrimaryContainer)
+        }
+        Column(Modifier.weight(1f)) { Labels(stringResource(title), stringResource(detail)) }
+    }
+}
+
+@Composable
+private fun Labels(
+    label: String,
+    detail: String?,
+) = Column {
+    val colors = MaterialTheme.colorScheme
+    Text(label, style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurface)
+    detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+}
+
+@Composable
+private fun Block(
+    onTap: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) = Surface(
+    onClick = onTap,
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    modifier = Modifier.fillMaxWidth(),
+) {
+    Row(
+        modifier = Modifier.heightIn(min = MIN_TARGET).padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        content()
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(CHEVRON),
+        )
+    }
+}

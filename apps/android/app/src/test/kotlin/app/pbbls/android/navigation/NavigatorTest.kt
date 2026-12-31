@@ -278,4 +278,28 @@ class NavigatorTest {
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
     }
+
+    @Test
+    fun `landing closes the page of the moment just kept too`() {
+        navigator.navigate(PebblesKey.Kept("m", CompleteOrigin.HOME_NEW_PEBBLE))
+        navigator.navigate(PebblesKey.CompletePebble("m", CompleteOrigin.HOME_NEW_PEBBLE))
+
+        navigator.landOnMoment("m")
+
+        assertEquals(listOf<NavKey>(PebblesKey.Home), state.backStacks[PebblesKey.Home]!!.toList())
+        assertEquals(
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            state.backStacks[PebblesKey.Path]!!.toList(),
+        )
+    }
+
+    @Test
+    fun `the flow of another moment leaves a kept page alone`() {
+        navigator.navigate(PebblesKey.Kept("other"))
+        navigator.navigate(PebblesKey.CompletePebble("m"))
+
+        navigator.closeWithKept("m")
+
+        assertEquals(PebblesKey.Kept("other"), state.backStacks[PebblesKey.Home]!!.last())
+    }
 }

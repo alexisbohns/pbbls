@@ -9,10 +9,10 @@ import app.pbbls.android.core.data.KeptForms
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
-import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeConnectionsService
@@ -42,7 +42,7 @@ internal class Harness(
     val media = FakeComposerMedia().apply { processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
     val focusRequests = PathFocusRequests()
     val photos = FakeCameraPhotos()
-    val achievements = FakeAchievementsService()
+    val pendingShares = PendingShares()
     val voices = FakeVoiceForms().apply { if (server != null) repo.momentOf = server::momentIdOfVoice }
     val connections = FakeConnectionsService()
     val profiles = FakeProfileService()
@@ -60,10 +60,10 @@ internal class Harness(
             snapRepo = snapRepo,
             haptics = HapticsPreference(inMemorySettings()),
             photos = photos,
-            achievements = achievements,
             voices = voices.controllers,
             sharing = SharingChoiceFactory(connections, profiles, server ?: writes, AudienceKnowledge()),
             keptForms = KeptForms(prefs),
+            pendingShares = pendingShares,
         )
     }
     val voiceForm get() = viewModel.voiceForm

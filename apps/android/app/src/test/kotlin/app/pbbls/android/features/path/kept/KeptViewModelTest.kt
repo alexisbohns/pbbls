@@ -28,9 +28,11 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures.momentDetail
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.inMemorySettings
+import app.pbbls.android.testing.noSnapRatios
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -97,6 +99,7 @@ class KeptViewModelTest {
                 pathChanges = PathChanges(),
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
+                snapAspect = noSnapRatios(CoroutineScope(mainDispatcherRule.dispatcher)),
                 sharing = SharingChoiceFactory(connections, profiles, server, audiences),
                 voices = voices.controllers,
                 machines = voices.machines,
@@ -198,7 +201,6 @@ class KeptViewModelTest {
             page.vm.onDone()
             advanceUntilIdle()
             assertEquals(listOf(MomentSavePayload(id = page.id, happenedAt = date)), page.sent)
-            assertTrue(page.ui.hasEditedDate)
         }
 
     @Test
@@ -554,6 +556,18 @@ class KeptViewModelTest {
             open(page, keptAtOnce = false)
             assertEquals(ShareNotice.StaysWithYou, page.ui.notice)
             assertEquals(MomentSharing.ONLY_ME, page.ui.seenBy)
+        }
+
+    /** Capture found that nobody it was for is a connection any more. */
+    @Test
+    fun `a share that ended with nobody left says the moment stays with you`() =
+        runTest {
+            val page = Page(connections = FakeConnectionsService(listOf(tom)))
+            page.pendings.set(page.id, failed().let { it.copy(choice = it.choice.copy(pick = Pick.ME)) })
+            open(page, keptAtOnce = false)
+            assertEquals(ShareNotice.StaysWithYou, page.ui.notice)
+            assertEquals(MomentSharing.ONLY_ME, page.ui.seenBy)
+            assertTrue(page.server.audiences.isEmpty())
         }
 
     @Test

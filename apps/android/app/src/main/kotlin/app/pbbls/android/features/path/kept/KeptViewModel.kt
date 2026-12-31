@@ -14,6 +14,7 @@ import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
@@ -23,7 +24,6 @@ import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
-import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.model.VoiceSavePayload
@@ -94,6 +94,7 @@ class KeptViewModel
         private val pathChanges: PathChanges,
         private val achievements: AchievementsServicing,
         private val haptics: HapticsPreference,
+        val snapAspect: SnapAspectCache,
         sharing: SharingChoiceFactory,
         voices: VoiceFormControllerFactory,
         machines: VoiceMachineFactory,
@@ -126,7 +127,6 @@ class KeptViewModel
         private var saver: KeptFieldsSaver? = null
         private var fields: KeptFields? = null
         private var fieldsVersion = 0
-        private var hasEditedDate = false
 
         @StringRes private var fieldsErrorRes: Int? = null
         private val queue = SaveQueue<KeptFields>(viewModelScope, ::saveFields)
@@ -284,7 +284,6 @@ class KeptViewModel
                 canRecord = voiceForm.canRecord,
                 fields = fields ?: KeptFields.of(moment),
                 fieldsVersion = fieldsVersion,
-                hasEditedDate = hasEditedDate,
                 fieldsErrorRes = fieldsErrorRes,
                 take = (voiceForm.voice.value as? FormVoice.Pending)?.takeIf { take.value != Take.NONE },
                 takeErrorRes = takeErrorRes,
@@ -304,7 +303,6 @@ class KeptViewModel
 
         /** The picker closed on another date. */
         fun onWhenChange(value: OffsetDateTime) {
-            hasEditedDate = true
             edit { it.copy(happenedAt = value) }
             startFlush()
         }
@@ -417,7 +415,6 @@ class KeptViewModel
         /** Over the moment as read, what an earlier process had typed and not seen saved. */
         private fun typedBefore(fresh: KeptFields): KeptFields {
             val epoch = savedState.get<Long>(KEY_WHEN)
-            if (epoch != null) hasEditedDate = true
             return KeptFields(
                 name = savedState.get<String>(KEY_NAME) ?: fresh.name,
                 description = savedState.get<String>(KEY_WORDS) ?: fresh.description,
@@ -697,9 +694,6 @@ class KeptViewModel
             pathChanges.send(PathChange.Audience(momentId))
             publish()
         }
-
-        /** Who sees the moment, for the names on its row. */
-        fun audience(): MomentSharing? = audiences.of(momentId)
 
         // MARK: - Who was there
 

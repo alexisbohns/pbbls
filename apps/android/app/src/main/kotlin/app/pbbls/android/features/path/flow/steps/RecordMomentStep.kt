@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -108,6 +109,8 @@ data class MomentPhoto(
     /** One is being read or made ready, over this one or not. */
     val isPicking: Boolean = false,
     val canCrop: Boolean = false,
+    /** The cross on it. A photo the moment already holds is not taken off from here. */
+    val canRemove: Boolean = true,
     @StringRes val errorRes: Int? = null,
 ) {
     val isThere: Boolean get() = snap != null || isPicking
@@ -149,17 +152,25 @@ fun RecordMomentStep(
     enabled: Boolean = true,
     isShared: Boolean = false,
     voice: FormVoice? = null,
+    /** "Add a photo" when there is none. */
+    offersPhoto: Boolean = true,
     /** "Add a voice" when there is none; a voice already there shows either way. */
     offersVoice: Boolean = false,
     /** The onboarding hand-off's prompt, shown in the empty NAME field (#1510 D9). */
     @StringRes namePromptRes: Int? = null,
+    /** The moment is kept already: nothing takes the focus by itself, and the name's OK closes the keyboard. */
+    isKept: Boolean = false,
+    /** Moves when [draft] was changed from elsewhere than these fields, which then show it. */
+    textVersion: Int = 0,
 ) {
     val colors = MaterialTheme.colorScheme
     val nameFocus = remember { FocusRequester() }
     val wordsFocus = remember { FocusRequester() }
     // Read once: a photo picked later must not steal focus from wherever the user is typing.
     val hadPhotoAtStart = remember { photo.isThere }
-    LaunchedEffect(Unit) { if (!hadPhotoAtStart && enabled) nameFocus.requestFocus() }
+    LaunchedEffect(Unit) { if (!hadPhotoAtStart && enabled && !isKept) nameFocus.requestFocus() }
+    val focus = LocalFocusManager.current
+    val leaveName: () -> Unit = { if (isKept) focus.clearFocus() else wordsFocus.requestFocus() }
     val writesWords = typing == MomentField.WORDS
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -167,7 +178,7 @@ fun RecordMomentStep(
             if (photo.isThere) LargePhoto(photo, actions, enabled, if (isShared) PhotoHeightShared else PhotoHeight)
         }
         // A voice stays there to be heard while the moment is written.
-        AddRow(photo, voice, offersVoice, canAdd = enabled && typing == null, actions = actions)
+        AddRow(photo, voice, offersPhoto, offersVoice, canAdd = enabled && typing == null, actions = actions)
         photo.errorRes?.let { PhotoLine(stringResource(it)) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -183,13 +194,18 @@ fun RecordMomentStep(
                         placeholder = stringResource(namePromptRes ?: R.string.capture_name_placeholder),
                         minLines = 1,
                         maxLines = 2,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { wordsFocus.requestFocus() }),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = if (isKept) ImeAction.Done else ImeAction.Next,
+                            ),
+                        keyboardActions = KeyboardActions(onNext = { leaveName() }, onDone = { leaveName() }),
                         focusRequester = nameFocus,
                         // A name is one line: a return key (a hardware keyboard sends one) moves on, as the IME's next does.
-                        onNewline = { wordsFocus.requestFocus() },
+                        onNewline = leaveName,
                         label = stringResource(R.string.capture_field_name),
                         readOnly = !enabled,
+                        version = textVersion,
                         onFocus = { onFieldFocus(MomentField.NAME, it) },
                     )
                 }
@@ -226,6 +242,7 @@ fun RecordMomentStep(
                     focusRequester = wordsFocus,
                     label = stringResource(R.string.capture_field_words),
                     readOnly = !enabled,
+                    version = textVersion,
                     onFocus = { onFieldFocus(MomentField.WORDS, it) },
                 )
             }
@@ -312,14 +329,19 @@ private fun ClampedField(
     focusRequester: FocusRequester,
     label: String,
     readOnly: Boolean,
+    version: Int,
     onFocus: (Boolean) -> Unit,
     onNewline: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     // [text] only seeds the field. The model's value reaches here through a flow, so it lags the
     // keyboard, and resyncing to it undid keystrokes when text came quickly (seen on a Pixel 8). A
-    // restored draft needs no resync: it is in place before the first frame, and nothing else writes.
+    // restored draft needs no resync: it is in place before the first frame. Only a new [version] says that something
+    // else wrote it.
     var field by remember { mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length))) }
+    LaunchedEffect(version) {
+        if (field.text != text) field = TextFieldValue(text = text, selection = TextRange(text.length))
+    }
 
     var isFocused by remember { mutableStateOf(false) }
 
@@ -378,11 +400,12 @@ private fun ClampedField(
 private fun AddRow(
     photo: MomentPhoto,
     voice: FormVoice?,
+    offersPhoto: Boolean,
     offersVoice: Boolean,
     canAdd: Boolean,
     actions: MomentMediaActions,
 ) {
-    val addsPhoto = !photo.isThere && canAdd
+    val addsPhoto = !photo.isThere && offersPhoto && canAdd
     val addsVoice = voice == null && offersVoice && canAdd
     if (!addsPhoto && !addsVoice && voice == null) return
     FlowRow(
@@ -435,7 +458,7 @@ private fun LargePhoto(
     Column {
         Box(Modifier.fillMaxWidth().height(height)) {
             PhotoPicture(photo, Modifier.fillMaxSize().clip(MaterialTheme.shapes.large))
-            if (enabled) {
+            if (enabled && photo.canRemove) {
                 IconButton(onClick = actions.onRemove, modifier = Modifier.align(Alignment.TopEnd).size(MinTarget)) {
                     PbblsGlyphImage(
                         glyph = PbblsGlyph.X_CIRCLE,

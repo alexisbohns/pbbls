@@ -70,6 +70,7 @@ class PebblesKeysTest {
                 PebblesKey.LabLogList("announcements"),
                 PebblesKey.Capture(),
                 PebblesKey.Capture(chainsComplete = true),
+                PebblesKey.Kept("m-1", CompleteOrigin.QUICK_MOMENT, keptAtOnce = true),
                 PebblesKey.Capture(startsAtMomentPage = true, promptReason = "remember"),
                 PebblesKey.QuickMoment(),
                 PebblesKey.QuickMoment(promptReason = "remember"),
@@ -156,6 +157,7 @@ class PebblesKeysTest {
             listOf(
                 PebblesKey.Capture(),
                 PebblesKey.Capture(chainsComplete = true),
+                PebblesKey.Kept("m-1", CompleteOrigin.QUICK_MOMENT, keptAtOnce = true),
                 PebblesKey.EditPebble(momentId = "m-1"),
                 PebblesKey.EditMoment(momentId = "m-1"),
                 PebblesKey.CompletePebble(momentId = "m-1"),

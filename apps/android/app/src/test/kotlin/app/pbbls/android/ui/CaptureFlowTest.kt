@@ -15,7 +15,9 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeConnectionsService
+import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.postgrestException
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -27,9 +29,8 @@ import javax.inject.Inject
 
 /**
  * Capture end to end (#1048): New pebble opens it, the two steps are walked
- * by tapping, `save_moment` gets the name, and the two saves land where A-14
- * says: "Keep for me" back on Path, "Save & make it a pebble" on Complete's first
- * step for the new moment.
+ * by tapping, `save_moment` gets the name, and the moment's own page opens
+ * (F5): its Done lands back on the Path, "Make it a pebble" opens Complete over it.
  */
 @HiltAndroidTest
 class CaptureFlowTest : AppUiTest() {
@@ -37,7 +38,14 @@ class CaptureFlowTest : AppUiTest() {
 
     @Inject lateinit var connections: FakeConnectionsService
 
-    private fun onCaptureNameStep(name: String) {
+    @Inject lateinit var moments: FakeMomentReadService
+
+    private fun onCaptureNameStep(
+        name: String,
+        momentId: String = "moment-new",
+    ) {
+        moments.moments =
+            mapOf(momentId to UiFixtures.momentDetail(id = momentId, name = name, pebble = null, sharing = MomentSharing.ONLY_ME))
         skipOnboarding()
         launch()
         signIn()
@@ -50,10 +58,11 @@ class CaptureFlowTest : AppUiTest() {
     }
 
     @Test
-    fun `saving a capture returns to the path`() {
+    fun doneReturnsToWhereTheFlowStarted() {
         onCaptureNameStep("Walk")
 
         onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.kept_done).performClick()
 
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
         onText(R.string.capture_moment_title).assertDoesNotExist()
@@ -64,16 +73,19 @@ class CaptureFlowTest : AppUiTest() {
     }
 
     @Test
-    fun `make it a pebble now saves and opens Complete for the new moment`() {
+    fun `Make it a pebble opens Complete over the kept page, and back comes back to it`() {
         writes.nextMomentId = "moment-9"
-        onCaptureNameStep("Walk")
+        onCaptureNameStep("Walk", momentId = "moment-9")
+        onText(R.string.sharing_keep_me).performClick()
 
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.complete_cta).performClick()
 
         onText(R.string.record_valence_title).assertIsDisplayed()
         assertEquals("Walk", writes.saved.single().name)
 
-        // Complete replaced Capture, so leaving it lands on Path, not back on the name step.
+        pressBack()
+        onText(R.string.kept_more).assertIsDisplayed()
+        // The kept page replaced Capture: back from it lands on Path, not on the name step.
         pressBack()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
         onText(R.string.capture_moment_title).assertDoesNotExist()
@@ -91,6 +103,7 @@ class CaptureFlowTest : AppUiTest() {
 
         assertEquals("Walk", writes.saved.single().name)
         assertEquals(listOf(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), writes.audiences.map { it.second })
+        onText(R.string.kept_done).performClick()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
     }
 
@@ -154,23 +167,21 @@ class CaptureFlowTest : AppUiTest() {
 
         assertEquals(1, writes.saved.size)
         assertEquals(1, writes.audiences.size)
+        onText(R.string.kept_done).performClick()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
     }
 
     @Test
-    fun `when the line cannot say who is gone, Try again reads the people first and names who is left`() {
+    fun `someone gone before the page could be told is not named by it, nor by its Try again`() {
         connections.connections = listOf(connection("c-1", "Léa"), connection("c-2", "Tom"))
         onCaptureNameStep("Walk")
         onText("Léa").performClick()
         onText("Tom").performClick()
         writes.failOnAudience = postgrestException("connection_not_found", sqlState = "P0002")
+        // Capture cannot read who is left; the moment's page reads it as it opens.
         connections.failNext = IOException("offline")
-        onText(string(R.string.sharing_keep_two, "Léa", "Tom")).performClick()
-        compose.waitForIdle()
-        onText(string(R.string.sharing_kept_two, "Léa", "Tom")).assertIsDisplayed()
-
         connections.connections = listOf(connection("c-1", "Léa"))
-        onText(R.string.action_retry).performClick()
+        onText(string(R.string.sharing_keep_two, "Léa", "Tom")).performClick()
         compose.waitForIdle()
         assertEquals(1, writes.audienceCalls)
         onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
@@ -181,31 +192,30 @@ class CaptureFlowTest : AppUiTest() {
     }
 
     @Test
-    fun `a lost share says it could not be checked, and offers no retry`() {
+    fun `a lost share says it could not be checked, and reads again without sending`() {
         connections.connections = listOf(connection("c-1", "Léa"))
         onCaptureNameStep("Walk")
         onText("Léa").performClick()
         writes.failOnAudience = IOException("timed out")
         onText(string(R.string.sharing_keep_one, "Léa")).performClick()
         compose.waitForIdle()
+        // The page's own read left after that answer was lost, and settles it: the moment is still at Me.
+        onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
 
+        writes.failOnAudience = IOException("timed out")
+        onText(R.string.action_retry).performClick()
+        compose.waitForIdle()
         onText(R.string.sharing_unchecked).assertIsDisplayed()
         onText(R.string.action_retry).assertDoesNotExist()
-        onText(R.string.action_close).performClick()
+        onText(R.string.kept_check_again).performClick()
+        compose.waitForIdle()
+        assertEquals(2, writes.audienceCalls)
+        // It is at Me: now there is a line, and a way to show it.
+        onText(R.string.sharing_unchecked).assertDoesNotExist()
+        onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
+        onText(R.string.kept_done).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
-    }
-
-    @Test
-    fun `Save and make it a pebble is there only while the moment is for me`() {
-        connections.connections = listOf(connection("c-1", "Léa"))
-        onCaptureNameStep("Walk")
-        onText(R.string.capture_save_and_pebble).assertExists()
-        onText("Léa").performClick()
-        onText(R.string.capture_save_and_pebble).assertDoesNotExist()
-        onText(string(R.string.sharing_keep_one, "Léa")).assertIsDisplayed()
-        onText("Léa").performClick()
-        onText(R.string.capture_save_and_pebble).assertExists()
     }
 
     // ---- The close dialog keeps, so it names who will see it too ----

@@ -47,7 +47,6 @@ sealed interface KeptUiState {
         val canRecord: Boolean = false,
         val fields: KeptFields = KeptFields.of(detail),
         val fieldsVersion: Int = 0,
-        val hasEditedDate: Boolean = false,
         @StringRes val fieldsErrorRes: Int? = null,
         val take: FormVoice.Pending? = null,
         @StringRes val takeErrorRes: Int? = null,

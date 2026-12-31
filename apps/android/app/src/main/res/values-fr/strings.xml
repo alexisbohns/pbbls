@@ -686,6 +686,15 @@
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
     <string name="complete_cta">En faire un galet</string>
+    <string name="kept_done">Terminé</string>
+    <string name="kept_more">Et si tu veux</string>
+    <string name="kept_people_detail">Pour toi seulement, personne n\'est prévenu</string>
+    <string name="kept_pebble_detail">Une phrase à compléter, et ta pierre apparaît</string>
+    <string name="kept_voice_detail">Elle reste à toi, toujours</string>
+    <string name="kept_photo_title">Ta photo</string>
+    <string name="kept_voice_title">Ta voix</string>
+    <string name="kept_check_again">Vérifier à nouveau</string>
+    <string name="kept_not_added">%1$s ne voit pas encore ce moment</string>
     <string name="capture_close_title">Tu gardes ce moment ?</string>
     <string name="capture_moment_title">Ton moment</string>
     <string name="capture_new_title">Nouveau moment</string>
@@ -698,7 +707,6 @@
     <string name="capture_just_write">Juste écrire</string>
     <string name="capture_take_photo_a11y">Prendre une photo</string>
     <string name="capture_library">Galerie</string>
-    <string name="capture_save_and_pebble">Enregistrer et en faire un galet</string>
     <string name="capture_when_a11y">Quand</string>
     <string name="capture_when_sheet_title">C\'était quand ?</string>
     <string name="capture_when_today">Aujourd’hui</string>

@@ -461,7 +461,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
         onText(R.string.capture_just_write).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.complete_cta).performClick()
         walkToLife()
         completeFromLife()
 
@@ -490,7 +491,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
         onText(R.string.capture_just_write).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.complete_cta).performClick()
         walkToLife()
         completeFromLife()
 
@@ -648,7 +650,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
         onText(R.string.capture_just_write).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.complete_cta).performClick()
         walkToLife()
         completeFromLife()
 
@@ -666,7 +669,7 @@ class CompleteFlowTest : AppUiTest() {
     }
 
     @Test
-    fun `close on the card of a capture ends on the Path, with no moment page`() {
+    fun `close on the card of a capture goes back to the kept page, whose Done ends on the Path`() {
         memory.markValenceHelpSeen("user-1")
         armFixtures()
         writes.nextMomentId = "moment-9"
@@ -678,12 +681,15 @@ class CompleteFlowTest : AppUiTest() {
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
         onText(R.string.capture_just_write).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.capture_save_and_pebble).performClick()
+        onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.complete_cta).performClick()
         walkToLife()
         completeFromLife()
         continueToCard()
 
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.waitForIdle()
+        onText(R.string.kept_done).performClick()
         compose.waitForIdle()
 
         onText(R.string.path_objects_its_card).assertDoesNotExist()

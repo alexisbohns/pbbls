@@ -41,6 +41,7 @@ import app.pbbls.android.features.path.PathScreen
 import app.pbbls.android.features.path.PebbleDetailScreen
 import app.pbbls.android.features.path.capture.CaptureFlowScreen
 import app.pbbls.android.features.path.complete.CompleteFlowScreen
+import app.pbbls.android.features.path.kept.KeptScreen
 import app.pbbls.android.features.path.wrap.month.HomeMonthGrid
 import app.pbbls.android.features.path.wrap.month.HomeWrapPage
 import app.pbbls.android.features.path.wrap.month.homeWrapLine
@@ -356,8 +357,21 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         CaptureEntry(key.asCapture, navigator)
     }
 
+    // The moment just kept. Done goes back to where its flow started; the pebble's flow opens over it and comes back.
+    // Closing is idempotent: Done and Back together must not pop what is beneath.
+    entry<PebblesKey.Kept>(metadata = NavTransitions.forKey(PebblesKey.Kept(""))) { key ->
+        KeptScreen(
+            momentId = key.momentId,
+            keptAtOnce = key.keptAtOnce,
+            onDone = { navigator.closeDetail(key) },
+            onGone = { navigator.closeDetail(key) },
+            onMakePebble = { navigator.navigateOnce(PebblesKey.CompletePebble(key.momentId, key.origin)) },
+            onInvite = { navigator.navigate(PebblesKey.Invite) },
+        )
+    }
+
     entry<PebblesKey.CompletePebble>(metadata = NavTransitions.forKey(PebblesKey.CompletePebble(""))) { key ->
-        // ✕ and back return to whatever opened it: the read page (which reloads on resume) or Path after a capture (A-14).
+        // ✕ and back return to whatever opened it: the read page (which reloads on resume) or the page of the moment just kept.
         // "Looks good" lands: back onto the page that opened the flow, or on the moment's page on the Path (#1744).
         // The key is the same each time a moment's flow opens, so reopening it while it slides away reuses this
         // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
@@ -372,7 +386,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onRecordAnother =
                 key.origin.restart()?.let { next ->
                     {
-                        navigator.goBack()
+                        navigator.closeWithKept(key.momentId)
                         navigator.navigate(next)
                     }
                 },
@@ -490,19 +504,13 @@ private fun CaptureEntry(
             else -> CompleteOrigin.CAPTURE
         }
     CaptureFlowScreen(
-        chainsComplete = key.chainsComplete,
         startsAtMomentPage = key.startsAtMomentPage,
         promptReason = key.promptReason,
         onDismiss = navigator::goBack,
-        // Path's resume refresh shows the new blank stone; no detail is opened (A-14).
-        onSaved = navigator::goBack,
-        // The moment on the Path, on its week, with its page open, as iOS's `openMoment`.
-        onQuickSaved = navigator::landOnMoment,
-        // Replace Capture with Complete rather than stacking it, so Complete's exit lands where
-        // Capture was opened from: Path, or Home for its New pebble (#1383 D7).
-        onSavedThenComplete = { momentId ->
+        // Its page takes this one's place, so Done lands where Capture was opened from.
+        onKept = { momentId ->
             navigator.goBack()
-            navigator.navigate(PebblesKey.CompletePebble(momentId, origin))
+            navigator.navigate(PebblesKey.Kept(momentId, origin))
         },
         onInvite = { navigator.navigate(PebblesKey.Invite) },
     )

@@ -3,9 +3,11 @@ package app.pbbls.android.features.path.capture
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import app.pbbls.android.R
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.features.path.kept.PendingShare
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
@@ -55,7 +57,7 @@ class CaptureKeepTest {
         val h = Harness(handle, server, prefs)
         h.connections.connections = listOf(lea, tom)
         h.arm()
-        h.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+        h.viewModel.start(startsAtMomentPage = true)
         h.viewModel.machine().setName(name)
         advanceUntilIdle()
         settle()
@@ -78,31 +80,19 @@ class CaptureKeepTest {
         runTest {
             val h = page()
             h.viewModel.choice.tapPerson("c-1")
-            val ends = h.ends(this) { h.viewModel.save(thenComplete = false) }
+            val ends = h.ends(this) { h.viewModel.save() }
             assertEquals(1, h.writes.saved.size)
             assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
+            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.Kept("moment-new")), ends)
         }
 
     @Test
     fun `for me, no audience is sent`() =
         runTest {
             val h = page()
-            assertEquals(1, h.ends(this) { h.viewModel.save(thenComplete = false) }.size)
+            assertEquals(1, h.ends(this) { h.viewModel.save() }.size)
             assertEquals(1, h.writes.saved.size)
             assertEquals(0, h.writes.audienceCalls)
-        }
-
-    @Test
-    fun `on Home's chain the moment is shared first, then handed to Complete`() =
-        runTest {
-            val h = page()
-            // Its one button names who is picked and goes on to Complete.
-            h.viewModel.start(chainsComplete = true)
-            h.viewModel.choice.tapPerson("c-1")
-            val ends = h.ends(this) { h.viewModel.save(thenComplete = true) }
-            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.SavedThenComplete("moment-new")), ends)
         }
 
     @Test
@@ -112,11 +102,11 @@ class CaptureKeepTest {
             h.viewModel.choice.tapPerson("c-1")
             val gate = CompletableDeferred<Unit>()
             h.writes.audienceGate = gate
-            h.viewModel.save(thenComplete = false)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
+            h.viewModel.save()
             advanceUntilIdle()
             // The moment is kept, its audience is on its way: a tap now is still the same press.
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             h.viewModel.onCloseRequested()
             h.viewModel.onSystemBack()
             advanceUntilIdle()
@@ -151,7 +141,7 @@ class CaptureKeepTest {
             advanceUntilIdle()
             assertTrue(h.ui.choice.waitsForPhotoAnswer)
             assertFalse(h.ui.canSaveNow)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertTrue(h.writes.saved.isEmpty())
             // Nor does the close dialog offer a way round the question.
@@ -162,7 +152,7 @@ class CaptureKeepTest {
             h.viewModel.choice.answerPhoto(true)
             advanceUntilIdle()
             assertTrue(h.ui.canSaveNow)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 listOf("moment-new" to MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"), photosShared = true)),
@@ -182,7 +172,7 @@ class CaptureKeepTest {
             advanceUntilIdle()
             assertTrue(h.ui.choice.showsNothing)
             assertFalse(h.ui.canSaveNow)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertTrue(h.writes.saved.isEmpty())
         }
@@ -219,7 +209,7 @@ class CaptureKeepTest {
                 settle()
                 assertTrue(change, (h.ui.snap as FormSnap.Pending).snap.id != first)
                 assertEquals(change, false, h.ui.choice.photo.value)
-                h.viewModel.save(thenComplete = false)
+                h.viewModel.save()
                 advanceUntilIdle()
                 assertEquals(change, listOf("moment-new" to withLea), h.writes.audiences)
             }
@@ -252,122 +242,62 @@ class CaptureKeepTest {
             val server = FakeMomentServer()
             val h = page(server = server)
             server.faults += Fault.LostAnswer
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             h.viewModel.machine().setName("")
             settle()
             assertFalse(h.viewModel.isPageUntouched)
         }
 
+    /** Every ending of a share: the moment is kept once, its page opens, and it finds what is left to say. */
+    private suspend fun TestScope.keptAfter(
+        failure: Exception,
+        connectionsAfter: List<Connection> = listOf(lea, tom),
+        arm: Harness.() -> Unit = {},
+    ): PendingShare {
+        val h = page()
+        h.viewModel.choice.tapPerson("c-1")
+        h.viewModel.choice.tapPerson("c-2")
+        h.connections.connections = connectionsAfter
+        h.writes.failOnAudience = failure
+        h.arm()
+        val ends = h.ends(this) { h.viewModel.save() }
+        assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.Kept("moment-new")), ends)
+        assertEquals(1, h.writes.saved.size)
+        assertEquals("nothing is sent without a tap", 1, h.writes.audienceCalls)
+        assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+        return checkNotNull(h.pendingShares.get("moment-new"))
+    }
+
     @Test
     fun aRefusedShareKeepsTheMomentAndSaysSo() =
         runTest {
-            val h = page()
-            h.viewModel.choice.tapPerson("c-1")
-            h.writes.failOnAudience = postgrestException("audience_not_allowed")
-            assertTrue(h.ends(this) { h.viewModel.save(thenComplete = false) }.isEmpty())
-            assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
-            assertEquals("never widened, never dropped", listOf("c-1"), h.pick.people)
-            // Retry shows it, and saves nothing again.
-            val ends = h.ends(this) { h.viewModel.onRetryShare() }
-            assertEquals(1, h.writes.saved.size)
-            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
-            assertNull(h.ui.unshared)
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
-        }
-
-    @Test
-    fun `a refused share left alone goes where the save would have gone`() =
-        runTest {
-            for (thenComplete in listOf(false, true)) {
-                val h = page()
-                // Someone is picked: only Home's chain, whose button names them, goes on to Complete.
-                h.viewModel.start(chainsComplete = thenComplete, startsAtMomentPage = true)
-                h.viewModel.choice.tapPerson("c-1")
-                h.writes.failOnAudience = postgrestException("audience_not_allowed")
-                h.viewModel.save(thenComplete)
-                advanceUntilIdle()
-                val end = h.ends(this) { h.viewModel.onLeaveUnshared() }.single()
-                val expected =
-                    if (thenComplete) CaptureFlowEffect.SavedThenComplete("moment-new") else CaptureFlowEffect.QuickSaved("moment-new")
-                assertEquals(expected, end)
-                assertEquals(1, h.writes.audienceCalls)
-            }
+            val owed = keptAfter(postgrestException("audience_not_allowed"))
+            assertEquals("never widened, never dropped", listOf("c-1", "c-2"), owed.choice.pick.people)
+            assertFalse(owed.choice.isUnchecked)
+            assertFalse(owed.choice.mustReadPeople)
         }
 
     @Test
     fun aLostShareNeverSaysOnlyYou() =
         runTest {
-            val h = page()
-            h.viewModel.choice.tapPerson("c-1")
-            h.writes.failOnAudience = IOException("offline")
-            h.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertEquals(Unshared(isUnchecked = true), h.ui.unshared)
-            // No Retry: it may be there already.
-            h.viewModel.onRetryShare()
-            advanceUntilIdle()
-            assertEquals(1, h.writes.audienceCalls)
-            assertEquals(1, h.ends(this) { h.viewModel.onLeaveUnshared() }.size)
+            val owed = keptAfter(IOException("offline"))
+            assertTrue(owed.choice.isUnchecked)
         }
 
     @Test
-    fun aConnectionRemovedMeanwhileLeavesTheRowAndTheButtonAsksAgain() =
+    fun `someone picked who left is not in what the page takes up`() =
         runTest {
-            val h = page()
-            h.viewModel.choice.tapPerson("c-1")
-            h.viewModel.choice.tapPerson("c-2")
-            h.connections.connections = listOf(tom)
-            h.writes.failOnAudience = personGone
-            assertTrue(h.ends(this) { h.viewModel.save(thenComplete = false) }.isEmpty())
-            assertNull(h.ui.unshared)
-            assertEquals(listOf("c-2"), h.pick.people)
-            assertEquals(R.string.sharing_someone_gone, h.ui.flow.errorRes)
-            assertTrue("the button asks again", h.ui.canSaveNow)
-            assertTrue("what was sent cannot be edited any more", h.ui.flow.isFrozen)
-
-            val ends = h.ends(this) { h.viewModel.save(thenComplete = false) }
-            assertEquals("the moment is not saved again", 1, h.writes.saved.size)
-            assertEquals(listOf("moment-new" to MomentSharing.of(MomentAudience.PEOPLE, setOf("c-2"))), h.writes.audiences)
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
+            assertEquals(listOf("c-2"), keptAfter(personGone, listOf(tom)).choice.pick.people)
+            assertEquals(Pick.ME, keptAfter(personGone, emptyList()).choice.pick)
         }
 
     @Test
-    fun `with nobody left it is kept for you, and the next press ends there`() =
+    fun `someone gone and no list to tell who, the page reads the people before it shares`() =
         runTest {
-            val h = page()
-            h.viewModel.choice.tapPerson("c-1")
-            h.connections.connections = listOf(tom)
-            h.writes.failOnAudience = personGone
-            h.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertEquals(Pick.ME, h.pick)
-            assertEquals(R.string.sharing_stays_with_you, h.ui.flow.errorRes)
-            assertEquals(1, h.ends(this) { h.viewModel.save(thenComplete = false) }.size)
-            assertEquals(1, h.writes.saved.size)
-            assertEquals(1, h.writes.audienceCalls)
-        }
-
-    @Test
-    fun `leaving a kept moment asks nothing and discards nothing`() =
-        runTest {
-            for (leave in listOf<(CaptureFlowViewModel) -> Unit>({ it.onCloseRequested() }, { it.onSystemBack() })) {
-                val h = page()
-                pickPhoto(h.viewModel)
-                advanceUntilIdle()
-                settle()
-                h.viewModel.choice.tapPerson("c-1")
-                h.viewModel.choice.answerPhoto(true)
-                h.connections.connections = listOf(tom)
-                h.writes.failOnAudience = personGone
-                h.viewModel.start(chainsComplete = true, startsAtMomentPage = true)
-                h.viewModel.save(thenComplete = true)
-                advanceUntilIdle()
-                val ends = h.ends(this) { leave(h.viewModel) }
-                assertFalse(h.ui.isCloseConfirmPresented)
-                assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
-                assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
-            }
+            val owed = keptAfter(personGone) { connections.failNext = IOException("offline") }
+            assertEquals(listOf("c-1", "c-2"), owed.choice.pick.people)
+            assertTrue(owed.choice.mustReadPeople)
         }
 
     // ---- A kill (A) ----
@@ -413,7 +343,7 @@ class CaptureKeepTest {
             settle()
             val answer = CompletableDeferred<Unit>()
             server.gate = answer
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             val copy = bundleOf(handle)
             assertEquals("Swim", copy.get<String>("capture-name"))
@@ -426,7 +356,7 @@ class CaptureKeepTest {
             assertTrue(again.ui.isAlreadyKept)
             assertEquals("", again.ui.flow.draft.name)
             assertNull(again.ui.snap)
-            again.viewModel.save(thenComplete = false)
+            again.viewModel.save()
             advanceUntilIdle()
             assertEquals(1, server.moments.size)
             assertTrue(again.snapRepo.deletedSnapIds.isEmpty())
@@ -440,7 +370,7 @@ class CaptureKeepTest {
             val h = page(handle, prefs)
             h.viewModel.choice.tapPerson("c-1")
             h.writes.audienceGate = CompletableDeferred()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals("the audience is on its way", 1, h.writes.audienceCalls)
             val copy = bundleOf(handle)
@@ -459,7 +389,7 @@ class CaptureKeepTest {
                 val handle = SavedStateHandle()
                 val h = page(handle, prefs)
                 h.writes.failNext = failure
-                h.viewModel.save(thenComplete = false)
+                h.viewModel.save()
                 advanceUntilIdle()
                 assertFalse("the choice opens again", h.ui.choice.isHeld)
                 val again = Harness(bundleOf(handle), prefs = prefs)
@@ -474,10 +404,10 @@ class CaptureKeepTest {
             val server = FakeMomentServer()
             val h = page(server = server)
             server.faults += Fault.LostAnswer
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(R.string.moment_error_unchecked, h.ui.flow.errorRes)
-            assertEquals(1, h.ends(this) { h.viewModel.save(thenComplete = false) }.size)
+            assertEquals(1, h.ends(this) { h.viewModel.save() }.size)
             assertEquals(1, server.moments.size)
         }
 
@@ -503,7 +433,7 @@ class CaptureKeepTest {
             h.viewModel.choice.tapPerson("c-1")
             val gate = CompletableDeferred<Unit>()
             h.writes.audienceGate = gate
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             clear(h.viewModel)
             gate.complete(Unit)
@@ -513,112 +443,6 @@ class CaptureKeepTest {
                 h.voices.repo.deletedPaths
                     .isEmpty(),
             )
-        }
-
-    @Test
-    fun `Save and make it a pebble names nobody, so it is there only at Me and shows nobody the moment`() =
-        runTest {
-            val h = page()
-            assertTrue(h.ui.offersPebble)
-            for (choose in listOf<(CaptureFlowViewModel) -> Unit>(
-                { it.choice.tapPerson("c-1") },
-                { it.choice.choose(MomentAudience.CONNECTIONS) },
-                { it.choice.choose(MomentAudience.PUBLIC) },
-            )) {
-                choose(h.viewModel)
-                // A tap that lands before the button is gone from the screen.
-                h.viewModel.save(thenComplete = true)
-                advanceUntilIdle()
-                assertFalse(h.ui.offersPebble)
-                assertTrue(h.writes.saved.isEmpty())
-                assertEquals(0, h.writes.audienceCalls)
-            }
-            h.viewModel.choice.choose(MomentAudience.SECRET)
-            advanceUntilIdle()
-            assertTrue(h.ui.offersPebble)
-            val ends = h.ends(this) { h.viewModel.save(thenComplete = true) }
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.SavedThenComplete("moment-new")), ends)
-            assertEquals(0, h.writes.audienceCalls)
-        }
-
-    // ---- Retry: only for who the line names ----
-
-    private suspend fun TestScope.refusedAsGone(people: List<String>): Harness {
-        val h = page()
-        people.forEach(h.viewModel.choice::tapPerson)
-        h.writes.failOnAudience = personGone
-        h.connections.failNext = IOException("offline")
-        h.viewModel.save(thenComplete = false)
-        advanceUntilIdle()
-        assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
-        assertEquals(people, h.pick.people)
-        assertEquals(1, h.writes.audienceCalls)
-        return h
-    }
-
-    @Test
-    fun `someone gone and no list to tell who, Retry reads the list and sends nothing until it is read`() =
-        runTest {
-            val h = refusedAsGone(listOf("c-1", "c-2"))
-            h.connections.failNext = IOException("offline")
-            repeat(2) {
-                assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
-                assertEquals(1, h.writes.audienceCalls)
-                if (it == 0) assertEquals("not read: nothing changed", Unshared(isUnchecked = false), h.ui.unshared)
-                h.connections.connections = listOf(lea)
-            }
-            // Read now: Tom has left, and the line names Léa.
-            assertEquals(listOf("c-1"), h.pick.people)
-            assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
-
-            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
-            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
-        }
-
-    @Test
-    fun `nobody left once the list is read, nothing is sent and the moment stays for me`() =
-        runTest {
-            val h = refusedAsGone(listOf("c-1", "c-2"))
-            h.connections.connections = emptyList()
-            assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
-            assertEquals(Pick.ME, h.pick)
-            assertNull(h.ui.unshared)
-            assertEquals(R.string.sharing_stays_with_you, h.ui.flow.errorRes)
-            assertEquals(1, h.writes.audienceCalls)
-        }
-
-    @Test
-    fun `someone without a name is read again before Retry shows them the moment`() =
-        runTest {
-            val h = page()
-            h.connections.connections = listOf(connection("c-1", null), tom)
-            h.viewModel.choice.load()
-            advanceUntilIdle()
-            h.viewModel.choice.tapPerson("c-1")
-            h.writes.failOnAudience = postgrestException("audience_not_allowed")
-            h.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            h.connections.connections = listOf(lea, tom)
-            assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
-            assertTrue(h.writes.audiences.isEmpty())
-            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
-            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
-        }
-
-    @Test
-    fun `two taps on Retry while the list is read are one read`() =
-        runTest {
-            val h = refusedAsGone(listOf("c-1", "c-2"))
-            val before = h.connections.listCount
-            h.viewModel.onRetryShare()
-            h.viewModel.onRetryShare()
-            advanceUntilIdle()
-            assertEquals(before + 1, h.connections.listCount)
-            assertEquals(1, h.writes.audienceCalls)
-            // Everyone is still there: they are named, and the next tap is for them.
-            assertEquals(listOf("c-1", "c-2"), h.pick.people)
-            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
-            assertEquals(1, h.writes.audiences.size)
         }
 
     // ---- The close dialog: never a way round the bar's button ----
@@ -662,11 +486,11 @@ class CaptureKeepTest {
         settle()
         val answer = CompletableDeferred<Unit>()
         server.gate = answer
-        h.viewModel.save(thenComplete = false)
+        h.viewModel.save()
         runCurrent()
         val again = Harness(bundleOf(handle), server, prefs)
         again.connections.connections = listOf(lea, tom)
-        again.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+        again.viewModel.start(startsAtMomentPage = true)
         again.viewModel.onResumed()
         settle()
         assertEquals("a draft, for now", "Swim", again.ui.flow.draft.name)
@@ -682,7 +506,7 @@ class CaptureKeepTest {
         runTest {
             val ways =
                 mapOf<String, (CaptureFlowViewModel) -> Unit>(
-                    "the press" to { it.save(thenComplete = false) },
+                    "the press" to { it.save() },
                     "the resume" to { it.onResumed() },
                 )
             for ((way, act) in ways) {
@@ -705,7 +529,7 @@ class CaptureKeepTest {
             again.viewModel.onResumed()
             settle()
             assertFalse(again.ui.isAlreadyKept)
-            again.viewModel.save(thenComplete = false)
+            again.viewModel.save()
             advanceUntilIdle()
             assertEquals("Cold water", server.moments.single().description)
 
@@ -714,41 +538,6 @@ class CaptureKeepTest {
             settle()
             assertFalse(chosen.ui.isAlreadyKept)
             assertEquals(listOf("c-1"), chosen.pick.people)
-        }
-
-    @Test
-    fun `a resume while the kept moment waits for its people changes nothing`() =
-        runTest {
-            val h = page()
-            h.viewModel.choice.tapPerson("c-1")
-            h.writes.failOnAudience = postgrestException("audience_not_allowed")
-            h.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertTrue(h.ends(this) { h.viewModel.onResumed() }.isEmpty())
-            assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
-        }
-
-    @Test
-    fun `a restored page kept with nobody left to show it to still goes where a save goes`() =
-        runTest {
-            val handle = SavedStateHandle()
-            page(handle)
-            settle()
-            val again = Harness(bundleOf(handle))
-            again.connections.connections = listOf(lea)
-            again.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
-            settle()
-            again.viewModel.choice.tapPerson("c-1")
-            again.connections.connections = listOf(tom)
-            again.writes.failOnAudience = personGone
-            again.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertEquals(Pick.ME, again.pick)
-            assertEquals("Swim", again.ui.flow.draft.name)
-            // Its own save noted the form: that is not a page made again.
-            assertTrue(again.ends(this) { again.viewModel.onResumed() }.isEmpty())
-            val ends = again.ends(this) { again.viewModel.save(thenComplete = false) }
-            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.QuickSaved("moment-new")), ends)
         }
 
     // ---- The photo ----

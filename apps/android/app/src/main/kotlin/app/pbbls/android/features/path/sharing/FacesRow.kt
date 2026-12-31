@@ -60,6 +60,9 @@ private const val HELD_ALPHA = 0.6f
 
 /** From here the labels need more room than six columns leave. */
 internal const val LARGE_TEXT = 1.5f
+
+/** Under this height the faces in the bar would leave the fields no room. */
+internal val SHORT_WINDOW = 600.dp
 private const val LARGE_TEXT_COLUMNS = 3
 
 /** What a tap on a face reports; every default is a no-op, for previews. */
