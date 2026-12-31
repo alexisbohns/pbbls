@@ -195,6 +195,58 @@ class SharingChoiceTest {
             assertEquals(listOf(true), profiles.setUsualPhotoAnswerCalls)
         }
 
+    /** A share another page left, taken up here. */
+    private fun TestScope.resumed(
+        pressed: SharingChoiceState,
+        hasPhoto: Boolean = true,
+    ) = choice().also {
+        it.resume(pressed)
+        it.contentChanged("Swim", null, hasPhoto = hasPhoto, hasVoice = false)
+        settle()
+    }
+
+    @Test
+    fun `a choice taken up keeps the photo's answer it was pressed with`() =
+        runTest {
+            for (pressed in listOf(true, false)) {
+                profiles.usualPhotoAnswer = pressed
+                val first = loaded(hasPhoto = true)
+                first.tapPerson("lea")
+                profiles.usualPhotoAnswer = !pressed
+                assertEquals("another answer since", pressed, resumed(first.now).now.photo.value)
+                profiles.usualPhotoAnswerFailure = IOException("offline")
+                val offline = resumed(first.now)
+                assertEquals("an answer that cannot be read", pressed, offline.now.photo.value)
+                assertTrue(offline.now.isReady)
+                profiles.usualPhotoAnswerFailure = null
+            }
+        }
+
+    @Test
+    fun `a choice pressed with no photo does not send one that came since`() =
+        runTest {
+            profiles.usualPhotoAnswer = true
+            val first = loaded(hasPhoto = false)
+            first.tapPerson("lea")
+            val again = resumed(first.now)
+            assertEquals(false, again.now.photo.value)
+            assertTrue(again.now.isReady)
+            again.share("m-1")
+            settle()
+            assertTrue("nobody answered a question", profiles.setUsualPhotoAnswerCalls.isEmpty())
+        }
+
+    @Test
+    fun `the first answer ever given is still kept once a choice taken up is shared`() =
+        runTest {
+            val first = loaded(hasPhoto = true)
+            first.tapPerson("lea")
+            first.answerPhoto(true)
+            resumed(first.now).share("m-1")
+            settle()
+            assertEquals(listOf(true), profiles.setUsualPhotoAnswerCalls)
+        }
+
     // ---- What there is to show ----
 
     @Test

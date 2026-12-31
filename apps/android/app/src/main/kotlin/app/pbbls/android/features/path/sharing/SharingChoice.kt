@@ -181,7 +181,8 @@ class SharingChoice internal constructor(
         mutableState.update {
             it.copy(hasPhoto = hasPhoto, hasText = !name.isNullOrBlank() || !words.isNullOrBlank(), hasVoice = hasVoice)
         }
-        if (hasPhoto && askingUsual == null) {
+        // Known already: the choice was taken up, and keeps the answer it was pressed with.
+        if (hasPhoto && askingUsual == null && state.value.photo.usual !is PhotoAnswer.Usual.Known) {
             askingUsual =
                 scope.launch {
                     val usual = profiles.readUsualPhotoAnswer()
@@ -201,11 +202,13 @@ class SharingChoice internal constructor(
 
     /**
      * Takes up a share that did not go through where another page left it: who it was for, the photo's answer, the names
-     * known then, and whether its answer was lost. Only the memory of this process may bring one.
+     * known then, and whether its answer was lost. Pressed without a photo, it stays without one that came since. Only
+     * the memory of this process may bring one.
      */
     fun resume(pending: SharingChoiceState) {
         if (state.value.isHeld) return
-        mutableState.value = pending.copy(isHeld = false)
+        mutableState.value =
+            pending.copy(isHeld = false, photo = if (pending.hasPhoto) pending.photo else PhotoAnswer(current = false))
     }
 
     /** Shows the moment to [added] too, beside [seenBy], who see it now with the photo or without: that stays theirs. */
