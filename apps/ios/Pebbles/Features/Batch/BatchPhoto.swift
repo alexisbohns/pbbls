@@ -35,7 +35,7 @@ final class BatchPhoto {
     /// An upload left: Storage may hold a file.
     private var mayHaveFiles = false
     /// A save was not answered: a moment may use the files, now or in a while.
-    private var mayBeUsed = false
+    private(set) var mayBeUsed = false
     private var isGoing = false
     private var isLeft = false
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "batch-photo")
@@ -112,6 +112,8 @@ final class BatchPhoto {
             mayHaveFiles = true
             try await server.photos.uploadProcessed(picture.processed, snapId: id, userId: userId)
             isUploaded = true
+            // An upload takes time: the save is for the account the photo went up for.
+            guard server.account() == userId else { throw Failure.notSignedIn }
         }
         let keep = once ?? KeepOnce(store: server.store(userId))
         once = keep

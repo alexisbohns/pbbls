@@ -20,7 +20,7 @@ struct BatchFlowView: View {
                 // It may not come back.
                 if phase != .active { model.validate() }
             }
-            // Whatever takes the page away, signing out included.
+            // Whatever takes the page away. Signing out takes the text on screen with it.
             .onDisappear { model.close() }
             .alert("Some photos are still on their way", isPresented: asking(.photos)) {
                 Button("Leave", role: .destructive) { leaveAnyway(.photos) }

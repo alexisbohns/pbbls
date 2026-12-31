@@ -66,26 +66,30 @@ final class BatchModel {
     /// Set once the page is left, with where to.
     @ObservationIgnored private var landed: Exit?
     @ObservationIgnored private var isLeft = false
+    /// "Leave" was pressed, or the page is gone: no other photo starts.
+    @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var hasCelebrated = false
-    /// How many were kept when the pages behind were last told.
-    @ObservationIgnored private var toldCount = 0
+    /// What the pages behind were last told of.
+    @ObservationIgnored private var told = (kept: 0, unanswered: 0)
     @ObservationIgnored private var pageCame: ContinuousClock.Instant?
     @ObservationIgnored private let rest: Duration
     @ObservationIgnored private let server: Server
     @ObservationIgnored private let background: BackgroundTime
     @ObservationIgnored private let haptic: @MainActor (TapHaptic) -> Void
     @ObservationIgnored private let onAchievements: () -> Void
-    @ObservationIgnored private let onChanged: (UUID) -> Void
+    @ObservationIgnored private let onChanged: (UUID?) -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "batch")
 
     /// `picked` gives each photo's bytes when asked. `onAchievements` runs once, at
     /// the end. `onChanged` runs with the moment to show, once the page is left.
-    /// Photos that land after that make both run once more. `rest`: a second tap is
-    /// not a tap on the page that has just come.
+    /// Left while photos go, it runs again if more land, and `onAchievements` waits
+    /// for the last of them. `onChanged` is given nil when a moment may be there and
+    /// nobody knows which. `rest`: a second tap is not a tap on the page that has
+    /// just come.
     init(_ picked: [() async -> Data?], now: Date = .now, server: Server, background: BackgroundTime = .live,
          rest: Duration = .milliseconds(300),
          haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
-         onAchievements: @escaping () -> Void, onChanged: @escaping (UUID) -> Void) {
+         onAchievements: @escaping () -> Void, onChanged: @escaping (UUID?) -> Void) {
         let (taken, left) = BatchRules.take(picked)
         let photos = taken.map { BatchPhoto(load: $0, server: server.photo) }
         self.photos = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
@@ -161,6 +165,7 @@ final class BatchModel {
     private func send() async {
         guard !isSending else { return }
         isSending = true
+        isStopped = false
         let end = background.begin()
         queue = items.filter { $0.state != .kept }.map(\.id)
         let workers = (0..<BatchRules.atOnce).map { _ in Task { await work() } }
@@ -174,7 +179,7 @@ final class BatchModel {
     }
 
     private func work() async {
-        while !isLeft, !queue.isEmpty { await keep(queue.removeFirst()) }
+        while !isStopped, !queue.isEmpty { await keep(queue.removeFirst()) }
     }
 
     private func keep(_ id: UUID) async {
@@ -182,7 +187,7 @@ final class BatchModel {
         change(id) { $0.state = .sending }
         // One that could not be read on the board gets its own date here, before anything is sent.
         if photo.picture == nil {
-            guard let picture = await photo.read(), !isLeft else { return change(id) { $0.state = .failed } }
+            guard let picture = await photo.read(), !isStopped else { return change(id) { $0.state = .failed } }
             show(picture, of: id)
         }
         guard let date = items.first(where: { $0.id == id })?.happenedAt else { return }
@@ -200,7 +205,7 @@ final class BatchModel {
 
     /// The photos and the texts that failed, together.
     func retry() async {
-        guard phase == .summary, !isRetrying, !isLeft else { return }
+        guard phase == .summary, !isRetrying, !isLeaving, !isLeft else { return }
         isRetrying = true
         async let photos: Void = failedCount > 0 ? send() : ()
         async let texts: Bool = saveTexts()
@@ -281,7 +286,11 @@ extension BatchModel {
     /// The text on screen becomes the photo's, and is sent behind the page. The app
     /// leaving the screen does it too: it may not come back.
     func validate() {
-        guard let naming, let saver = saver(of: naming.id) else { return }
+        guard let naming else { return }
+        guard let saver = saver(of: naming.id) else {
+            if draft != before { logger.error("the text of a photo is lost: nobody is signed in any more") }
+            return
+        }
         saver.edited(name: draft.name, words: draft.words, happenedAt: saver.draft.happenedAt)
         let end = background.begin()
         Task {
@@ -302,11 +311,13 @@ extension BatchModel {
         return made
     }
 
-    /// Those on their way are waited for, and those that failed are sent again.
+    /// Those on their way are waited for, and those that failed are sent again: all
+    /// together, so that a dead network holds the page for one time limit, not one each.
     private func saveTexts() async -> Bool {
         let end = background.begin()
         defer { end() }
-        for saver in savers.values { _ = await saver.flush() }
+        let saves = savers.values.map { saver in Task { await saver.flush() } }
+        for save in saves { _ = await save.value }
         return unsavedCount == 0
     }
 }
@@ -347,6 +358,7 @@ extension BatchModel {
     func leaveAnyway(_ answered: Question) async -> Exit? {
         guard !isLeaving, !isLeft else { return nil }
         question = nil
+        isStopped = true
         return answered == .photos ? await leaveOnceSaved() : leaveNow()
     }
 
@@ -373,24 +385,26 @@ extension BatchModel {
         return exit
     }
 
-    /// The page is gone, whatever took it: the text on screen is saved, no other
-    /// photo starts, those under way finish on their own, and what was uploaded
-    /// for nothing goes.
+    /// The page is gone, whatever took it: the text on screen is saved if someone is
+    /// still signed in, no other photo starts, those under way finish on their own,
+    /// and what was uploaded for nothing goes.
     func close() {
         guard !isLeft else { return }
         validate()
         isLeft = true
+        isStopped = true
         photos.values.forEach { $0.leave() }
         tellLanded()
     }
 
-    /// The pages behind read again: on leaving, then once more if a photo landed after that.
+    /// The pages behind read again: on leaving, then once more if a photo landed
+    /// after that. A save nobody answered for may have landed too.
     private func tellLanded() {
-        guard let latest, keptCount > toldCount else { return }
-        if toldCount > 0 { hasCelebrated = false }
-        toldCount = keptCount
         // Before they read: their own check would take the news.
-        celebrate()
+        if !isSending { celebrate() }
+        let unanswered = items.filter { $0.state != .kept && photos[$0.id]?.mayBeUsed == true }.count
+        guard keptCount > told.kept || unanswered > told.unanswered else { return }
+        told = (keptCount, unanswered)
         if case .moment(let id) = landed { onChanged(id) } else { onChanged(latest) }
     }
 }

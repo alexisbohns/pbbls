@@ -59,7 +59,12 @@ final class BatchWorld {
     /// What each photo shows, in turn.
     var pictures = [BatchWorld.grey]
     private(set) var achievements = 0
-    private(set) var changed: [UUID] = []
+    /// Nil when a moment may be there and nobody knows which.
+    private(set) var changed: [UUID?] = []
+    /// Holds every save of a text until `openTexts`.
+    var holdsTexts = false
+    private var heldTexts: [CheckedContinuation<Void, Never>] = []
+    var textsWaiting: Int { heldTexts.count }
 
     static let now = Date(timeIntervalSince1970: 1_798_700_000)
 
@@ -73,7 +78,10 @@ final class BatchWorld {
             now: Self.now,
             server: .init(
                 photo: .init(account: { self.account }, photos: photos, store: { _ in self.server.store }),
-                saveText: { _ = try await self.server.store.save($0) }),
+                saveText: {
+                    if self.holdsTexts { await withCheckedContinuation { self.heldTexts.append($0) } }
+                    _ = try await self.server.store.save($0)
+                }),
             background: .none, rest: rest, haptic: { _ in },
             onAchievements: { self.achievements += 1 }, onChanged: { self.changed.append($0) })
     }
@@ -90,6 +98,12 @@ final class BatchWorld {
         let model = await ready(count, rest: rest)
         await model.keepAll()
         return model
+    }
+
+    func openTexts() {
+        holdsTexts = false
+        heldTexts.forEach { $0.resume() }
+        heldTexts = []
     }
 
     /// Every save of a text that reached the phone's edge.

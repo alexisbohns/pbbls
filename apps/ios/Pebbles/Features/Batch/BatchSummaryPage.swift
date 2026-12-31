@@ -92,10 +92,15 @@ struct BatchSummaryPage: View {
                 BatchTile(image: model.thumbs[item.id], isFaded: true) { BatchTileMark(state: item.state) }
                 ZStack(alignment: .leading) {
                     Text(verbatim: " ").spineType(.batchName)
-                    Text("Not sent").spineType(.batchFailed).foregroundStyle(Color.pebbles.error)
+                    // On its way again, the wheel says it.
+                    if item.state == .failed {
+                        Text("Not sent").spineType(.batchFailed).foregroundStyle(Color.pebbles.error)
+                    }
                 }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Photo"))
+            .accessibilityValue(Text(item.state == .failed ? "Not sent" : "Trying again."))
         }
     }
 

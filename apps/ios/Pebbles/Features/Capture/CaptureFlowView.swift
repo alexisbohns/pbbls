@@ -13,8 +13,9 @@ struct CaptureFlowView: View {
     /// Where the flow starts, and where "Record another" starts again.
     let entry: RecordEntry
     /// Fired once the moment is kept and after each change made to it on its
-    /// page, so the Path reloads and focuses its week (A5).
-    let onMomentChanged: (UUID) -> Void
+    /// page, so the Path reloads and focuses its week (A5). Nil when a moment may
+    /// be there and nobody knows which: reload, and stay where it is.
+    let onMomentChanged: (UUID?) -> Void
     /// A moment kept here became a pebble, whose own flow checks the achievements.
     let onPebbleMade: () -> Void
 
@@ -103,7 +104,7 @@ struct CaptureFlowView: View {
 
     private var currentUserId: UUID? { supabase.session?.user.id }
 
-    init(entry: RecordEntry, onMomentChanged: @escaping (UUID) -> Void, onPebbleMade: @escaping () -> Void = {}) {
+    init(entry: RecordEntry, onMomentChanged: @escaping (UUID?) -> Void, onPebbleMade: @escaping () -> Void = {}) {
         self.entry = entry
         self.onMomentChanged = onMomentChanged
         self.onPebbleMade = onPebbleMade
@@ -232,7 +233,8 @@ struct CaptureFlowView: View {
                 onJustWrite: { model.advance() },
                 onCamera: openCamera,
                 onVoice: openVoiceRecorder,
-                onSeveral: { if !model.isSaving { showsSeveral = true } }
+                isSeveralReady: !isPhotoOnItsWay,
+                onSeveral: { if !model.isSaving, !isPhotoOnItsWay { showsSeveral = true } }
             ) {
                 RecordPhotoStep(selection: $pickedPhoto)
                     .id(pickerEpoch)
@@ -259,6 +261,10 @@ struct CaptureFlowView: View {
             }
         }
     }
+
+    /// A single photo being read or going up lands on the page behind, which stops
+    /// saving itself while a batch covers it: no batch opens until it has landed.
+    private var isPhotoOnItsWay: Bool { pickGate.isActive || snaps?.isUploading == true }
 
     private var pagePhoto: RecordPagePhoto {
         let snap = snaps?.formSnap
@@ -599,6 +605,11 @@ extension CaptureFlowView {
         // Picking the same ones again must count as a pick.
         pickedSeveral = []
         guard !model.isSaving, !isLeaving, batch == nil else { return }
+        // Tapped just before "Several", and read since.
+        guard !isPhotoOnItsWay else {
+            pickError = String(localized: "Photo is still uploading.")
+            return
+        }
         guard picked.count > 1 else { return take { await CropSource.make(from: first) } }
         pickError = nil
         // The page behind keeps what it had, on the device.

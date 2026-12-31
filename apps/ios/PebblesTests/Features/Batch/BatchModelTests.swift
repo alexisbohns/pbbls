@@ -127,6 +127,18 @@ struct BatchModelTests {
         #expect(world.server.moments.count == 5)
     }
 
+    @Test("another account during the upload: the photo is not saved as theirs")
+    func accountChanged() async {
+        let world = BatchWorld(), model = await world.ready(1)
+        world.photos.isHeld = true
+        let keeping = Task { await model.keepAll() }
+        await world.settle()
+        world.account = UUID()
+        world.photos.open()
+        await keeping.value
+        #expect(model.items[0].state == .failed && world.server.saves.isEmpty)
+    }
+
     @Test("signed out, nothing is sent")
     func signedOut() async {
         let world = BatchWorld(), model = await world.ready(2)
