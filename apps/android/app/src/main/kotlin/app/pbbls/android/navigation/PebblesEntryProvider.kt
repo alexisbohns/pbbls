@@ -518,7 +518,7 @@ private fun CaptureEntry(
             navigator.goBack()
             navigator.navigate(PebblesKey.Kept(momentId, origin, keptAtOnce))
         },
-        onSeveral = { keepsPage -> navigator.navigateOnce(PebblesKey.Batch(keepsPage)) },
+        onSeveral = navigator::openBatch,
         onInvite = { navigator.navigate(PebblesKey.Invite) },
     )
 }

@@ -166,11 +166,12 @@ sealed interface PebblesKey : NavKey {
     /**
      * Several photos at once (F6), over [Capture]'s start page. The photos are not in the key: they are handed over in
      * memory, so a restored batch finds none and closes. [keepsPage]: the page under it holds a moment not kept yet,
-     * and stays.
+     * and stays. [id] tells a batch from the one before it, whose finished ViewModel is still there while it slides away.
      */
     @Serializable
     data class Batch(
         val keepsPage: Boolean = false,
+        val id: String = "",
     ) : PebblesKey
 
     /**

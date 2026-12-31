@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,7 +28,6 @@ import app.pbbls.android.testing.postgrestException
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.OffsetDateTime
@@ -178,7 +178,34 @@ class BatchTest : AppUiTest() {
         compose.waitForIdle()
         onCount(R.plurals.batch_title, 3).assertDoesNotExist()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
-        assertTrue(writes.saved.isEmpty())
-        assertNull(snaps.uploadGate)
+        // Once, before the kill.
+        assertEquals(3, media.severalRead.size)
+        assertTrue(writes.saved.isEmpty() && snaps.uploaded.isEmpty())
+    }
+
+    /** The batch just left is still sliding away when the next photos arrive. */
+    @Test
+    fun `a batch picked while the last one slides away is a new one`() {
+        pick(2)
+        compose.mainClock.autoAdvance = false
+        sendBack()
+        do {
+            compose.mainClock.advanceTimeByFrame()
+        } while (compose.onAllNodesWithText(string(R.string.batch_several)).fetchSemanticsNodes().isEmpty())
+        compose.mainClock.advanceTimeBy(SLIDING_MS)
+        onCount(R.plurals.batch_title, 2).assertExists()
+        onText(R.string.batch_several).performClick()
+        answerPhotoPicker(List(3, ::uri))
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        onCount(R.plurals.batch_title, 3).assertIsDisplayed()
+        onCount(R.plurals.batch_keep_all, 3).performClick()
+        compose.waitForIdle()
+        assertEquals(3, writes.saved.size)
+    }
+
+    private companion object {
+        /** Well inside the slide. */
+        const val SLIDING_MS = 64L
     }
 }

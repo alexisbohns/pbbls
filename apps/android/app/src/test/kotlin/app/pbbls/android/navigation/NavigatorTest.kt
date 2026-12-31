@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -302,6 +303,18 @@ class NavigatorTest {
         navigator.closeWithKept("m")
 
         assertEquals(PebblesKey.Kept("other"), state.backStacks[PebblesKey.Home]!!.last())
+    }
+
+    @Test
+    fun `each batch is one of its own, and only one is open at a time`() {
+        navigator.navigate(PebblesKey.Capture())
+        navigator.openBatch(keepsPage = true)
+        val first = navigator.state.currentStack.last()
+        navigator.openBatch(keepsPage = false)
+        assertEquals(first, navigator.state.currentStack.last())
+        assertTrue(navigator.closeBatch(first as PebblesKey.Batch))
+        navigator.openBatch(keepsPage = true)
+        assertNotEquals(first, navigator.state.currentStack.last())
     }
 
     @Test

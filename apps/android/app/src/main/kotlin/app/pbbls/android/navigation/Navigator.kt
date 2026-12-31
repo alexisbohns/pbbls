@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import app.pbbls.android.core.model.ReportTarget
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.util.UUID
 
 /**
  * The only writer of [NavigationState] (#852).
@@ -94,6 +95,13 @@ class Navigator(
         val target = key.target
         if (target is ReportTarget.Invite && below is PebblesKey.AcceptInvite && below.token == target.token && stack.size > 1) {
             stack.removeAt(stack.lastIndex)
+        }
+    }
+
+    /** A batch of its own at each pick; one at a time. */
+    fun openBatch(keepsPage: Boolean) {
+        if (state.currentStack.lastOrNull() !is PebblesKey.Batch) {
+            navigate(PebblesKey.Batch(keepsPage, id = UUID.randomUUID().toString()))
         }
     }
 
