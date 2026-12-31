@@ -36,17 +36,16 @@ class HomeMomentsViewModelTest {
     private fun viewModel(
         userId: String = "user-1",
         handle: SavedStateHandle = SavedStateHandle(),
-    ) =
-        HomeMomentsViewModel(
-            savedState = handle,
-            writes = server,
-            reads = server,
-            supabase = FakeSupabaseService(session = testSession(userId), isInitializing = false),
-            snapRepo = snapRepo,
-            photos = photos,
-            handoff = handoff,
-            reference = reference,
-        )
+    ) = HomeMomentsViewModel(
+        savedState = handle,
+        writes = server,
+        reads = server,
+        supabase = FakeSupabaseService(session = testSession(userId), isInitializing = false),
+        snapRepo = snapRepo,
+        photos = photos,
+        handoff = handoff,
+        reference = reference,
+    )
 
     @Test
     fun `the first resume after the flow opens the moment page with the reason's slug and refreshes the souls`() =

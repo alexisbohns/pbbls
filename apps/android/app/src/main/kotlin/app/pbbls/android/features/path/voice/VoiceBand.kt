@@ -63,7 +63,9 @@ internal fun VoiceBand(
 ) {
     val colors = MaterialTheme.colorScheme
     val isGoing = state == VoicePlayerState.Playing || state == VoicePlayerState.Loading
-    val length = stringResource(R.string.voice_chip_a11y, VoiceTimeFormat.spoken(durationMs, LocalConfiguration.current.locales[0]))
+    // As the machine counts it, which this band takes turns with.
+    val lengthMs = VoiceTimeFormat.nearestSeconds(durationMs) * 1_000
+    val length = stringResource(R.string.voice_chip_a11y, VoiceTimeFormat.spoken(lengthMs, LocalConfiguration.current.locales[0]))
     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.heightIn(min = MinHeight).padding(start = Spacing.xs, end = Spacing.lg),
@@ -89,7 +91,7 @@ internal fun VoiceBand(
                 Row(Modifier.weight(1f)) { VoiceMark(MarkSize) }
             }
             Text(
-                text = VoiceTimeFormat.clock(durationMs),
+                text = VoiceTimeFormat.clock(lengthMs),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.semantics { contentDescription = length },

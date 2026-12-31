@@ -2,9 +2,9 @@ package app.pbbls.android.features.path.capture
 
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
+import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.features.home.HomeMomentsViewModel
-import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
@@ -62,7 +62,11 @@ class TwoUnsavedPhotosTest {
             val pages = requireNotNull(page.viewModel.onCameraRequested())
             assertNotEquals(homes.substringAfterLast("/"), pages.lastPathSegment)
             home.camera.onResult(taken = false)
-            assertEquals("the page's file is still there", setOf(pages.lastPathSegment), disk.onDisk.map { it.substringAfterLast("/") }.toSet())
+            assertEquals(
+                "the page's file is still there",
+                setOf(pages.lastPathSegment),
+                disk.onDisk.map { it.substringAfterLast("/") }.toSet(),
+            )
             page.viewModel.onCameraResult(taken = true)
             advanceUntilIdle()
             settle()
@@ -123,7 +127,14 @@ class TwoUnsavedPhotosTest {
                         if (given) setOf(pagePhoto) else setOf(pagePhoto, homePhoto),
                         server.moments.map { it.snaps.single().id }.toSet(),
                     )
-                    assertEquals(pagePhoto, server.moments.single { it.name == "Le marché" }.snaps.single().id)
+                    assertEquals(
+                        pagePhoto,
+                        server.moments
+                            .single { it.name == "Le marché" }
+                            .snaps
+                            .single()
+                            .id,
+                    )
                 }
             }
         }
@@ -151,6 +162,13 @@ class TwoUnsavedPhotosTest {
             val again = home(bundleOf(homeHandle))
             again.camera.retry()
             advanceUntilIdle()
-            assertEquals(storage.uploaded.last(), server.moments.single().snaps.single().id)
+            assertEquals(
+                storage.uploaded.last(),
+                server.moments
+                    .single()
+                    .snaps
+                    .single()
+                    .id,
+            )
         }
 }

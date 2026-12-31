@@ -158,7 +158,13 @@ class HomeJourneyTest : AppUiTest() {
 
         onText(R.string.home_shortcut_camera).performClick()
         answerCamera()
-        assertEquals(1, writes.saved.single().snaps?.size)
+        assertEquals(
+            1,
+            writes.saved
+                .single()
+                .snaps
+                ?.size,
+        )
         compose.onNodeWithContentDescription(string(R.string.capture_field_name)).assertIsDisplayed()
         onText(R.string.kept_done).performClick()
         compose.waitForIdle()

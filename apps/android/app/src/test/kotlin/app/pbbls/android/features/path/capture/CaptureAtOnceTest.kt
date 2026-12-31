@@ -177,7 +177,11 @@ class CaptureAtOnceTest {
                             .voice
                             ?.id,
                     )
-                    assertEquals(setOf(id), h.voices.repo.uploads.mapTo(mutableSetOf()) { it.voiceId })
+                    assertEquals(
+                        setOf(id),
+                        h.voices.repo.uploads
+                            .mapTo(mutableSetOf()) { it.voiceId },
+                    )
                 } else {
                     assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.Dismiss), ends(h) { h.viewModel.onDiscard() })
                     assertTrue(h.writes.saved.isEmpty())

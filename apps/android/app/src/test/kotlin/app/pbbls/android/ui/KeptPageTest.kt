@@ -134,7 +134,12 @@ class KeptPageTest {
     private fun raiseKeyboard() {
         compose.activityRule.scenario.onActivity {
             val ime = WindowInsetsCompat.Type.ime()
-            val up = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, 600)).setVisible(ime, true).build()
+            val up =
+                WindowInsetsCompat
+                    .Builder()
+                    .setInsets(ime, Insets.of(0, 0, 0, 600))
+                    .setVisible(ime, true)
+                    .build()
             ViewCompat.dispatchApplyWindowInsets(it.window.decorView, up)
         }
         compose.waitForIdle()
@@ -215,6 +220,19 @@ class KeptPageTest {
         compose.waitForIdle()
         assertEquals(listOf("done"), calls)
         assertEquals("Canal", server.moments.single().name)
+    }
+
+    /** On a phone's height the page is longer than the screen: a Done that failed must not look like a dead button. */
+    @Test
+    @Config(qualifiers = "w390dp-h800dp-xhdpi")
+    fun `what did not save is said where Done was pressed, without a scroll`() {
+        host()
+        server.faults += List(9) { FakeMomentServer.Fault.NeverArrived }
+        name.performClick()
+        name.performTextInput("Le ")
+        compose.onNodeWithText(str(R.string.kept_done)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
     }
 
     /** iOS case 4: the machine goes under the keyboard, the voice does not. */

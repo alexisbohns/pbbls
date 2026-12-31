@@ -132,6 +132,8 @@ internal fun KeptContent(
             },
         )
         if (content?.asksToLeave == true) LeaveDialog(actions)
+        // Over the keyboard the bar says it.
+        if (content != null && !isKeyboardUp) HoldsDone(content, actions)
         when (uiState) {
             KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
             KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
@@ -155,7 +157,11 @@ private fun LeaveDialog(actions: KeptActions) {
         onDismissRequest = actions.onKeepEditing,
         containerColor = colors.surfaceContainerHigh,
         title = {
-            Text(stringResource(R.string.kept_leave_title), style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurface)
+            Text(
+                stringResource(R.string.kept_leave_title),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = colors.onSurface,
+            )
         },
         confirmButton = {
             TextButton(onClick = actions.onLeaveWithoutSaving) {
@@ -164,7 +170,11 @@ private fun LeaveDialog(actions: KeptActions) {
         },
         dismissButton = {
             TextButton(onClick = actions.onKeepEditing) {
-                Text(stringResource(R.string.carve_keep_editing), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.carve_keep_editing),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
             }
         },
     )
@@ -330,20 +340,30 @@ private fun Voice(
     machine?.let { draw -> Box(Modifier.padding(bottom = Spacing.sm)) { key(note.id) { draw(note) } } }
 }
 
-/** What both drawings share: what failed, who sees the moment, who was there, and the doors. */
+/** What keeps Done from leaving, by the button itself: down the page it would be out of sight, and Done would look dead. */
+@Composable
+private fun HoldsDone(
+    uiState: KeptUiState.Content,
+    actions: KeptActions,
+) {
+    val retry = stringResource(R.string.action_retry)
+    if (uiState.fieldsErrorRes == null && uiState.takeErrorRes == null) return
+    Column(
+        modifier = Modifier.readableWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryFields) }
+        uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryTake) }
+    }
+}
+
+/** What both drawings share: a share that failed, who sees the moment, who was there, and the doors. */
 @Composable
 private fun Rest(
     uiState: KeptUiState.Content,
     actions: KeptActions,
 ) {
-    val retry = stringResource(R.string.action_retry)
-    uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryFields) }
-    uiState.take?.let { take ->
-        Column {
-            VoiceChip(voice = take, onClick = actions.onOpenTake)
-            uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, isBusy = false, actions.onRetryTake) }
-        }
-    }
+    uiState.take?.let { VoiceChip(voice = it, onClick = actions.onOpenTake) }
     uiState.notice?.let { Notice(it, uiState, actions) }
     uiState.seenBy?.let { SharingLine(it, uiState, actions.onSharing) }
     peopleNames(uiState.detail.people)?.let { names ->
