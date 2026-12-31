@@ -22,6 +22,8 @@ struct WhoWasThereModelTests {
         /// Holds a write until the test lets it go.
         var held: CheckedContinuation<Void, Never>?
         var holds = false
+        /// What VoiceOver was told.
+        var said: [String] = []
 
         init(people: [UUID] = []) { self.people = people }
     }
@@ -47,7 +49,7 @@ struct WhoWasThereModelTests {
         }, reloadSouls: {
             server.reloads += 1
             return server.known
-        })
+        }, say: { server.said.append($0) })
     }
 
     @Test("Done on an unchanged set closes without a write, whatever the order")
@@ -98,6 +100,22 @@ struct WhoWasThereModelTests {
         #expect(await model.done())
         #expect(model.saveError == nil)
         #expect(server.writes == [[tom], [tom]])
+    }
+
+    @Test("each failed Done is said once; a moment that is gone closes the sheet, and its page says so")
+    func says() async {
+        let server = Server()
+        server.failure = URLError(.notConnectedToInternet)
+        let model = model(server, saved: [])
+        model.selection = [tom]
+        let line = String(localized: "Couldn't save. Please try again.")
+        #expect(await !model.done())
+        #expect(server.said == [line])
+        #expect(await !model.done())
+        #expect(server.said == [line, line])
+        server.failure = PostgrestError(code: "P0002", message: "moment_not_found")
+        #expect(await !model.done())
+        #expect(model.momentIsGone && server.said.count == 2)
     }
 
     @Test("after a lost answer the moment may hold the new set: Done on the old one writes it")

@@ -238,7 +238,9 @@ struct SoulChooser<Header: View>: View {
             await refs.refreshSouls()
         } catch {
             logger.error("inline soul create failed: \(error.localizedDescription, privacy: .private)")
-            addError = String(localized: "Couldn't save the soul. Please try again.")
+            let message = String(localized: "Couldn't save the soul. Please try again.")
+            addError = message
+            SpokenFailure.say(message)
         }
         model.endAdding()
     }

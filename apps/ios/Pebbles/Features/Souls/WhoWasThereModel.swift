@@ -33,6 +33,7 @@ final class WhoWasThereModel {
     private let read: (UUID) async throws -> [UUID]
     private let write: (UUID, [UUID]) async throws -> Void
     private let reloadSouls: () async -> [UUID]?
+    private let say: @MainActor (String) -> Void
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "who-was-there")
 
     /// `read` says who the moment holds now, just before a write. `reloadSouls`
@@ -41,7 +42,8 @@ final class WhoWasThereModel {
     init(momentId: UUID, saved: [UUID],
          read: @escaping (UUID) async throws -> [UUID],
          write: @escaping (UUID, [UUID]) async throws -> Void,
-         reloadSouls: @escaping () async -> [UUID]?) {
+         reloadSouls: @escaping () async -> [UUID]?,
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) }) {
         self.momentId = momentId
         writer = MomentPeopleWriter(start: saved)
         selection = saved
@@ -49,6 +51,7 @@ final class WhoWasThereModel {
         self.read = read
         self.write = write
         self.reloadSouls = reloadSouls
+        self.say = say
     }
 
     /// True once the moment holds the choice, so the sheet can close. A second
@@ -74,8 +77,12 @@ final class WhoWasThereModel {
             return true
         } catch {
             logger.error("saving who was there failed: \(error.localizedDescription, privacy: .private)")
-            saveError = userMessageForMomentWriteError(error)
-            await recover(from: knownMomentWriteError(error))
+            let message = userMessageForMomentWriteError(error)
+            saveError = message
+            let refusal = knownMomentWriteError(error)
+            // Once the moment is gone the sheet closes, and the page behind says so.
+            if refusal != .momentNotFound { say(message) }
+            await recover(from: refusal)
             return false
         }
     }
