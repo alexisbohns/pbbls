@@ -180,6 +180,9 @@ struct CompleteRicherStep: View {
                 hasWords = true
                 onWordsAdded()
                 onEdited()
+            }, onUnsure: {
+                onWordsAdded()
+                onEdited()
             })
         }
     }

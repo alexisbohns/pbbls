@@ -152,7 +152,7 @@ struct HeldCardPage: View {
         }
         .sheet(isPresented: $isPresentingEditMoment) {
             if let detail = model.detail {
-                EditMomentSheet(detail: detail, onSaved: saved)
+                EditMomentSheet(detail: detail, onSaved: saved, onUnsure: saved)
             }
         }
         // `item:` keeps the model through the dismissal, so the picker stays drawn as it slides away.

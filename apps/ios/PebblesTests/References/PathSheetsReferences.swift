@@ -87,7 +87,7 @@ extension References {
 
         @Test(arguments: ReferenceScheme.allCases)
         func editMoment(scheme: ReferenceScheme) {
-            let view = EditMomentSheet(detail: HeldCardFixtures.f3, onSaved: {})
+            let view = EditMomentSheet(detail: HeldCardFixtures.f3, onSaved: {}, onUnsure: {})
             ReferenceImage.renderHostedAndSave(ScreenHost.wrap(view), named: "editMoment",
                                                config: ReferenceConfig(scheme: scheme))
         }

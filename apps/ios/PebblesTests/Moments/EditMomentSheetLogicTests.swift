@@ -1,3 +1,5 @@
+import Foundation
+import Supabase
 import Testing
 @testable import Pebbles
 
@@ -48,5 +50,33 @@ struct EditMomentSheetLogicTests {
     @Test("the photo picker over the sheet does not clean up")
     func skipsWhilePickingAPhoto() {
         #expect(!shouldClean(isPhotoPickerOnScreen: true))
+    }
+
+    // MARK: - A save that did not go through
+
+    @Test("a refused save says that it failed, and the moment is as it was")
+    func refusedSave() {
+        var saves = EditMomentSaves()
+        saves.fail(PostgrestError(code: "P0001", message: "media_quota_exceeded"))
+        #expect(saves.error == MomentWriteError.mediaQuotaExceeded.userMessage && !saves.isUnsure)
+        saves.begin()
+        #expect(saves.error == nil)
+    }
+
+    @Test("a save nobody answered says that it could not be checked, and a refusal after it settles nothing")
+    func unansweredSave() {
+        var saves = EditMomentSaves()
+        saves.fail(URLError(.networkConnectionLost))
+        #expect(saves.error == unansweredKeepMessageInTests && saves.isUnsure)
+        saves.begin()
+        saves.fail(PostgrestError(code: "P0001", message: "invalid_snap"))
+        #expect(saves.error == MomentWriteError.invalidSnap.userMessage && saves.isUnsure)
+        saves.begin()
+        saves.hold(String(localized: "Photo is still uploading."))
+        #expect(saves.isUnsure)
+    }
+
+    private var unansweredKeepMessageInTests: String {
+        String(localized: "We couldn't check that your moment was kept. Try again: it won't be kept twice.")
     }
 }

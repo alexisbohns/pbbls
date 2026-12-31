@@ -13,6 +13,8 @@ import os
 struct EditMomentSheet: View {
     let detail: MomentDetail
     let onSaved: () -> Void
+    /// Left after a save nobody answered: the moment may be another than the page behind shows.
+    let onUnsure: () -> Void
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(KarmaNotificationService.self) private var karma
@@ -50,7 +52,7 @@ struct EditMomentSheet: View {
     /// the voice the moment now holds.
     @State private var didSave = false
     @State private var isSaving = false
-    @State private var saveError: String?
+    @State private var saves = EditMomentSaves()
     /// "The photo too?", asked for a new photo on a moment shared with
     /// people: a changed photo is private until they confirm (#1849).
     @State private var photoAnswer = PhotoAnswer()
@@ -63,9 +65,10 @@ struct EditMomentSheet: View {
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "edit-moment")
 
-    init(detail: MomentDetail, onSaved: @escaping () -> Void) {
+    init(detail: MomentDetail, onSaved: @escaping () -> Void, onUnsure: @escaping () -> Void) {
         self.detail = detail
         self.onSaved = onSaved
+        self.onUnsure = onUnsure
         self._draft = State(initialValue: EditMomentDraft(from: detail))
         // Nil after a lost answer: nobody can be named, so the photo stays private.
         self._shownSharing = State(
@@ -118,7 +121,7 @@ struct EditMomentSheet: View {
             hasSnap: hasSnap || snaps?.isProcessingPick == true || pickGate.isActive,
             hasVoice: voices?.formVoice != nil,
             isSaving: isSaving,
-            saveError: saveError,
+            saveError: saves.error,
             photoRow: { photoRow },
             photoSharing: { photoSharing },
             voiceRow: { voiceRow }
@@ -159,7 +162,7 @@ struct EditMomentSheet: View {
             .pebblesScreen()
         }
         .interactiveDismissDisabled(
-            isSaving || hasPendingSnap || hasPendingVoice
+            isSaving || saves.isUnsure || hasPendingSnap || hasPendingVoice
                 || snaps?.isProcessingPick == true || pickGate.isActive
         )
         .onDisappear {
@@ -386,6 +389,7 @@ struct EditMomentSheet: View {
         if let userId = currentUserId, let voices {
             await voices.cancelAndCleanup(userId: userId)
         }
+        if saves.isUnsure { onUnsure() }
         dismiss()
     }
 
@@ -393,15 +397,15 @@ struct EditMomentSheet: View {
         guard !isSaving, let snaps, let voices else { return }
         guard let userId = currentUserId else {
             logger.error("save_moment (edit): no current user id")
-            saveError = MomentWriteError.notAuthenticated.userMessage
+            saves.hold(MomentWriteError.notAuthenticated.userMessage)
             return
         }
         if let blocked = snapBlockedMessage ?? voiceBlockedMessage {
-            saveError = blocked
+            saves.hold(blocked)
             return
         }
         isSaving = true
-        saveError = nil
+        saves.begin()
         // From here until the save settles, no pick or Remove can change the
         // photo or the voice the payload sends, nor can the sheet going away.
         snaps.beginCommit()
@@ -449,7 +453,7 @@ struct EditMomentSheet: View {
             logger.error("save_moment (edit) failed: \(error.localizedDescription, privacy: .private)")
             snaps.abortCommit()
             voices.abortCommit()
-            saveError = userMessageForMomentWriteError(error)
+            saves.fail(error)
             isSaving = false
         }
     }
