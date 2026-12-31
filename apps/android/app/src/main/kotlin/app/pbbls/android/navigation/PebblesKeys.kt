@@ -133,6 +133,8 @@ sealed interface PebblesKey : NavKey {
         /** A moment id. Serialized under its pre-split name so a restored back stack still decodes. */
         @SerialName("pebbleId")
         val momentId: String,
+        /** The app landed here by itself, after "Looks good": nobody asked to read the moment. */
+        val isLanding: Boolean = false,
     ) : PebblesKey,
         BarKey
 

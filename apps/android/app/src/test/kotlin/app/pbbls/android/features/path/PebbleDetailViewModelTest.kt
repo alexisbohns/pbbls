@@ -1723,6 +1723,19 @@ class PebbleDetailViewModelTest {
         }
 
     @Test
+    fun `a page the app landed on leaves the doubt of a lost sharing, and offers to check`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            runCatching { audiences.send("moment-1", public) { throw IOException("lost") } }
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)))
+            val page = Opened(service, audiences, detailViewModel(service, FakeCompleteSnapshotStore(), audiences))
+            page.viewModel.start("moment-1", isAsked = false)
+            advanceUntilIdle()
+            assertNull(page.label)
+            assertTrue(page.offersToCheck)
+        }
+
+    @Test
     fun `an audience only read is not named once a newer read fails, and the page offers to check`() =
         runTest {
             val page = opened()

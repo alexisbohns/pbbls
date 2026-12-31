@@ -330,6 +330,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     ) { key ->
         PebbleDetailScreen(
             momentId = key.momentId,
+            isLanding = key.isLanding,
             onEditMoment = { navigator.navigate(PebblesKey.EditMoment(key.momentId)) },
             onEditPebble = { navigator.navigate(PebblesKey.EditPebble(key.momentId)) },
             onMomentDeleted = { navigator.closeMomentDetail(key.momentId) },

@@ -185,6 +185,7 @@ import kotlin.math.min
 fun PebbleDetailScreen(
     momentId: String,
     modifier: Modifier = Modifier,
+    isLanding: Boolean = false,
     onEditMoment: () -> Unit = {},
     onEditPebble: () -> Unit = {},
     onMomentDeleted: () -> Unit = {},
@@ -221,7 +222,7 @@ fun PebbleDetailScreen(
                 ?.let { stones.warm(it, PAGE_WARM_WAIT_MS) }
         }
     }
-    LaunchedEffect(momentId) { viewModel.start(momentId) }
+    LaunchedEffect(momentId) { viewModel.start(momentId, isAsked = !isLanding) }
 
     // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
     // back arrow and the entries this page opens (the callbacks below); the delete dialog does it in the ViewModel.

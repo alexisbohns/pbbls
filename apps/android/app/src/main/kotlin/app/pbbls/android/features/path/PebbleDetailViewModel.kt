@@ -253,8 +253,11 @@ class PebbleDetailViewModel
             }
         }
 
-        /** Load [id], unless it is the one already loaded. */
-        fun start(id: String) {
+        /** Load [id], unless it is the one already loaded. [isAsked]: the person opened it, the app did not land there. */
+        fun start(
+            id: String,
+            isAsked: Boolean = true,
+        ) {
             if (momentId == id) return
             momentId = id
             completing = false
@@ -263,7 +266,7 @@ class PebbleDetailViewModel
             player.clear()
             // A pebble's block draws fibre whatever the moment says, so its tile does not wait for the load.
             viewModelScope.launch(defaultDispatcher) { ObjectGrainTiles.prewarm(setOf(ObjectGrain.FIBRE)) }
-            load(isAsked = true)
+            load(isAsked)
         }
 
         /**

@@ -141,7 +141,7 @@ class Navigator(
     fun landOnMoment(momentId: String) {
         closeWithKept(momentId)
         openAtRoot(PebblesKey.Path)
-        navigateToDetail(PebblesKey.PebbleDetail(momentId))
+        navigateToDetail(PebblesKey.PebbleDetail(momentId, isLanding = true))
     }
 
     /**

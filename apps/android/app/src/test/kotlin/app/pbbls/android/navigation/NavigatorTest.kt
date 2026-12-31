@@ -259,7 +259,7 @@ class NavigatorTest {
 
         assertEquals(PebblesKey.Path, state.topLevelRoute)
         assertEquals(
-            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m", isLanding = true)),
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
         assertEquals(listOf<NavKey>(PebblesKey.Home), state.backStacks[PebblesKey.Home]!!.toList())
@@ -274,7 +274,7 @@ class NavigatorTest {
 
         assertEquals(PebblesKey.Path, state.topLevelRoute)
         assertEquals(
-            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m", isLanding = true)),
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
     }
@@ -288,7 +288,7 @@ class NavigatorTest {
 
         assertEquals(listOf<NavKey>(PebblesKey.Home), state.backStacks[PebblesKey.Home]!!.toList())
         assertEquals(
-            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m")),
+            listOf<NavKey>(PebblesKey.Path, PebblesKey.PebbleDetail("m", isLanding = true)),
             state.backStacks[PebblesKey.Path]!!.toList(),
         )
     }
