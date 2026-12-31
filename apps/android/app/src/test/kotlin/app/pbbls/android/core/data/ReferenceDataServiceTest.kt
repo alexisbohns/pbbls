@@ -1,9 +1,11 @@
 package app.pbbls.android.core.data
 
+import app.pbbls.android.testing.testSession
 import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.ktor.client.engine.mock.MockEngine
@@ -13,10 +15,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,6 +40,8 @@ class ReferenceDataServiceTest {
 
     /** What a load meets instead of its lists. */
     private var trouble: ((Int) -> Throwable?) = { null }
+
+    private lateinit var signIn: suspend (String) -> Unit
 
     @OptIn(SupabaseInternal::class)
     private fun TestScope.service(): ReferenceDataService {
@@ -57,7 +65,16 @@ class ReferenceDataServiceTest {
                 }
                 install(Postgrest)
             }
-        return ReferenceDataService(SupabaseService(client, backgroundScope))
+        val supabase = SupabaseService(client, backgroundScope)
+        backgroundScope.launch { supabase.start() }
+        signIn = { user ->
+            client.auth.importSession(testSession(user), autoRefresh = false)
+            // Real time: the status travels through the client's own coroutines.
+            withContext(Dispatchers.Default) {
+                withTimeout(5_000) { while (supabase.session?.user?.id != user) delay(5) }
+            }
+        }
+        return ReferenceDataService(supabase)
     }
 
     private fun ReferenceDataService.ids() = domains.map { it.id }
@@ -132,5 +149,25 @@ class ReferenceDataServiceTest {
             gate = null
             service.loadIfMissing()
             assertTrue(service.hasLoaded)
+        }
+
+    /** Its people and its collections are the account's own. */
+    @Test
+    fun `a load behind another account's is not skipped`() =
+        runTest {
+            val service = service()
+            signIn("user-1")
+            testScheduler.runCurrent()
+            gate = CompletableDeferred()
+            val first = launch { service.load() }
+            arrived.await()
+            signIn("user-2")
+            testScheduler.runCurrent()
+            val second = launch { service.load() }
+            testScheduler.runCurrent()
+            gate?.complete(Unit)
+            first.join()
+            second.join()
+            assertEquals(listOf("d-2"), service.ids())
         }
 }

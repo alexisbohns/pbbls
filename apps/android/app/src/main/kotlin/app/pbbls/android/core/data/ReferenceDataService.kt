@@ -35,7 +35,7 @@ interface ReferenceDataServicing {
     /** The last [load] failed and nothing is cached: a picker shows Retry rather than spin (souls spec S7). */
     val loadFailed: Boolean
 
-    /** One at a time: during another it waits, and loads only if that one brought nothing. */
+    /** One at a time: during another it waits, and loads only if that one brought nothing, or another account's. */
     suspend fun load()
 
     /** Waits for the [load] under way, if there is one, then loads once if nothing has loaded. */
@@ -102,14 +102,20 @@ class ReferenceDataService
         /** The loads that succeeded. */
         private var loads = 0
 
+        /** Whose the last of them was: souls and collections are the account's own. */
+        private var loadedFor: String? = null
+
+        private val userId: String? get() = supabase.session?.user?.id
+
         override suspend fun load() {
             val before = loads
-            loading.withLock { if (loads == before) attempt() }
+            loading.withLock { if (loads == before || loadedFor != userId) attempt() }
         }
 
         override suspend fun loadIfMissing() = loading.withLock { if (!hasLoaded) attempt() }
 
         private suspend fun attempt() {
+            val asker = userId
             try {
                 coroutineScope {
                     val domainsDeferred = async { fetchDomains() }
@@ -121,6 +127,7 @@ class ReferenceDataService
                     hasLoaded = true
                     loadFailed = false
                     loads += 1
+                    loadedFor = asker
                 }
                 Log.i(TAG, "loaded ${domains.size} domains, ${souls.size} souls, ${collections.size} collections")
             } catch (e: CancellationException) {
