@@ -287,10 +287,15 @@
     <string name="profile_counter_pebbles">Pebbles</string>
     <string name="profile_counter_karma">Karma</string>
     <string name="profile_collections_header">Collections</string>
-    <!-- Shared "N pebble(s)" count — collection cards, soul detail header. -->
+    <!-- Shared "N pebble(s)" count — collection cards. -->
     <plurals name="pebbles_count">
         <item quantity="one">%1$d pebble</item>
         <item quantity="other">%1$d pebbles</item>
+    </plurals>
+    <!-- How many moments a person was at. -->
+    <plurals name="moments_count">
+        <item quantity="one">%1$d moment</item>
+        <item quantity="other">%1$d moments</item>
     </plurals>
     <string name="profile_collection_new">New collection</string>
     <string name="profile_load_error">Couldn\'t load your profile.</string>
@@ -417,6 +422,7 @@
     <string name="souls_empty_title">No souls yet</string>
     <string name="souls_empty_message">People and beings you tag on your pebbles will appear here.</string>
     <string name="souls_load_error">Couldn\'t load souls.</string>
+    <string name="people_row_a11y">Who was there: %1$s</string>
     <string name="souls_who_was_there">Who was there?</string>
     <string name="souls_more">More</string>
     <string name="souls_add_people">Add people</string>
@@ -429,7 +435,8 @@
     <string name="souls_delete_message">Linked pebbles stay; only the soul and its links are removed.</string>
     <string name="souls_detail_placeholder">Pick a soul to see the pebbles you share.</string>
     <string name="soul_detail_empty_title">No pebbles yet</string>
-    <string name="soul_detail_empty_message">Pebbles you tag with this soul will appear here.</string>
+    <string name="soul_detail_empty_message">No moments with this soul yet.</string>
+    <string name="soul_detail_no_moments_title">No moments yet</string>
     <string name="soul_detail_load_error">Couldn\'t load pebbles.</string>
     <string name="soul_edit_title">Edit soul</string>
     <string name="soul_form_glyph_choose">Tap to choose</string>

@@ -38,6 +38,7 @@ import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
@@ -152,6 +153,7 @@ class PebbleDetailVoiceTest {
                         momentId = "m1",
                         viewModel = viewModel,
                         sharing = fakeSharing(),
+                        people = fakeWhoWasThere(),
                         onEditMoment = { edits += 1 },
                         onBack = { backs += 1 },
                     )
@@ -244,7 +246,16 @@ class PebbleDetailVoiceTest {
         val engine = machines.engines.last
         activity.recreate()
         activity.get().setContent {
-            PebblesTheme { PebblesTestHarness { PebbleDetailScreen(momentId = "m1", viewModel = viewModel, sharing = fakeSharing()) } }
+            PebblesTheme {
+                PebblesTestHarness {
+                    PebbleDetailScreen(
+                        momentId = "m1",
+                        viewModel = viewModel,
+                        sharing = fakeSharing(),
+                        people = fakeWhoWasThere(),
+                    )
+                }
+            }
         }
         pass(2)
         assertEquals(VoicePlayerState.Playing, state)

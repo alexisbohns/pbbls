@@ -21,6 +21,7 @@ import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.card.block.WaxSealImages
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
@@ -504,6 +505,33 @@ class PebbleDetailViewModel
             publish()
             pathChanges.send(PathChange.Audience(current.id))
             reload()
+        }
+
+        /** The people "Who was there?" saved or read again: the row and the card say them at once, then the page re-reads. */
+        fun onPeople(
+            momentId: String,
+            people: List<SoulRef>,
+        ) {
+            val current = detail?.takeIf { it.id == momentId } ?: return
+            detail = current.withPeople(people)
+            publish()
+            pathChanges.send(PathChange.People(current.id))
+            reload()
+        }
+
+        /** A write of the people had no answer, nor had the read after it: the page loads afresh rather than show an old list. */
+        fun onPeopleUnknown(momentId: String) {
+            if (detail?.id != momentId) return
+            detail = null
+            pathChanges.send(PathChange.People(momentId))
+            load()
+        }
+
+        /** A write found the moment deleted, on another device: the page closes as if it had been deleted here. */
+        fun onMomentGone(momentId: String) {
+            if (detail?.id != momentId) return
+            pathChanges.send(PathChange.MomentDeleted(momentId))
+            _effects.emit(PebbleDetailEffect.MomentDeleted)
         }
 
         // MARK: - Delete

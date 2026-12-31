@@ -24,7 +24,7 @@ private const val TAG = "SoulCreate"
  *
  * One create at a time: a second tap while one runs does nothing, so a double tap cannot make two
  * souls of one name. The write and its achievement check run to the end even if the host leaves the
- * composition (tap Add, then Done): the server has the soul by then, and the cache and the check
+ * composition (tap Add, then back; Done waits for it, [SoulChooserState.isCreating]): the server has the soul by then, and the cache and the check
  * must see it.
  */
 @Composable
@@ -45,12 +45,10 @@ private class SoulCreator(
     private val scope: CoroutineScope,
     private val onAchievementCheck: () -> Unit,
 ) {
-    // Main thread only: set by the tap, cleared by the coroutine back on the same dispatcher.
-    private var inFlight = false
-
     fun create(name: String) {
-        if (inFlight) return
-        inFlight = true
+        // Main thread only: set by the tap, cleared by the coroutine back on the same dispatcher.
+        if (state.isCreating || state.isLocked) return
+        state.isCreating = true
         // ATOMIC: a host that leaves before the coroutine is dispatched must not skip the write.
         scope.launch(start = CoroutineStart.ATOMIC) {
             try {
@@ -62,10 +60,10 @@ private class SoulCreator(
                     state.didCreate(created)
                 } else {
                     Log.e(TAG, "createSoul returned null")
-                    state.createErrorRes = R.string.soul_save_error
+                    state.didFailToCreate(name, R.string.soul_save_error)
                 }
             } finally {
-                inFlight = false
+                state.isCreating = false
             }
         }
     }

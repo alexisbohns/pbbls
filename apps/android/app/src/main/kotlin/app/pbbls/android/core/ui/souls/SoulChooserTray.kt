@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,9 @@ private const val WRAP_FONT_SCALE = 1.5f
  * button that confirms. At large font the chips wrap above the button (S8). Hosts decide the button
  * through [SoulChooserState.button]; a browse chooser draws no tray at all. The tint runs to the
  * bottom edge and the content sits above the gesture bar, unless a host already consumed that inset
- * (then it adds nothing); a raised keyboard replaces the bar, so it is not counted twice.
+ * (then it adds nothing); a raised keyboard replaces the bar, so it is not counted twice. The last write's [error] sits
+ * over them, and the button retries it; [isSaving] rests the button, and so does a person being
+ * created: the choice would leave without them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,6 +67,8 @@ fun SoulChooserTray(
     onDone: () -> Unit,
     onHaptic: (TapHaptic) -> Unit,
     modifier: Modifier = Modifier,
+    isSaving: Boolean = false,
+    error: String? = null,
 ) {
     val button = state.button ?: return
     val trayInsets = WindowInsets.navigationBars.exclude(WindowInsets.ime)
@@ -83,6 +89,7 @@ fun SoulChooserTray(
     }
     val doneButton: @Composable () -> Unit = {
         Button(
+            enabled = !isSaving && !state.isCreating,
             onClick = {
                 onHaptic(TapHaptic.ADVANCE)
                 onDone()
@@ -90,11 +97,22 @@ fun SoulChooserTray(
         ) {
             Text(
                 text =
-                    when (button) {
-                        is SoulChooserButton.Done -> stringResource(R.string.souls_done_count, button.count)
-                        SoulChooserButton.DoneEmpty -> stringResource(R.string.souls_done)
-                        SoulChooserButton.Skip -> stringResource(R.string.record_action_skip)
+                    when {
+                        error != null -> stringResource(R.string.profile_retry)
+                        button is SoulChooserButton.Done -> stringResource(R.string.souls_done_count, button.count)
+                        button == SoulChooserButton.DoneEmpty -> stringResource(R.string.souls_done)
+                        else -> stringResource(R.string.record_action_skip)
                     },
+            )
+        }
+    }
+    val errorLine: @Composable () -> Unit = {
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.error,
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
@@ -108,24 +126,30 @@ fun SoulChooserTray(
                     .padding(space.lg),
             verticalArrangement = Arrangement.spacedBy(space.sm),
         ) {
+            errorLine()
             if (chosen.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.sm)) { chips() }
             }
             Box(Modifier.align(Alignment.End)) { doneButton() }
         }
     } else {
-        Row(
+        Column(
             modifier =
                 modifier
                     .fillMaxWidth()
                     .background(colors.surfaceContainer)
                     .windowInsetsPadding(trayInsets)
                     .padding(horizontal = space.lg, vertical = space.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(space.md),
+            verticalArrangement = Arrangement.spacedBy(space.sm),
         ) {
-            ChipScroller(fade = colors.surfaceContainer) { chips() }
-            doneButton()
+            errorLine()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.md),
+            ) {
+                ChipScroller(fade = colors.surfaceContainer) { chips() }
+                doneButton()
+            }
         }
     }
 }

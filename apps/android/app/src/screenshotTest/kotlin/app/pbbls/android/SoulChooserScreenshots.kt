@@ -89,6 +89,7 @@ private fun ChooserFrame(
     isLoaded: Boolean = true,
     loadFailed: Boolean = false,
     title: String? = stringResource(R.string.souls_who_was_there),
+    error: String? = null,
 ) {
     PebblesTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
@@ -106,6 +107,7 @@ private fun ChooserFrame(
                     onRetry = {},
                     onHaptic = {},
                     modifier = Modifier.fillMaxSize(),
+                    error = error,
                 )
             } else {
                 BrowseFrame(state, isLoaded, loadFailed, title)
@@ -218,7 +220,7 @@ fun SoulChooser_Browse() = ChooserFrame(SoulChooserState(SoulChooserMode.Browse,
 @Composable
 fun SoulChooserSheet_Full() = ChooserFrame(chosenTwo())
 
-/** Edit pebble's half sheet: the stock handle over the same content, at about half a phone's height. */
+/** The opened page's half sheet: the stock handle over the same content, at about half a phone's height. */
 @OptIn(ExperimentalMaterial3Api::class)
 @PreviewTest
 @Preview(showBackground = true, heightDp = 400)
@@ -230,7 +232,7 @@ fun SoulChooserSheet_Partial() {
                 Box(Modifier.align(Alignment.CenterHorizontally)) { BottomSheetDefaults.DragHandle() }
                 SoulChooserSheetContent(
                     state = chosenTwo(),
-                    title = "Dinner at Maman's",
+                    title = stringResource(R.string.souls_who_was_there),
                     isLoaded = true,
                     loadFailed = false,
                     hapticsOn = true,
@@ -245,3 +247,12 @@ fun SoulChooserSheet_Partial() {
         }
     }
 }
+
+/** A Done that failed: the choice stands, the line says so in orange, and the button retries. */
+@PreviewTest
+@PreviewFrench
+@PreviewLargeFontTall
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "dark", showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun SoulChooser_SaveFailed() = ChooserFrame(chosenTwo(), error = stringResource(R.string.moment_save_error_generic))

@@ -492,7 +492,7 @@ class PathViewModel
                 refreshMaterials()
                 if (isLoaded) publish()
             }
-            // A card's model and an audience move no stat; a deletion can move karma and the ripple.
+            // A card's model and an audience move no stat; a deletion can move karma and the ripple, and people the karma of an old pebble.
             reload(refreshStats = change !is PathChange.Skin && change !is PathChange.Audience)
         }
 
@@ -504,6 +504,8 @@ class PathViewModel
                 is PathChange.Skin -> moment.copy(pebble = moment.pebble?.copy(skin = change.skin))
                 // Nothing on a row says it; the reload brings the pebble's copy, which the delete question reads.
                 is PathChange.Audience -> moment
+                // The page has names and no glyph ids: the reload brings the pebble's people.
+                is PathChange.People -> moment
                 is PathChange.PebbleDeleted -> moment.copy(pebble = null)
                 is PathChange.MomentDeleted -> null
             }

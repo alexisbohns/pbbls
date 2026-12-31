@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.card.logic
 
 import app.pbbls.android.features.path.card.logic.PageBlock.COLLECTIONS
 import app.pbbls.android.features.path.card.logic.PageBlock.NOTE
+import app.pbbls.android.features.path.card.logic.PageBlock.PEOPLE
 import app.pbbls.android.features.path.card.logic.PageBlock.SHARING
 import app.pbbls.android.features.path.card.logic.PageBlock.VOICE
 import org.junit.Assert.assertEquals
@@ -11,7 +12,10 @@ import org.junit.Test
 class PageBlocksTest {
     @Test
     fun fullOrder() {
-        assertEquals(listOf(NOTE, SHARING, VOICE, COLLECTIONS), PageBlocks.shown("x", hasVoice = true, hasCollections = true))
+        assertEquals(
+            listOf(NOTE, SHARING, PEOPLE, VOICE, COLLECTIONS),
+            PageBlocks.shown("x", hasVoice = true, hasCollections = true, hasPeople = true),
+        )
     }
 
     @Test

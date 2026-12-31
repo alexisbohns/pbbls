@@ -293,6 +293,12 @@
         <item quantity="one">%1$d pebble</item>
         <item quantity="other">%1$d pebbles</item>
     </plurals>
+    <!-- How many moments a person was at. -->
+    <plurals name="moments_count">
+        <item quantity="one">%1$d moment</item>
+        <item quantity="many">%1$d moments</item>
+        <item quantity="other">%1$d moments</item>
+    </plurals>
     <string name="profile_collection_new">Nouvelle collection</string>
     <string name="profile_load_error">Impossible de charger votre profil.</string>
     <string name="profile_retry">Réessayer</string>
@@ -421,6 +427,7 @@
     <string name="souls_empty_title">Pas encore d\'âmes</string>
     <string name="souls_empty_message">Les personnes et les êtres que vous associez à vos pebbles apparaîtront ici.</string>
     <string name="souls_load_error">Impossible de charger les âmes.</string>
+    <string name="people_row_a11y">Qui était là : %1$s</string>
     <string name="souls_who_was_there">Qui était là ?</string>
     <string name="souls_more">Plus</string>
     <string name="souls_add_people">Ajouter des gens</string>
@@ -433,7 +440,8 @@
     <string name="souls_delete_message">Les pebbles liés restent ; seuls l\'âme et ses liens sont supprimés.</string>
     <string name="souls_detail_placeholder">Choisissez une âme pour voir les pebbles que vous partagez.</string>
     <string name="soul_detail_empty_title">Pas encore de pebbles</string>
-    <string name="soul_detail_empty_message">Les pebbles que vous associez à cette âme apparaîtront ici.</string>
+    <string name="soul_detail_empty_message">Aucun moment avec cette âme pour l\'instant.</string>
+    <string name="soul_detail_no_moments_title">Pas encore de moments</string>
     <string name="soul_detail_load_error">Impossible de charger les pebbles.</string>
     <string name="soul_edit_title">Modifier l\'âme</string>
     <string name="soul_form_glyph_choose">Touchez pour choisir</string>

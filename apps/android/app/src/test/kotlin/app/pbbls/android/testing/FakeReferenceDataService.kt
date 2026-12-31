@@ -1,5 +1,8 @@
 package app.pbbls.android.testing
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.Glyph
@@ -10,7 +13,7 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * In-memory [ReferenceDataServicing] (#848). See [PebblesTestHarness] for where
  * these live and why.
  *
- * The four state properties are plain `var`s; a fake needs no Compose state.
+ * [souls] is Compose state because an open chooser follows it; the other state properties are plain `var`s.
  *
  * **It cannot be made to throw, deliberately.** Every method on the real
  * [app.pbbls.android.core.data.ReferenceDataService] swallows its own failure:
@@ -26,11 +29,14 @@ import app.pbbls.android.core.model.SoulWithGlyph
  */
 class FakeReferenceDataService(
     override var domains: List<Domain> = emptyList(),
-    override var souls: List<SoulWithGlyph> = emptyList(),
+    souls: List<SoulWithGlyph> = emptyList(),
     override var collections: List<PebbleCollection> = emptyList(),
     override var hasLoaded: Boolean = false,
     override var loadFailed: Boolean = false,
 ) : ReferenceDataServicing {
+    /** Compose state, as the real cache's: the open chooser follows a refresh. */
+    override var souls: List<SoulWithGlyph> by mutableStateOf(souls)
+
     /**
      * What [createSoul] returns, built from the requested name. **null is the
      * error path** — the real service swallows the failure and returns null
@@ -62,8 +68,12 @@ class FakeReferenceDataService(
         hasLoaded = true
     }
 
+    /** What the server holds, when it is not [souls]: a refresh brings it. */
+    var soulsOnRefresh: List<SoulWithGlyph>? = null
+
     override suspend fun refreshSouls() {
         refreshSoulsCount += 1
+        soulsOnRefresh?.let { souls = it }
     }
 
     override suspend fun refreshCollections() {

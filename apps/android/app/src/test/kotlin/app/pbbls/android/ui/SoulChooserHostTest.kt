@@ -1,13 +1,16 @@
 package app.pbbls.android.ui
 
 import android.app.Application
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,14 +23,16 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import app.pbbls.android.R
+import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.PebbleDraft
-import app.pbbls.android.features.path.create.PebbleForm
+import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.ui.souls.SoulChooserSheet
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServices
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Edit pebble's souls row opens the chooser sheet (#1519): Done writes the selection into the draft,
+ * A host opens the chooser sheet (#1519): Done hands it the selection,
  * and anything else (back, the sheet's arrow) leaves the previous one standing (S2).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -51,32 +56,31 @@ class SoulChooserHostTest {
             hasLoaded = true,
         )
 
-    private var draft by mutableStateOf(PebbleDraft(soulIds = listOf("s2")))
+    private var chosen by mutableStateOf(listOf("s2"))
 
     private fun str(
         id: Int,
         vararg args: Any,
     ): String = ApplicationProvider.getApplicationContext<Application>().getString(id, *args)
 
-    private fun host(refs: FakeReferenceDataService = this.refs) {
+    private fun host(refs: ReferenceDataServicing = this.refs) {
         compose.setContent {
             PebblesTestHarness(graph = FakeServices(referenceData = refs)) {
                 PebblesTheme {
-                    var current by remember { mutableStateOf(draft) }
-                    Column {
-                        Text("ids:" + current.soulIds.joinToString(","))
-                        PebbleForm(
-                            draft = current,
-                            onDraftChange = {
-                                current = it
-                                draft = it
+                    var isOpen by remember { mutableStateOf(false) }
+                    TextButton(onClick = { isOpen = true }) { Text(OPEN) }
+                    if (isOpen) {
+                        SoulChooserSheet(
+                            title = str(R.string.souls_who_was_there),
+                            currentSelection = chosen,
+                            allowsSkip = false,
+                            startsPartial = true,
+                            onDismiss = { isOpen = false },
+                            onConfirm = {
+                                chosen = it
+                                isOpen = false
                             },
-                            domains = emptyList(),
-                            souls = refs.souls,
-                            collections = emptyList(),
-                            selectedEmotion = null,
-                            saveError = null,
-                            hapticsOn = { false },
+                            hapticsOn = false,
                         )
                     }
                 }
@@ -85,19 +89,94 @@ class SoulChooserHostTest {
     }
 
     private fun openSheet() {
-        compose.onNodeWithText(str(R.string.create_soul_add)).performClick()
+        compose.onNodeWithText(OPEN).performClick()
         compose.waitForIdle()
     }
 
     @Test
-    fun `done writes the picked souls into the draft`() {
+    fun `done hands over the picked souls`() {
         host()
         openSheet()
         compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
         compose.onNodeWithText(str(R.string.souls_done_count, 2)).performClick()
         compose.waitForIdle()
-        assertEquals(listOf("s2", "s1"), draft.soulIds)
+        assertEquals(listOf("s2", "s1"), chosen)
         compose.onAllNodesWithText(str(R.string.souls_done_count, 2)).assertCountEquals(0)
+    }
+
+    /** Its create and its refresh wait to be let through. */
+    private class Slow(
+        private val inner: FakeReferenceDataService,
+    ) : ReferenceDataServicing by inner {
+        val create = CompletableDeferred<Unit>()
+        var refresh = CompletableDeferred(Unit)
+
+        override suspend fun createSoul(name: String): SoulWithGlyph? {
+            create.await()
+            return inner.createSoul(name)
+        }
+
+        override suspend fun refreshSouls() {
+            refresh.await()
+            inner.refreshSouls()
+        }
+    }
+
+    private fun addAna() {
+        compose.onNodeWithContentDescription(str(R.string.souls_add_a11y)).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("Ana")
+        compose.onNodeWithContentDescription(str(R.string.souls_add_a11y)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `Done waits for a person being created, who is then in the choice`() {
+        val slow = Slow(refs)
+        host(slow)
+        openSheet()
+        addAna()
+        compose.onNodeWithText(str(R.string.souls_done_count, 1)).assertIsNotEnabled().performClick()
+        assertEquals(listOf("s2"), chosen)
+
+        slow.create.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.souls_done_count, 2)).assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("s2", "soul-Ana"), chosen)
+    }
+
+    @Test
+    fun `a creation that fails keeps the sheet and says so, even with the search closed meanwhile`() {
+        refs.createSoulResult = { null }
+        val slow = Slow(refs)
+        host(slow)
+        openSheet()
+        addAna()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        slow.create.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText(str(R.string.soul_save_error)).assertExists()
+        compose.onNodeWithText(str(R.string.souls_done_count, 1)).assertIsEnabled()
+        assertEquals(listOf("s2"), chosen)
+    }
+
+    @Test
+    fun `someone the cache does not know yet stays chosen until the refresh answers`() {
+        chosen = listOf("s2", "s-web")
+        val slow = Slow(refs)
+        slow.refresh = CompletableDeferred()
+        refs.soulsOnRefresh = refs.souls + UiFixtures.soul(id = "s-web", name = "Web")
+        host(slow)
+        openSheet()
+        compose.onNodeWithText(str(R.string.souls_done_count, 2)).assertExists()
+        slow.refresh.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.souls_done_count, 2)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("s2", "s-web"), chosen)
     }
 
     @Test
@@ -107,14 +186,14 @@ class SoulChooserHostTest {
         compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
         Espresso.pressBack()
         compose.waitForIdle()
-        assertEquals(listOf("s2"), draft.soulIds)
+        assertEquals(listOf("s2"), chosen)
         compose.onAllNodesWithText(str(R.string.souls_done_count, 2)).assertCountEquals(0)
 
         openSheet()
         compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
         compose.onNodeWithContentDescription(str(R.string.onboarding_back)).performClick()
         compose.waitForIdle()
-        assertEquals(listOf("s2"), draft.soulIds)
+        assertEquals(listOf("s2"), chosen)
     }
 
     @Test
@@ -126,7 +205,7 @@ class SoulChooserHostTest {
         compose.onNodeWithText(str(R.string.souls_done_count, 1)).assertExists()
         compose.onNodeWithText(str(R.string.souls_done_count, 1)).performClick()
         compose.waitForIdle()
-        assertEquals(listOf("s2"), draft.soulIds)
+        assertEquals(listOf("s2"), chosen)
     }
 
     @Test
@@ -155,3 +234,5 @@ class SoulChooserHostTest {
         compose.onAllNodesWithText(str(R.string.souls_done_count, 1)).assertCountEquals(0)
     }
 }
+
+private const val OPEN = "Open"

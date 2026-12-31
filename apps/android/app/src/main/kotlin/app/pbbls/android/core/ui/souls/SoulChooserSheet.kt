@@ -25,7 +25,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutModifier
@@ -49,11 +55,12 @@ import kotlin.math.roundToInt
 
 /**
  * The souls chooser as a sheet (souls spec S5): the record flow's More tile opens it full height
- * ([startsPartial] false, no handle, so it reads as mock 10), Edit pebble opens it at half height
+ * ([startsPartial] false, no handle, so it reads as mock 10), the opened page's row opens it at half height
  * with the stock handle, expandable to full (screen 06). Done hands [SoulChooserState.selection] to
  * [onConfirm]; a drag down, the scrim and back call only [onDismiss], so the previous selection
  * stands (S2). Searching expands a half sheet, so the keyboard has room. Back closes the search,
- * then the sheet.
+ * then the sheet. For a host whose Done writes: nothing closes the sheet or changes the choice while [isSaving], and [error] stands over the
+ * button, which then reads Retry.
  *
  * Reads the cached souls from [LocalReferenceDataService] and refreshes them once on open, because
  * the cache refreshes only on soul mutations and the counts would lag every pebble recorded since
@@ -71,21 +78,34 @@ fun SoulChooserSheet(
     onConfirm: (List<String>) -> Unit,
     hapticsOn: Boolean,
     onAchievementCheck: () -> Unit = {},
+    isSaving: Boolean = false,
+    error: String? = null,
 ) {
     val refs = LocalReferenceDataService.current
     val scope = rememberCoroutineScope()
+    // The cache may not know someone noted on another device: nobody loses their pill before the refresh has answered.
+    var isRefreshed by remember { mutableStateOf(false) }
     val state =
         rememberSoulChooserState(
             mode = SoulChooserMode.Pick(allowsSkip),
             souls = refs.souls,
-            isLoaded = refs.hasLoaded,
+            isLoaded = refs.hasLoaded && isRefreshed,
             selection = currentSelection,
         )
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !startsPartial)
+    val mayLeave by rememberUpdatedState(!isSaving)
+    val sheetState =
+        rememberModalBottomSheetState(
+            skipPartiallyExpanded = !startsPartial,
+            confirmValueChange = { target -> target != SheetValue.Hidden || mayLeave },
+        )
     val onCreate = rememberSoulCreate(state, refs, onAchievementCheck)
-    val hide: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
+    val hide: () -> Unit = { if (mayLeave) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
 
-    LaunchedEffect(Unit) { refs.refreshSouls() }
+    SideEffect { state.isLocked = isSaving }
+    LaunchedEffect(Unit) {
+        refs.refreshSouls()
+        isRefreshed = true
+    }
     // The field and the keyboard need the height; a half sheet would leave them a sliver.
     LaunchedEffect(state.isSearching) { if (state.isSearching && startsPartial) sheetState.expand() }
 
@@ -115,6 +135,8 @@ fun SoulChooserSheet(
             onDone = { onConfirm(state.selection) },
             onCreate = onCreate,
             onRetry = { scope.launch { refs.load() } },
+            isSaving = isSaving,
+            error = error,
             modifier = if (startsPartial) Modifier.keepAboveScreenEdge(sheetState) else Modifier.fillMaxHeight(),
         )
     }
@@ -180,6 +202,8 @@ fun SoulChooserSheetContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onHaptic: (TapHaptic) -> Unit = rememberTapHaptics { hapticsOn },
+    isSaving: Boolean = false,
+    error: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (state.isSearching) {
@@ -223,6 +247,6 @@ fun SoulChooserSheetContent(
                 hapticsOn = hapticsOn,
             )
         }
-        SoulChooserTray(state = state, onDone = onDone, onHaptic = onHaptic)
+        SoulChooserTray(state = state, onDone = onDone, onHaptic = onHaptic, isSaving = isSaving, error = error)
     }
 }

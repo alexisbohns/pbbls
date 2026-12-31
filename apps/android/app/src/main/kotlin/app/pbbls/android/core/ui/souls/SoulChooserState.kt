@@ -60,6 +60,12 @@ class SoulChooserState(
     @get:StringRes
     var createErrorRes: Int? by mutableStateOf(null)
 
+    /** Someone is being created: Done waits, or they would be left out without a word. */
+    var isCreating: Boolean by mutableStateOf(false)
+
+    /** The host is writing the choice: it cannot change under the write. */
+    var isLocked: Boolean by mutableStateOf(false)
+
     // Cached: a tap changes the selection only, and must not re-sort the whole list.
     private val usualCache = derivedStateOf { SoulRanking.usual(this.souls) }
     private val sectionsCache = derivedStateOf { SoulRanking.sections(this.souls) }
@@ -75,12 +81,12 @@ class SoulChooserState(
     fun isSelected(id: String): Boolean = id in selection
 
     fun toggle(id: String) {
-        if (mode !is SoulChooserMode.Pick) return
+        if (mode !is SoulChooserMode.Pick || isLocked) return
         selection = if (id in selection) selection - id else selection + id
     }
 
     fun remove(id: String) {
-        if (mode is SoulChooserMode.Pick) selection = selection - id
+        if (mode is SoulChooserMode.Pick && !isLocked) selection = selection - id
     }
 
     val button: SoulChooserButton?
@@ -114,6 +120,18 @@ class SoulChooserState(
         if (souls.none { it.id == soul.id }) souls = souls + soul
         if (mode is SoulChooserMode.Pick && soul.id !in selection) selection = selection + soul.id
         closeSearch()
+    }
+
+    /** The insert of [name] failed: its line shows under the field, which opens again if it was closed meanwhile. */
+    fun didFailToCreate(
+        name: String,
+        @StringRes errorRes: Int,
+    ) {
+        if (!isSearching) {
+            openSearch()
+            updateQuery(name)
+        }
+        createErrorRes = errorRes
     }
 
     /** Typing: a new query drops the previous failed create's line (S4). */

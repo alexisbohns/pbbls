@@ -113,7 +113,7 @@ fun SoulDetailScreen(
 }
 
 /**
- * One soul without its ViewModel (#940): top bar, header and tagged pebbles.
+ * One soul without its ViewModel (#940): top bar, header and the moments they were at.
  * [SoulDetailScreen] wires it and owns the delete dialogs.
  *
  * @param showBack False beside its list on a large screen (#940): the list is
@@ -193,10 +193,10 @@ fun SoulDetailContent(
 
             is SoulDetailUiState.Content ->
                 Column(Modifier.fillMaxSize()) {
-                    SoulHeader(soul = state.soul, pebbleCount = state.moments.size)
+                    SoulHeader(soul = state.soul, momentCount = state.moments.size)
                     if (state.moments.isEmpty()) {
                         ProfileEmptyState(
-                            title = stringResource(R.string.soul_detail_empty_title),
+                            title = stringResource(R.string.soul_detail_no_moments_title),
                             message = stringResource(R.string.soul_detail_empty_message),
                         )
                     } else {
@@ -229,12 +229,12 @@ fun SoulDetailContent(
     }
 }
 
-/** Compact identity header — 56dp glyph + hand-face name + live pebble count. */
+/** Compact identity header — 56dp glyph + hand-face name + live moment count. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SoulHeader(
     soul: SoulWithGlyph,
-    pebbleCount: Int,
+    momentCount: Int,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -257,7 +257,7 @@ private fun SoulHeader(
             // iOS uses the system caption face; the closest role is
             // labelMediumEmphasized (also the shared PebbleRow date treatment).
             Text(
-                text = pluralStringResource(R.plurals.pebbles_count, pebbleCount, pebbleCount),
+                text = pluralStringResource(R.plurals.moments_count, momentCount, momentCount),
                 style = MaterialTheme.typography.labelMediumEmphasized,
                 color = colors.onSurfaceVariant,
             )
