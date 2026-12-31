@@ -104,6 +104,8 @@ import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceFormSheets
+import app.pbbls.android.features.path.voice.VoiceSheet
+import app.pbbls.android.features.path.voice.voiceFailure
 import kotlinx.coroutines.launch
 
 private const val TAG = "capture-flow"
@@ -178,6 +180,7 @@ fun CaptureFlowScreen(
         change()
     }
     var picksPeople by rememberSaveable { mutableStateOf(false) }
+    var voiceSheet by remember { mutableStateOf<VoiceSheet?>(null) }
 
     Box(modifier.fillMaxSize()) {
         CaptureFlowContent(
@@ -223,6 +226,7 @@ fun CaptureFlowScreen(
             onKeepGoing = viewModel::onKeepGoing,
             onDiscard = viewModel::onDiscard,
             onRetryAtOnce = viewModel::onRetryAtOnce,
+            voiceSheet = voiceSheet,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -236,7 +240,7 @@ fun CaptureFlowScreen(
             )
         }
     }
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onShown = { voiceSheet = it })
     if (picksPeople) {
         PeopleFacesSheet(
             choice = uiState.choice,
@@ -267,6 +271,8 @@ fun CaptureFlowContent(
     isKeyboardUp: Boolean = WindowInsets.isImeVisible,
     /** The field focused before any is, for the previews. */
     initialField: MomentField? = null,
+    /** The voice's sheet over the page. */
+    voiceSheet: VoiceSheet? = null,
 ) {
     val flow = uiState.flow
     Column(
@@ -279,7 +285,7 @@ fun CaptureFlowContent(
     ) {
         // The moment of this form is kept: the screen is only on its way out, and must not look like a new one.
         if (uiState.isAlreadyKept) return@Column
-        CaptureAnnounced(uiState)
+        CaptureAnnounced(uiState, voiceSheet)
         uiState.atOnce?.let {
             AtOncePage(uiState, it, onRetry = onRetryAtOnce, onDiscard = onDiscard, onClose = onClose)
             return@Column
@@ -357,20 +363,28 @@ internal fun CaptureCloseQuestion(
 
 /** What failed on the page on screen. A photo or a voice still on its way is a wait, said only to who asked for "Several". */
 @Composable
-private fun CaptureAnnounced(uiState: CaptureFlowUiState) {
+private fun CaptureAnnounced(
+    uiState: CaptureFlowUiState,
+    voiceSheet: VoiceSheet?,
+) {
     val flow = uiState.flow
     val isStart = flow.step == CaptureStep.PHOTO
     if (uiState.atOnce != null) {
         AnnouncedFailures(failure(uiState.atOnceFailureRes, flow.failures))
         return
     }
+    // What stays in the way is said as it comes. A save refused for the same reason adds nothing.
+    val photo = uiState.snapBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) }
+    val voice = uiState.voiceBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) }
+    val empty = R.string.moment_error_empty.takeIf { !isStart && uiState.hasOnlyWords }
     AnnouncedFailures(
         failure(uiState.photoErrorRes, uiState.photoFailures),
         failure(uiState.severalRefusedRes.takeIf { isStart }, uiState.severalRefusals),
-        failure(flow.errorRes.takeUnless { isStart }, flow.failures),
-        failure(uiState.snapBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) || it == flow.errorRes }),
-        failure(uiState.voiceBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) || it == flow.errorRes }),
-        failure(R.string.moment_error_empty.takeIf { !isStart && uiState.hasOnlyWords && it != flow.errorRes }),
+        failure(flow.errorRes?.takeUnless { isStart || it == photo || it == voice || it == empty }, flow.failures),
+        failure(photo),
+        voiceFailure(voice, voiceSheet),
+        failure(empty),
+        isHeldBack = voiceSheet != null,
     )
 }
 

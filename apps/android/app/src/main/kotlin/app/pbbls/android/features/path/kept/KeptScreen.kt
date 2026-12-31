@@ -37,6 +37,7 @@ import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
 import app.pbbls.android.features.path.voice.OnLeft
 import app.pbbls.android.features.path.voice.VoiceFormSheets
+import app.pbbls.android.features.path.voice.VoiceSheet
 import java.time.OffsetDateTime
 
 /** What the kept page reports; every default is a no-op, for previews. */
@@ -118,6 +119,7 @@ fun KeptScreen(
     }
     var picksPeople by rememberSaveable { mutableStateOf(false) }
     var sharingUnavailable by rememberSaveable { mutableStateOf(false) }
+    var voiceSheet by remember { mutableStateOf<VoiceSheet?>(null) }
     val content = uiState as? KeptUiState.Content
 
     val souls = LocalReferenceDataService.current.souls
@@ -172,11 +174,12 @@ fun KeptScreen(
                 hapticsOn = { viewModel.hapticsOn },
             )
         },
+        voiceSheet = voiceSheet,
         voiceBand = { note -> MomentVoiceBand(note, viewModel.player, onFirstPlay = viewModel::playVoice) },
         modifier = modifier,
     )
 
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onShown = { voiceSheet = it })
     if (picksPeople && content?.showsBar == true) {
         PeopleFacesSheet(
             choice = content.choice,

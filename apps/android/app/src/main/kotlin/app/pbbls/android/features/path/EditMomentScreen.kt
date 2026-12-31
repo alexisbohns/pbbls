@@ -20,6 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,6 +49,8 @@ import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.PhotoQuestion
 import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.voice.VoiceFormSheets
+import app.pbbls.android.features.path.voice.VoiceSheet
+import app.pbbls.android.features.path.voice.voiceFailure
 
 /**
  * Edit moment (R5): when, name, description, photo and voice, saved with
@@ -67,6 +72,8 @@ fun EditMomentScreen(
     viewModel: EditMomentViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var voiceSheet by remember { mutableStateOf<VoiceSheet?>(null) }
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
@@ -101,6 +108,7 @@ fun EditMomentScreen(
             onAddVoice = viewModel.voiceForm::openRecorder,
             onOpenVoice = viewModel.voiceForm::openListening,
             onPhotoAnswer = viewModel::onPhotoAnswer,
+            voiceSheet = voiceSheet,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -126,7 +134,7 @@ fun EditMomentScreen(
     (uiState as? EditMomentUiState.Content)?.takeIf { it.asksToLeave }?.let { content ->
         DiscardDialog(isUnsure = content.isUnsure, onKeepEditing = viewModel::keepEditing, onDiscard = viewModel::dismiss)
     }
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onShown = { voiceSheet = it })
 }
 
 /**
@@ -148,6 +156,8 @@ fun EditMomentContent(
     onAddVoice: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
     onPhotoAnswer: (Boolean) -> Unit = {},
+    /** The voice's sheet over the page. */
+    voiceSheet: VoiceSheet? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val content = uiState as? EditMomentUiState.Content
@@ -165,7 +175,8 @@ fun EditMomentContent(
         AnnouncedFailures(
             failure(content?.saveErrorRes, content?.saveFailures ?: 0),
             failure(R.string.pebble_save_error_photo_failed.takeIf { photo == AttachedSnap.UploadState.FAILED }),
-            failure(R.string.voice_save_error_failed.takeIf { voice == AttachedVoice.UploadState.FAILED }),
+            voiceFailure(R.string.voice_save_error_failed.takeIf { voice == AttachedVoice.UploadState.FAILED }, voiceSheet),
+            isHeldBack = voiceSheet != null,
         )
         EditTopBar(
             title = stringResource(R.string.edit_moment),

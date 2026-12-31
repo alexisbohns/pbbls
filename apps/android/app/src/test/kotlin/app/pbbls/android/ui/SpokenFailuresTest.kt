@@ -55,6 +55,7 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheetContent
 import app.pbbls.android.features.path.sharing.SharingState
+import app.pbbls.android.features.path.voice.VoiceSheet
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
@@ -378,6 +379,113 @@ class SpokenFailuresTest {
             Chooser(saved, 2) to listOf(saved),
             Chooser(createFailures = 1) to listOf(created),
             Chooser(createFailures = 2) to listOf(created),
+        )
+    }
+
+    // ---- Behind the voice's sheets ----
+
+    /** TalkBack hears nothing of a page behind a sheet: the listening sheet says its own failure, and the page the rest. */
+    private fun <T> assertHeldBehindSheets(
+        page: @Composable (T, VoiceSheet?) -> Unit,
+        before: T,
+        voice: T,
+        voiceAndPhoto: T,
+        photoLine: Int,
+    ) = assertSaid<Pair<T, VoiceSheet?>>(
+        { (state, sheet) -> page(state, sheet) },
+        (before to VoiceSheet.LISTENING) to emptyList(),
+        (voice to VoiceSheet.LISTENING) to emptyList(),
+        (voice to null) to emptyList(),
+        (voice to VoiceSheet.RECORDER) to emptyList(),
+        (voiceAndPhoto to VoiceSheet.RECORDER) to emptyList(),
+        (voiceAndPhoto to null) to listOf(str(photoLine)),
+        (before to VoiceSheet.RECORDER) to emptyList(),
+        (voice to VoiceSheet.RECORDER) to emptyList(),
+        (voice to null) to listOf(str(R.string.voice_save_error_failed)),
+    )
+
+    @Test
+    fun `behind a sheet edit moment waits, and leaves the voice to its own sheet`() {
+        val page = EditMomentUiState.Content(draft = PebbleDraft(happenedAt = kept.detail.happenedAt, name = "Canal"))
+        val voice = page.copy(voice = voice(AttachedVoice.UploadState.FAILED))
+        assertHeldBehindSheets(
+            { state, sheet ->
+                EditMomentContent(state, onDraftChange = {}, onCancel = {}, onSave = {}, onRetry = {}, voiceSheet = sheet)
+            },
+            before = page,
+            voice = voice,
+            voiceAndPhoto = voice.copy(snap = snap(AttachedSnap.UploadState.FAILED)),
+            photoLine = R.string.pebble_save_error_photo_failed,
+        )
+    }
+
+    @Test
+    fun `behind a sheet the moment page waits, and leaves the voice to its own sheet`() {
+        val page = CaptureFlowUiState(flow = CaptureFlowState(draft = CaptureDraft(name = "Canal"), step = CaptureStep.MOMENT))
+        val voice = page.copy(voiceBlockedMessageRes = R.string.voice_save_error_failed)
+        assertHeldBehindSheets(
+            { state, sheet ->
+                CaptureFlowContent(
+                    uiState = state,
+                    model = CaptureFlowModel(haptic = {}, initial = state.flow),
+                    onSave = {},
+                    onBack = {},
+                    onClose = {},
+                    onSaveFromClose = {},
+                    onKeepGoing = {},
+                    onDiscard = {},
+                    voiceSheet = sheet,
+                )
+            },
+            before = page,
+            voice = voice,
+            voiceAndPhoto = voice.copy(snapBlockedMessageRes = R.string.pebble_save_error_photo_failed),
+            photoLine = R.string.pebble_save_error_photo_failed,
+        )
+    }
+
+    @Test
+    fun `behind a sheet the kept page waits, and leaves the voice to its own sheet`() {
+        val voice = kept.copy(takeErrorRes = R.string.voice_save_error_failed, failures = KeptFailures(take = 1))
+        assertHeldBehindSheets(
+            { state, sheet ->
+                KeptContent(uiState = state, keptAtOnce = true, actions = KeptActions(), drawing = { null }, voiceSheet = sheet)
+            },
+            before = kept,
+            voice = voice,
+            voiceAndPhoto = voice.copy(fieldsErrorRes = R.string.moment_save_error_generic),
+            photoLine = R.string.moment_save_error_generic,
+        )
+    }
+
+    /** The sheet has no line for a voice that is in Storage and not on the moment. */
+    @Test
+    fun `a voice in Storage that did not join the moment is said by the page once its sheet is gone`() {
+        val lost = kept.copy(takeErrorRes = R.string.moment_save_error_generic, failures = KeptFailures(take = 1))
+        assertSaid<Pair<KeptUiState.Content, VoiceSheet?>>(
+            { (state, sheet) ->
+                KeptContent(uiState = state, keptAtOnce = true, actions = KeptActions(), drawing = { null }, voiceSheet = sheet)
+            },
+            (lost to VoiceSheet.LISTENING) to emptyList(),
+            (lost to null) to listOf(str(R.string.moment_save_error_generic)),
+        )
+    }
+
+    /** The save's own line goes with the first letter: what is still in the way was said already. */
+    @Test
+    fun `typing after a refused save does not say again what stops it`() {
+        val page = CaptureFlowUiState(flow = CaptureFlowState(draft = CaptureDraft(name = "Canal"), step = CaptureStep.MOMENT))
+        val photo = page.copy(snapBlockedMessageRes = R.string.pebble_save_error_photo_failed)
+        val words = page.copy(flow = page.flow.copy(draft = CaptureDraft(description = "Cold water")))
+        assertSaid(
+            capturePage,
+            photo to listOf(str(R.string.pebble_save_error_photo_failed)),
+            photo.copy(flow = page.flow.copy(errorRes = R.string.pebble_save_error_photo_failed, failures = 1)) to emptyList(),
+            photo to emptyList(),
+            page to emptyList(),
+            words to listOf(str(R.string.moment_error_empty)),
+            words.copy(flow = words.flow.copy(errorRes = R.string.moment_error_empty, failures = 2)) to emptyList(),
+            words to emptyList(),
         )
     }
 }

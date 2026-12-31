@@ -32,6 +32,7 @@ import app.pbbls.android.features.path.voice.VoiceFormController
 import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import app.pbbls.android.features.path.voice.VoiceFormSheets
 import app.pbbls.android.features.path.voice.VoiceRecorderStage
+import app.pbbls.android.features.path.voice.VoiceSheet
 import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.testing.FakeVoiceMachineFactory
 import app.pbbls.android.testing.FakeVoiceMicrophone
@@ -88,6 +89,9 @@ class VoiceFormSheetsTest {
     private lateinit var form: VoiceFormController
     private var keepsAtOnce = false
 
+    /** What the page was told is over it. */
+    private val shown = mutableListOf<VoiceSheet?>()
+
     @Before
     fun launch() {
         // Reduced motion: the tape's frame loop would keep the test clock from ever being idle.
@@ -119,7 +123,7 @@ class VoiceFormSheetsTest {
         activity.get().setContent {
             PebblesTheme {
                 TextButton(onClick = form::openRecorder) { Text("add") }
-                VoiceFormSheets(form, hapticsOn = { false })
+                VoiceFormSheets(form, hapticsOn = { false }, onShown = { shown += it })
             }
         }
         activity
@@ -298,6 +302,22 @@ class VoiceFormSheetsTest {
         compose.waitForIdle()
         text(R.string.voice_done).assertDoesNotExist()
         text(R.string.voice_recorder_title).assertExists()
+    }
+
+    /** Until it is really gone: a page behind another window is silent. */
+    @Test
+    fun `the page is told which sheet is over it, and when none is`() {
+        compose.runOnUiThread {
+            form.seedExisting(VoiceNote("old", "user-1/old/voice.m4a", 42_000))
+            form.openListening()
+        }
+        compose.waitForIdle()
+        assertEquals(VoiceSheet.LISTENING, shown.last())
+        text(R.string.voice_done).performClick()
+        compose.waitForIdle()
+        text(R.string.voice_done).assertDoesNotExist()
+        assertEquals(null, shown.last())
+        assertEquals(1, shown.count { it == VoiceSheet.LISTENING })
     }
 
     @Test

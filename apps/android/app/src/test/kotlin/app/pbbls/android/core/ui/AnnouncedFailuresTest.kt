@@ -26,8 +26,9 @@ class AnnouncedFailuresTest {
     private var photo by mutableStateOf<Failure?>(null)
     private var save by mutableStateOf<Failure?>(null)
     private var isCovered by mutableStateOf(false)
+    private var isHeldBack by mutableStateOf(false)
 
-    private fun show() = compose.setContent { AnnouncedFailures(photo, save, isCovered = isCovered) }
+    private fun show() = compose.setContent { AnnouncedFailures(photo, save, isCovered = isCovered, isHeldBack = isHeldBack) }
 
     @Test
     fun `a failure is said after the page is there, once`() {
@@ -98,5 +99,36 @@ class AnnouncedFailuresTest {
         compose.afterAnnouncement()
         again.emulateSavedInstanceStateRestore()
         assertEquals(emptyList<String>(), compose.announced())
+    }
+
+    @Test
+    fun `what comes behind a sheet is said once the sheet is gone`() {
+        isHeldBack = true
+        show()
+        compose.announced()
+        photo = Failure("No photo.")
+        assertEquals(emptyList<String>(), compose.announced())
+        isHeldBack = false
+        assertEquals(listOf("No photo."), compose.announced())
+        compose.afterAnnouncement()
+        isHeldBack = true
+        compose.announced()
+        isHeldBack = false
+        assertEquals("heard once", emptyList<String>(), compose.announced())
+    }
+
+    @Test
+    fun `what the sheet itself says is not said here, then or after`() {
+        isHeldBack = true
+        save = Failure("No voice.", isSaidOver = true)
+        photo = Failure("No photo.")
+        show()
+        assertEquals(emptyList<String>(), compose.announced())
+        save = Failure("No voice.")
+        isHeldBack = false
+        assertEquals(listOf("No photo."), compose.announced())
+        compose.afterAnnouncement()
+        save = Failure("No voice.", times = 1)
+        assertEquals("another one", listOf("No voice."), compose.announced())
     }
 }

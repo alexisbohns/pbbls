@@ -96,6 +96,8 @@ import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
+import app.pbbls.android.features.path.voice.VoiceSheet
+import app.pbbls.android.features.path.voice.voiceFailure
 import kotlinx.coroutines.launch
 
 private val MIN_TARGET = 48.dp
@@ -118,6 +120,8 @@ internal fun KeptContent(
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     voiceBand: (@Composable (VoiceNote) -> Unit)? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
+    /** The voice's sheet over the page. */
+    voiceSheet: VoiceSheet? = null,
 ) {
     val content = uiState as? KeptUiState.Content
     val isCramped =
@@ -130,7 +134,7 @@ internal fun KeptContent(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KeptAnnounced(content, wayOut)
+        KeptAnnounced(content, wayOut, voiceSheet)
         PebblesTopBar(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
@@ -175,15 +179,17 @@ internal fun KeptContent(
 private fun KeptAnnounced(
     content: KeptUiState.Content?,
     wayOut: KeptWayOut,
+    voiceSheet: VoiceSheet?,
 ) {
     val failures = content?.failures ?: KeptFailures()
     AnnouncedFailures(
         failure(R.string.moment_save_error_generic.takeIf { content == null && wayOut != KeptWayOut.FREE }),
         failure(content?.fieldsErrorRes, failures.fields),
-        failure(content?.takeErrorRes, failures.take),
+        voiceFailure(content?.takeErrorRes, voiceSheet, failures.take),
         content?.notice?.takeIf { content.isNoticeSettled }?.let { Failure(noticeText(it, content), failures.share + failures.reads) },
         failure(content?.peopleErrorRes, failures.reads),
         isCovered = wayOut == KeptWayOut.ASKS,
+        isHeldBack = voiceSheet != null,
     )
 }
 
