@@ -61,6 +61,8 @@ sealed interface KeptUiState {
         val isChecking: Boolean = false,
         val isLeaving: Boolean = false,
         val holds: Int = 0,
+        /** A sentence was begun and not finished: the pebble's door says so. */
+        val hasStartedPebble: Boolean = false,
     ) : KeptUiState {
         val doors: List<KeptDoor> by lazy {
             keptDoors(detail, canRecord).filterNot {

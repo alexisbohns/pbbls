@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
+import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
@@ -21,6 +22,7 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.voice.VoiceQuestion
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
+import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
@@ -90,6 +92,7 @@ class KeptViewModelTest {
         val voices = FakeVoiceForms(mainDispatcherRule.dispatcher)
         val achievements = FakeAchievementsService()
         val peopleWrites = PeopleWrites()
+        val snapshots = FakeCompleteSnapshotStore()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
         val vm =
             KeptViewModel(
@@ -101,6 +104,7 @@ class KeptViewModelTest {
                 pendingShares = pendings,
                 peopleWrites = peopleWrites,
                 pathChanges = PathChanges(),
+                snapshots = snapshots,
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(mainDispatcherRule.dispatcher)),
@@ -472,7 +476,32 @@ class KeptViewModelTest {
             assertEquals("Réécrit ailleurs", page.stored.description)
         }
 
+    /** The web's `sentence-door.ts`: the page a pebble was begun from says so, before any read. */
+    @Test
+    fun aStartedSentenceSaysSoOnTheKeptPageToo() =
+        runTest {
+            val page = open()
+            assertFalse(page.ui.hasStartedPebble)
+            page.snapshots.save(page.id, "user-1", CompleteSnapshot(intensity = 2))
+            page.vm.onResumed()
+            page.vm.onResumed()
+            assertTrue("at once, without waiting for the network", page.ui.hasStartedPebble)
+            page.snapshots.clear(page.id)
+            page.vm.onResumed()
+            assertFalse(page.ui.hasStartedPebble)
+        }
+
+    @Test
+    fun `a sentence begun by another account, or on another moment, is not said`() =
+        runTest {
+            val page = Page()
+            page.snapshots.save(page.id, "user-2", CompleteSnapshot(intensity = 2))
+            page.snapshots.save("another-moment", "user-1", CompleteSnapshot(intensity = 2))
+            assertFalse(open(page).ui.hasStartedPebble)
+        }
+
     /** What an earlier process had typed and not saved, on a page that is not read yet. */
+
     private fun TestScope.killedWith(name: String?): SavedStateHandle {
         val page = open()
         page.server.faults += List(9) { Fault.NeverArrived }

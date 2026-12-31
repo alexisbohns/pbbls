@@ -64,6 +64,7 @@ private fun KeptPreview(
     wayOut: KeptWayOut = KeptWayOut.FREE,
     @StringRes peopleErrorRes: Int? = null,
     player: VoicePlayerState = VoicePlayerState.Idle,
+    hasStartedPebble: Boolean = false,
 ) {
     val fields = KeptFields.of(detail)
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
@@ -85,6 +86,7 @@ private fun KeptPreview(
                             hasVoice = detail.voice != null,
                         ),
                     notice = notice,
+                    hasStartedPebble = hasStartedPebble,
                 ),
             keptAtOnce = keptAtOnce,
             actions = KeptActions(),
@@ -112,6 +114,14 @@ private fun KeptPreview(
 @Composable
 fun Kept_Plain() {
     PebblesTheme { KeptPreview(photo, sharing = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-lea"))) }
+}
+
+/** Its pebble was begun: the door says so. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1000, locale = "fr")
+@Composable
+fun Kept_Started() {
+    PebblesTheme { KeptPreview(photo, hasStartedPebble = true) }
 }
 
 /** Refused: the line names Léa and Tom, and so does nothing else on the page. */
