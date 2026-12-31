@@ -24,6 +24,7 @@ import app.pbbls.android.core.model.PebbleEdit
 import app.pbbls.android.core.model.SentenceDraft
 import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.DiscardDialog
 import app.pbbls.android.features.path.EditMomentContent
 import app.pbbls.android.features.path.EditMomentUiState
 import app.pbbls.android.features.path.EditPebbleActions
@@ -288,4 +289,53 @@ fun EditMoment_NeedsContent() {
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+@Composable
+private fun EditMomentLeaving(
+    @StringRes saveErrorRes: Int? = null,
+    asksToLeave: Boolean = false,
+    isUnsure: Boolean = false,
+) {
+    PebblesTheme {
+        EditMomentContent(
+            uiState =
+                EditMomentUiState.Content(
+                    draft = momentDraft,
+                    saveErrorRes = saveErrorRes,
+                    asksToLeave = asksToLeave,
+                    isUnsure = isUnsure,
+                ),
+            onDraftChange = {},
+            onCancel = {},
+            onSave = {},
+            onRetry = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (asksToLeave) DiscardDialog(isUnsure = isUnsure, onKeepEditing = {}, onDiscard = {})
+    }
+}
+
+/** Leaving with a change asks first (#1915). */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditMoment_Discard() {
+    EditMomentLeaving(asksToLeave = true)
+}
+
+/** A save got no answer: that nothing will be saved is not known, so it is not said. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditMoment_DiscardUnsure() {
+    EditMomentLeaving(R.string.moment_error_unchecked, asksToLeave = true, isUnsure = true)
+}
+
+/** The answer never came: said as that, over the form. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditMoment_Unsure() {
+    EditMomentLeaving(R.string.moment_error_unchecked, isUnsure = true)
 }

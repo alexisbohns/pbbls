@@ -411,22 +411,29 @@ fun Capture_CloseConfirmForSomeone() {
     }
 }
 
-/** Words only cannot save: the dialog asks, and offers no Save moment. */
+/** Words only cannot save: the dialog asks, offers no Save moment and says why. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr-fs2", showBackground = true, heightDp = 720, locale = "fr", fontScale = 2f)
 @Composable
 fun Capture_CloseConfirmWordsOnly() {
     PebblesTheme { CapturePreview(CaptureStep.MOMENT, words = "We sat by the canal.", closeConfirm = true) }
 }
 
-/** A photo still uploading: the dialog offers no Save moment. */
+/** A photo still uploading: the dialog offers no Save moment and says why. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Preview(name = "fr-fs2", showBackground = true, heightDp = 720, locale = "fr", fontScale = 2f)
 @Composable
 fun Capture_CloseConfirm() {
     PebblesTheme {
-        CapturePreview(CaptureStep.PHOTO, snap = pendingSnap(AttachedSnap.UploadState.UPLOADING), closeConfirm = true)
+        CapturePreview(
+            CaptureStep.PHOTO,
+            snap = pendingSnap(AttachedSnap.UploadState.UPLOADING),
+            blockedRes = R.string.pebble_save_error_photo_uploading,
+            closeConfirm = true,
+        )
     }
 }
 
