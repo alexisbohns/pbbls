@@ -299,6 +299,8 @@ aNoteUnderOneSecondIsThrownAway(); aFailedVoiceUploadSavesNothingAndOffersRetryA
 
 ---
 
+- [ ] **Added step: what a read may settle, and a new photo's audience** (contract 7, `717d14e04`). After a share with no answer, a read the app makes by itself settles the doubt only by finding what was asked; one the person asks for settles it either way. A value known from an earlier read is not named once a newer read fails; a saved share stays named. A list that cannot name everyone counts them. In Edit moment, the photo question names its audience; after the save the moment is read again, and if it reaches anyone more the photo stays private and the question is asked again. A read that fails shares nothing.
+
 ### Task 5 (Part 5): The sentence, to make and to edit (F17 to F28)
 
 **Screens:** four questions, two full lists, the ceremony and its end page unchanged, Edit pebble. Canvas page 6.
@@ -362,6 +364,7 @@ noStoneBeforeTheEnd(); anUnknownSlugShowsItsName()
 
 - [ ] **Step 5: Build.** The hint "one, or two if you like" shows until the second emotion is picked. The question in the middle, the answers at the bottom, the answered one above it, faded. Swipes with `Modifier.draggable`; a tap that ends a swipe picks nothing. Emotion words take their family's palette colour. The question is a heading and receives the focus; answers carry their selected state; at large text sizes the grid is one column with the button pinned; reduced motion cross-fades. ✕ sits beside Back on questions 2 to 4. ✕, and Back from the first question, close without asking, since the draft is kept on the phone. Read-before-write, the proposed card, the ceremony and the end rows keep today's code.
 - [ ] **Step 6: Edit pebble.** The sentence written out; each answer opens its question; the last one ends on "Save". Both emotions come back, the main one first. `emotion_ids` is sent whole; `domain_ids` and `collection_ids` only when touched, so a fourth old domain survives. Leaving with a change asks first. Collection and cards stay. No ceremony.
+- [ ] **Step 6b: No collection sends nothing** (contract 13). `PebbleCompletePayload.from` sends an empty `collection_ids` today, which erases the collections of a pebble made meanwhile on another device. Leave the key out when none was chosen; keep it when one was. `domain_ids` stays required. Test both JSON payloads, and correct the class's KDoc ("sends every key").
 - [ ] **Step 7: Gate, screen check with TalkBack and without any gesture, commit.**
 
 **Done when:** a pebble is made and edited with four answers, one or two emotions, and the ceremony plays as today.
@@ -450,7 +453,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) , `4ba9638b3` and `f5f5a9399` (point 3), and `b822e9994` (point 7). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14), `af8504d90` (points 3, 5 and 12), `ef598e8ea` (points 6 and 12) , `4ba9638b3` and `f5f5a9399` (point 3), `b822e9994` (point 7) and `717d14e04` (points 7 and 13). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
