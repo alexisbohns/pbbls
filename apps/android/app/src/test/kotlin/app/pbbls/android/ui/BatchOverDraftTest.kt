@@ -104,6 +104,9 @@ class BatchOverDraftTest : AppUiTest() {
         name().performTextInput("Walk")
         onText(R.string.voice_add).performScrollTo().performClick()
         key(R.string.voice_key_record).performClick()
+        // The take's file is made on a real background thread, and Stop is there once the microphone is open.
+        val stop = hasContentDescription(string(R.string.voice_key_stop))
+        compose.waitUntil(MICROPHONE_TIMEOUT_MS) { compose.onAllNodes(stop).fetchSemanticsNodes().isNotEmpty() }
         idleMainLooperFor(5_000)
         key(R.string.voice_key_stop).performClick()
         idleMainLooperFor(1_000)
@@ -226,5 +229,10 @@ class BatchOverDraftTest : AppUiTest() {
         restartAfterProcessDeath()
         signIn()
         assertTheDraftIsThere()
+    }
+
+    private companion object {
+        /** The longest a test waits for the microphone to open. */
+        const val MICROPHONE_TIMEOUT_MS = 5_000L
     }
 }
