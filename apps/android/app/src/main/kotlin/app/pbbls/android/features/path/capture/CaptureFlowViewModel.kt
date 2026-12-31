@@ -322,9 +322,10 @@ class CaptureFlowViewModel
         /** Form-scoped (M42 D6), held by the ViewModel so a rotation mid-upload keeps the upload. */
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
 
-        /** The moment's voice, from the record key to the save. A kept take goes to the page, as on iOS. */
+        /** The error on the page is a Retry's: it goes with what it was about. */
         private var isRetryRefused = false
 
+        /** The moment's voice, from the record key to the save. A kept take goes to the page, as on iOS. */
         val voiceForm: VoiceFormController =
             voices.create(
                 scope = viewModelScope,
