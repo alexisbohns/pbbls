@@ -18,6 +18,11 @@ final class SupabaseService {
 
     /// The current Supabase session, or nil when signed out.
     /// Updated exclusively by the `authStateChanges` stream inside `start()`.
+    ///
+    /// Its access token may have expired: a cold start offline has no way to
+    /// renew it, and that is still signed in. A request renews it on its way out
+    /// (`client.auth.session`). Nil means there is no session on this device,
+    /// which is what lets `RootView` purge the account's local data.
     var session: Session?
 
     /// True until the first `authStateChanges` event resolves the persisted session.
@@ -27,10 +32,21 @@ final class SupabaseService {
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "auth")
 
-    init() {
+    /// The arguments are for tests: the app keeps the Keychain and the shared session.
+    init(
+        authStorage: any AuthLocalStorage = AuthClient.Configuration.defaultLocalStorage,
+        urlSession: URLSession = .shared
+    ) {
         self.client = SupabaseClient(
             supabaseURL: AppEnvironment.supabaseURL,
-            supabaseKey: AppEnvironment.supabaseAnonKey
+            supabaseKey: AppEnvironment.supabaseAnonKey,
+            options: SupabaseClientOptions(
+                // The stored session comes first, expired or not. By default the
+                // SDK renews it first and reports nil when that fails, which
+                // offline reads as a sign-out.
+                auth: .init(storage: authStorage, emitLocalSessionAsInitialSession: true),
+                global: .init(session: urlSession)
+            )
         )
     }
 
