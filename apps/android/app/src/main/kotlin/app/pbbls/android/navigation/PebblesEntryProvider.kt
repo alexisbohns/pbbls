@@ -91,7 +91,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onPebble = { navigator.navigate(PebblesKey.Capture(chainsComplete = true)) },
             onQuickMoment = { reason -> navigator.navigate(PebblesKey.Capture(startsAtMomentPage = true, promptReason = reason)) },
             onOpenComplete = { navigator.navigate(PebblesKey.CompletePebble(it, CompleteOrigin.HOME_TASK)) },
-            onNameMoment = { navigator.navigate(PebblesKey.EditMoment(it)) },
+            onKept = { navigator.navigate(PebblesKey.Kept(it, CompleteOrigin.HOME_NEW_PEBBLE, keptAtOnce = true)) },
             // The first five's tab tasks (D11): their intent is taken by the tab's root, so it opens there.
             onOpenCollections = { navigator.openAtRoot(PebblesKey.Collections) },
             onOpenPeople = { navigator.openAtRoot(PebblesKey.People) },

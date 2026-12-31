@@ -5,10 +5,9 @@ import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.data.OnboardingHandoffNote
 import app.pbbls.android.core.model.OnboardingReason
 import app.pbbls.android.core.ui.ONBOARDING_PROMPT_DEFAULT_SLUG
-import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
-import app.pbbls.android.testing.FakeMomentReadService
-import app.pbbls.android.testing.FakeMomentWriteService
+import app.pbbls.android.testing.FakeMomentServer
+import app.pbbls.android.testing.FakeMomentServer.Fault
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
@@ -18,6 +17,7 @@ import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -29,15 +29,21 @@ class HomeMomentsViewModelTest {
     private val handoff = OnboardingHandoff()
     private val reference = FakeReferenceDataService()
 
-    private fun viewModel(userId: String = "user-1") =
+    private val server = FakeMomentServer()
+    private val photos = FakeCameraPhotos()
+    private val snapRepo = FakeSnapWriteRepository()
+
+    private fun viewModel(
+        userId: String = "user-1",
+        handle: SavedStateHandle = SavedStateHandle(),
+    ) =
         HomeMomentsViewModel(
-            savedState = SavedStateHandle(),
-            writes = FakeMomentWriteService(),
-            reads = FakeMomentReadService(),
-            achievements = FakeAchievementsService(),
+            savedState = handle,
+            writes = server,
+            reads = server,
             supabase = FakeSupabaseService(session = testSession(userId), isInitializing = false),
-            snapRepo = FakeSnapWriteRepository(),
-            photos = FakeCameraPhotos(),
+            snapRepo = snapRepo,
+            photos = photos,
             handoff = handoff,
             reference = reference,
         )
@@ -93,5 +99,47 @@ class HomeMomentsViewModelTest {
             advanceUntilIdle()
             assertEquals(emptyList<HomeMomentEffect>(), ownerEffects.values)
             ownerEffects.stop()
+        }
+
+    // ---- The camera ----
+
+    @Test
+    fun theCameraOpensTheKeptPageOnceTheMomentIsSaved() =
+        runTest {
+            val vm = viewModel()
+            val effects = recordEffects(vm.effects)
+            server.faults += Fault.Refused("boom")
+            requireNotNull(vm.camera.start())
+            vm.camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertEquals("a failure stays on Home", emptyList<HomeMomentEffect>(), effects.values)
+            assertTrue(vm.camera.state.value.canRetry)
+
+            vm.camera.retry()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(listOf<HomeMomentEffect>(HomeMomentEffect.CameraKept(server.moments.single().id)), effects.values)
+            assertTrue("shown to nobody", server.audiences.isEmpty())
+        }
+
+    @Test
+    fun `a kill during the camera's save is found again by the next Home`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val vm = viewModel(handle = handle)
+            server.faults += Fault.LostAnswer
+            vm.camera.start()
+            vm.camera.onResult(taken = true)
+            advanceUntilIdle()
+
+            val copy = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+            val again = viewModel(handle = copy)
+            val effects = recordEffects(again.effects)
+            assertTrue(again.camera.state.value.canRetry)
+            again.camera.retry()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(1, server.moments.size)
+            assertEquals(listOf<HomeMomentEffect>(HomeMomentEffect.CameraKept(server.moments.single().id)), effects.values)
         }
 }

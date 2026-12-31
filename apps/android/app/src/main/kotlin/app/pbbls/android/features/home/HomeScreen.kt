@@ -5,22 +5,15 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +22,6 @@ import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.HomeShortcut
 import app.pbbls.android.core.ui.HomeMonthSlot
 import app.pbbls.android.features.home.camera.CameraUnavailableDialog
-import app.pbbls.android.features.home.camera.cameraToastTime
 import app.pbbls.android.features.home.checklist.ChecklistTask
 import app.pbbls.android.features.home.checklist.ChecklistTaskSheet
 import kotlinx.coroutines.delay
@@ -37,7 +29,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 private const val TAG = "home"
@@ -54,8 +45,7 @@ private const val TAG = "home"
  * A quick action is stored as the last used one, then opens its flow (#1383 D7): the camera moment
  * (the system camera through `TakePicture`) is Home's own, held by [moments]; [onPebble] opens Capture
  * chained into Complete, and [onQuickMoment] opens the moment page (record-flow D13), with the
- * onboarding's prompt reason the first time. A saved camera moment shows a snackbar, "Moment saved · 14:32",
- * whose "Edit" calls [onNameMoment] (Edit moment); `Long`, which TalkBack extends.
+ * onboarding's prompt reason the first time. Once a camera moment is saved, [onKept] opens its page.
  *
  * Your first five (D11): a task opens its sheet, whose call to action goes where the task is done
  * once the sheet is gone: the moment page, Complete or Capture ([onQuickMoment], [onOpenComplete], [onPebble]),
@@ -69,7 +59,7 @@ fun HomeScreen(
     onPebble: () -> Unit,
     onQuickMoment: (promptReason: String?) -> Unit,
     onOpenComplete: (momentId: String) -> Unit,
-    onNameMoment: (momentId: String) -> Unit,
+    onKept: (momentId: String) -> Unit,
     onOpenCollections: () -> Unit,
     onOpenPeople: () -> Unit,
     onOpenGlyphs: () -> Unit,
@@ -82,10 +72,6 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val camera by moments.camera.state.collectAsStateWithLifecycle()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), moments.camera::onResult)
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
-    val locale = LocalConfiguration.current.locales[0]
     ObserveUiEffects(moments.effects) { effect ->
         when (effect) {
             is HomeMomentEffect.OpenMomentPage -> onQuickMoment(effect.promptReason)
@@ -96,21 +82,9 @@ fun HomeScreen(
                     Log.e(TAG, "no activity for the camera after all", e)
                     moments.camera.onLaunchFailed()
                 }
-            is HomeMomentEffect.CameraLanded -> {
+            is HomeMomentEffect.CameraKept -> {
                 viewModel.onMomentSaved()
-                val time = cameraToastTime(effect.shutter, ZoneId.systemDefault(), locale)
-                // A snackbar is UI, not a write: the composition's scope is the right one for it.
-                scope.launch {
-                    // A newer moment replaces the one still showing.
-                    snackbar.currentSnackbarData?.dismiss()
-                    val result =
-                        snackbar.showSnackbar(
-                            message = resources.getString(R.string.home_toast_saved, time),
-                            actionLabel = resources.getString(R.string.home_toast_name),
-                            duration = SnackbarDuration.Long,
-                        )
-                    if (result == SnackbarResult.ActionPerformed) onNameMoment(effect.momentId)
-                }
+                onKept(effect.momentId)
             }
         }
     }
@@ -158,7 +132,6 @@ fun HomeScreen(
         onDismissCameraError = moments.camera::dismissError,
         onRetryCamera = moments.camera::retry,
         onDiscardCamera = moments.camera::discard,
-        snackbar = snackbar,
         onTask = { taskSheet = it },
         onClaim = viewModel::claim,
         onOpenWrap = onOpenWrap,
