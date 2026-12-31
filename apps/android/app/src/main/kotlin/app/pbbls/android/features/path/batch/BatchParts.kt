@@ -30,10 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.core.designsystem.PbblsGlyph
@@ -214,15 +211,4 @@ internal fun BatchBar(content: @Composable ColumnScope.() -> Unit) {
             content = content,
         )
     }
-}
-
-/** Said by TalkBack each time [text] changes, and never seen; nothing while it is null. */
-@Composable
-internal fun Announced(text: String?) {
-    Box(
-        Modifier.size(1.dp).semantics {
-            liveRegion = LiveRegionMode.Polite
-            text?.let { contentDescription = it }
-        },
-    )
 }

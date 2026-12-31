@@ -160,6 +160,20 @@ class SharingViewModelTest {
         }
 
     @Test
+    fun `a save that fails like the last is another failure`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            repeat(2) {
+                writes.failOnAudience = IOException("offline")
+                vm.save()
+                advanceUntilIdle()
+            }
+            assertEquals(2, sheet.failures)
+        }
+
+    @Test
     fun `after a lost answer, only you can still be chosen and saved`() =
         runTest {
             vm.open(detail(hasPhoto = false), SharingPage.CHOICES)

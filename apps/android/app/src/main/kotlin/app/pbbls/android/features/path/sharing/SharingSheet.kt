@@ -62,7 +62,9 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.PeerGlyphMark
+import app.pbbls.android.core.ui.failure
 
 /** Two names and a large font must leave the part its own title. */
 private val SUMMARY_WIDTH = 140.dp
@@ -192,6 +194,7 @@ internal fun SharingSheetContent(
 ) {
     val onPeople = state.page == SharingPage.PEOPLE
     Column(modifier.fillMaxWidth()) {
+        AnnouncedFailures(failure(state.errorRes, state.failures))
         PebblesTopBar(
             title = stringResource(if (onPeople) R.string.sharing_some_people else R.string.richer_who_can_see),
             leading = {

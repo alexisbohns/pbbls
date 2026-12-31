@@ -182,6 +182,10 @@ class KeptViewModel
         private var checkJob: Job? = null
         private var leaving: Job? = null
         private var holds = 0
+        private var failures = KeptFailures()
+
+        /** The read that follows a share that failed is on its way. */
+        private var isReadingShare = false
 
         init {
             viewModelScope.launch { merge(audiences.named, audiences.unsure).collect { publish() } }
@@ -340,6 +344,8 @@ class KeptViewModel
                 isChecking = checkJob?.isActive == true,
                 isLeaving = leaving?.isActive == true,
                 holds = holds,
+                failures = failures,
+                isNoticeSettled = !isOver && !isReadingShare,
                 hasStartedPebble = hasStartedPebble,
             )
 
@@ -404,6 +410,7 @@ class KeptViewModel
                 if (failure.toDataError() == DataError.NotFound) {
                     onGone()
                 } else {
+                    failures = failures.copy(fields = failures.fields + 1)
                     fieldsErrorRes =
                         if (failure is EmptyMomentException) {
                             R.string.moment_error_empty
@@ -657,6 +664,7 @@ class KeptViewModel
             @StringRes messageRes: Int,
         ) {
             takeErrorRes = messageRes
+            failures = failures.copy(take = failures.take + 1)
             take.value = Take.FAILED
         }
 
@@ -737,11 +745,16 @@ class KeptViewModel
             pending = null
             pendingShares.clear(momentId)
             this.lastWord = lastWord
+            if (lastWord != null) countShareFailure()
         }
 
         private fun holdShare(share: PendingShare) {
             pending = share
             pendingShares.set(momentId, share)
+        }
+
+        private fun countShareFailure() {
+            failures = failures.copy(share = failures.share + 1)
         }
 
         private fun noticeNow(): ShareNotice? {
@@ -776,7 +789,7 @@ class KeptViewModel
             runShare {
                 when {
                     // The moment first: the share may have landed since, or been made elsewhere.
-                    now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople()
+                    now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople() else countShareFailure()
                     adds != null -> if (flushOrHold() && takeUpAdding(adds)) share(adds)
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
                     flushOrHold() -> share(adds = null)
@@ -793,7 +806,10 @@ class KeptViewModel
 
         /** Who sees the moment is read first: the person is added to them, and nobody leaves. False when there is nothing to send. */
         private suspend fun takeUpAdding(adds: AddedPerson): Boolean {
-            if (!fetch()) return false
+            if (!fetch()) {
+                countShareFailure()
+                return false
+            }
             val known = audiences.of(momentId)
             if (known == null || pending == null) return false
             choice.resumeAdding(adds.connectionId, seenBy = known)
@@ -808,6 +824,9 @@ class KeptViewModel
                     Log.i(TAG, "the page went before its share was answered", e)
                     return
                 }
+            // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.
+            isReadingShare = outcome != ShareOutcome.Unchecked
+            if (outcome == ShareOutcome.Refused || outcome == ShareOutcome.Unchecked) countShareFailure()
             when (outcome) {
                 ShareOutcome.Shared -> {
                     forgetShare()
@@ -823,17 +842,29 @@ class KeptViewModel
                     when {
                         choice.state.value.pick.isMe -> forgetShare(ShareNotice.StaysWithYou)
                         adds != null -> forgetShare(ShareNotice.SomeoneGone)
-                        else -> holdShare(PendingShare(choice.state.value))
+                        else -> {
+                            holdShare(PendingShare(choice.state.value))
+                            countShareFailure()
+                        }
                     }
             }
-            // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.
-            if (outcome != ShareOutcome.Unchecked) reload()
+            if (outcome != ShareOutcome.Unchecked) {
+                reload().invokeOnCompletion {
+                    isReadingShare = false
+                    publish()
+                }
+            }
         }
 
         /** Reads the moment and sends nothing. */
         fun onCheckAgain() {
             if (isOver || checkJob?.isActive == true) return
-            val job = reload(isAsked = true)
+            loadJob?.cancel()
+            val job =
+                viewModelScope.launch {
+                    if (!fetch(isAsked = true) && !isOver) failures = failures.copy(reads = failures.reads + 1)
+                }
+            loadJob = job
             checkJob = job
             job.invokeOnCompletion { publish() }
             publish()

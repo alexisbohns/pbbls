@@ -102,7 +102,7 @@ fun SoulsListScreen(
                 // The drawing is picked on the soul's page.
                 onOpenSoul(outcome.soul)
             }
-            SoulCreateOutcome.Failed -> chooser.createErrorRes = R.string.soul_save_error
+            SoulCreateOutcome.Failed -> chooser.failedToCreate(R.string.soul_save_error)
         }
     }
 

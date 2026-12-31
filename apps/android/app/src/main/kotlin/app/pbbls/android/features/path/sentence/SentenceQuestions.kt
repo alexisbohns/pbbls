@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.sentence
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
@@ -34,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,7 +72,9 @@ import app.pbbls.android.core.model.ShownCells
 import app.pbbls.android.core.model.shownCells
 import app.pbbls.android.core.model.tenDomains
 import app.pbbls.android.core.model.tenEmotions
+import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.SentenceStrings
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.kept.FailedLine
 import app.pbbls.android.features.path.outOfReachWhile
 import kotlinx.coroutines.coroutineScope
@@ -88,7 +92,7 @@ private val CELLS = HANDLE_HEIGHT + Spacing.sm + CHOICES
 private val BAR = PebblesActionHeight + Spacing.md * 2
 private const val HANDLE_ALPHA = 0.3f
 
-/** The button after the last question. Its [error] stays until a press succeeds; without [takesPress] none can, and none is offered. */
+/** The button after the last question. Its [error], which the host says to a screen reader, stays until a press succeeds; without [takesPress] none can, and none is offered. */
 internal class SentenceEnd(
     val label: String,
     val isBusy: Boolean,
@@ -264,6 +268,9 @@ internal fun Sentence(
                 }
             }
         }
+        val asked = state.question
+        val isMissing = !state.isListOpen && sources.isEmpty(asked) && sources.hasFailed(asked)
+        AnnouncedFailures(failure(missingRes(asked).takeIf { isMissing }, sources.failures))
     }
 }
 
@@ -423,6 +430,10 @@ private fun QuestionBar(
     )
 }
 
+@StringRes
+private fun missingRes(question: SentenceQuestion): Int =
+    if (question == SentenceQuestion.EMOTION) R.string.sentence_emotions_failed else R.string.sentence_domains_failed
+
 /** What stands in for the cells while there is nothing to choose from. */
 @Composable
 private fun MissingRows(
@@ -431,9 +442,8 @@ private fun MissingRows(
 ) {
     Box(Modifier.fillMaxWidth().heightIn(min = CHOICES), contentAlignment = Alignment.Center) {
         if (sources.hasFailed(question)) {
-            val isEmotions = question == SentenceQuestion.EMOTION
             FailedLine(
-                stringResource(if (isEmotions) R.string.sentence_emotions_failed else R.string.sentence_domains_failed),
+                stringResource(missingRes(question)),
                 stringResource(R.string.action_retry),
                 isBusy = sources.isAsking,
                 onPress = sources.askAgain,
@@ -455,6 +465,8 @@ private class SentenceSources(
     val isAsking: Boolean,
     val hasAsked: Boolean,
     val askAgain: () -> Unit,
+    /** How many of those came back with nothing. */
+    val failures: Int,
 ) {
     fun isEmpty(question: SentenceQuestion): Boolean = question in missing
 
@@ -469,6 +481,7 @@ private fun rememberSources(): SentenceSources {
     // Asked once, the line stays with its progress until the cells come.
     var hasAsked by remember { mutableStateOf(false) }
     var isAsking by remember { mutableStateOf(false) }
+    var failures by remember { mutableIntStateOf(0) }
     val noEmotions = palettes.byEmotionId.isEmpty()
     val noDomains = refs.domains.isEmpty()
     return SentenceSources(
@@ -481,6 +494,7 @@ private fun rememberSources(): SentenceSources {
             ),
         isAsking = isAsking,
         hasAsked = hasAsked,
+        failures = failures,
         askAgain = {
             if (!isAsking) {
                 hasAsked = true
@@ -492,6 +506,7 @@ private fun rememberSources(): SentenceSources {
                             if (noEmotions) launch { palettes.load() }
                             if (noDomains) launch { refs.load() }
                         }
+                        failures += 1
                     } finally {
                         isAsking = false
                     }

@@ -27,6 +27,14 @@ sealed interface ShareNotice {
     data object SomeoneGone : ShareNotice
 }
 
+/** How many times each thing the page saves or reads has failed. */
+data class KeptFailures(
+    val fields: Int = 0,
+    val take: Int = 0,
+    val share: Int = 0,
+    val reads: Int = 0,
+)
+
 sealed interface KeptUiState {
     data object Loading : KeptUiState
 
@@ -41,6 +49,8 @@ sealed interface KeptUiState {
      * @property arePeopleKnown false while who is noted is in doubt: [detail] then names nobody, and their door is closed.
      * @property isSharing a share, or the read that must come before one, is on its way.
      * @property isLeaving a button waits for the last text, a voice or a share.
+     * @property failures how many times each thing failed: one that fails like the last is said again.
+     * @property isNoticeSettled false while the moment is read after a share that failed: it may be gone, and then nothing is said.
      * @property holds how many presses ended with the page held by something that failed: each one brings its line into view.
      */
     @Immutable
@@ -61,6 +71,8 @@ sealed interface KeptUiState {
         val isChecking: Boolean = false,
         val isLeaving: Boolean = false,
         val holds: Int = 0,
+        val failures: KeptFailures = KeptFailures(),
+        val isNoticeSettled: Boolean = true,
         /** A sentence was begun and not finished: the pebble's door says so. */
         val hasStartedPebble: Boolean = false,
     ) : KeptUiState {

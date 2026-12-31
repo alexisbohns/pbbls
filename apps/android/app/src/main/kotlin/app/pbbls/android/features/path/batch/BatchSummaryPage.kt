@@ -40,6 +40,10 @@ import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
+import app.pbbls.android.core.ui.Announced
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.Failure
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.kept.FailedLine
 
 private val MIN_TARGET = 48.dp
@@ -69,6 +73,7 @@ internal fun ColumnScope.BatchSummaryPage(
             }
         },
     )
+    val trouble = troubleText(uiState)
     Column(
         modifier =
             Modifier
@@ -92,7 +97,7 @@ internal fun ColumnScope.BatchSummaryPage(
             if (kept > 0) BatchLockLine(stringResource(R.string.batch_kept_detail))
         }
         BatchGrid(uiState.items) { item, at -> SummaryTile(item, uiState, actions, at) }
-        if (uiState.failed > 0 || uiState.unsaved > 0) Trouble(uiState, actions.onRetry)
+        trouble?.let { Trouble(it, uiState, actions.onRetry) }
         if (unnamed > 0) {
             Text(
                 text = pluralStringResource(R.plurals.batch_unnamed, unnamed, unnamed),
@@ -101,7 +106,7 @@ internal fun ColumnScope.BatchSummaryPage(
             )
         }
     }
-    RetryAnnounced(uiState)
+    SummaryAnnounced(uiState, trouble)
     if (unnamed > 0) {
         BatchBar {
             PebblesPrimaryButton(
@@ -174,43 +179,51 @@ private fun SummaryTile(
     }
 }
 
-/** How many failed, that the others did not, and the texts: one button for all of it. */
+/** How many failed, that the others did not, and the texts; null when nothing did. */
 @Composable
-private fun Trouble(
-    uiState: BatchUiState,
-    onRetry: () -> Unit,
-) {
+private fun troubleText(uiState: BatchUiState): String? {
     val kept = uiState.kept
     val failed = uiState.failed
-    val said =
-        listOfNotNull(
-            when {
-                failed == 0 -> null
-                kept == 0 -> stringResource(R.string.batch_all_failed)
-                else ->
-                    pluralStringResource(R.plurals.batch_failed, failed, failed) + " " +
-                        pluralStringResource(R.plurals.batch_safe, kept, kept)
-            },
-            pluralStringResource(R.plurals.batch_unsaved, uiState.unsaved, uiState.unsaved).takeIf { uiState.unsaved > 0 },
-        )
-    FailedLine(
-        text = said.joinToString("\n"),
-        button = stringResource(R.string.action_retry),
-        isBusy = uiState.isRetrying,
-        enabled = !uiState.isLeaving,
-        onPress = onRetry,
-        // What came of a retry is said by [RetryAnnounced].
-        isAnnounced = !uiState.hasRetried,
-    )
+    return listOfNotNull(
+        when {
+            failed == 0 -> null
+            kept == 0 -> stringResource(R.string.batch_all_failed)
+            else ->
+                pluralStringResource(R.plurals.batch_failed, failed, failed) + " " +
+                    pluralStringResource(R.plurals.batch_safe, kept, kept)
+        },
+        pluralStringResource(R.plurals.batch_unsaved, uiState.unsaved, uiState.unsaved).takeIf { uiState.unsaved > 0 },
+    ).joinToString("\n").ifEmpty { null }
 }
 
+/** One button for all that failed. */
 @Composable
-private fun RetryAnnounced(uiState: BatchUiState) {
-    val said =
+private fun Trouble(
+    text: String,
+    uiState: BatchUiState,
+    onRetry: () -> Unit,
+) = FailedLine(
+    text = text,
+    button = stringResource(R.string.action_retry),
+    isBusy = uiState.isRetrying,
+    enabled = !uiState.isLeaving,
+    onPress = onRetry,
+)
+
+/** What failed as the summary comes, then where a retry stands and what came of it. */
+@Composable
+private fun SummaryAnnounced(
+    uiState: BatchUiState,
+    trouble: String?,
+) {
+    AnnouncedFailures(
         when {
-            uiState.isRetrying -> R.string.batch_retrying
-            uiState.failed == 0 && uiState.unsaved == 0 -> R.string.batch_retry_done
-            else -> R.string.batch_retry_failed
-        }
-    Announced(stringResource(said).takeIf { uiState.hasRetried })
+            trouble == null || uiState.isRetrying -> null
+            uiState.hasRetried -> failure(R.string.batch_retry_failed, uiState.retries)
+            else -> Failure(trouble)
+        },
+    )
+    val going = R.string.batch_retrying.takeIf { uiState.isRetrying }
+    val done = R.string.batch_retry_done.takeIf { uiState.hasRetried && trouble == null }
+    Announced((going ?: done)?.let { stringResource(it) })
 }

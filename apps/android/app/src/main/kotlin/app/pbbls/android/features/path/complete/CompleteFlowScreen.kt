@@ -56,6 +56,8 @@ import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.SentenceDraft
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.core.ui.stones.rememberFamilies
 import app.pbbls.android.core.ui.stones.stoneInputs
@@ -344,6 +346,8 @@ internal fun CompleteFlowContent(
                 )
             }
         }
+        // The questions' failure, then the end screen's: never both.
+        AnnouncedFailures((editError ?: error)?.let { Failure(it, uiState.failures) })
     }
 }
 

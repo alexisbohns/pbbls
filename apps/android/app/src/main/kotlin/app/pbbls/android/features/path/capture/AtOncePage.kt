@@ -30,9 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
@@ -117,7 +114,7 @@ private fun Failed(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.error,
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.fillMaxWidth(),
             )
             PebblesPrimaryButton(text = stringResource(R.string.record_photo_retry), onClick = onRetry)
             TextButton(onClick = onDiscard, modifier = Modifier.heightIn(min = MIN_TARGET)) {

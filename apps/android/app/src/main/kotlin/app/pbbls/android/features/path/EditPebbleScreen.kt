@@ -52,6 +52,8 @@ import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.model.renderHeightDp
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.stones.MomentStone
 import app.pbbls.android.core.ui.stones.familiesOf
@@ -178,6 +180,7 @@ fun EditPebbleContent(
                 }
             }
         }
+        AnnouncedFailures(failure(content?.saveErrorRes, content?.saveFailures ?: 0))
     }
     if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions.onKeepEditing, actions.onDiscard)
 }

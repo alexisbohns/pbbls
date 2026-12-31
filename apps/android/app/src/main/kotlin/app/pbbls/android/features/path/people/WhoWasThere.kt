@@ -66,5 +66,6 @@ internal fun WhoWasThereSheet(
         isSaving = state.isSaving,
         gone = state.gone,
         error = state.errorRes?.let { stringResource(it) },
+        failures = state.failures,
     )
 }

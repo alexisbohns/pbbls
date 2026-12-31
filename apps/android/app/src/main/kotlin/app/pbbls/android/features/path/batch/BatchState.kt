@@ -98,6 +98,8 @@ data class BatchUiState(
     val isRetrying: Boolean = false,
     /** The summary on screen has tried again: what came of it is said. */
     val hasRetried: Boolean = false,
+    /** How many times it did: one that fails like the last is said again. */
+    val retries: Int = 0,
     val question: BatchQuestion? = null,
     /** On the way out: the texts are being saved. */
     val isLeaving: Boolean = false,

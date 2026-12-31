@@ -207,6 +207,21 @@ class CameraMomentTest {
         }
 
     @Test
+    fun `a photo that fails like the last time is another failure`() =
+        runTest {
+            val camera = camera()
+            writes.failNext = postgrestException("boom")
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertEquals(1, camera.failures.value)
+            writes.failNext = postgrestException("boom")
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(2, camera.failures.value)
+        }
+
+    @Test
     fun aLostSaveDeletesNothing() =
         runTest {
             snapRepo.momentOf = server::momentIdOfSnap

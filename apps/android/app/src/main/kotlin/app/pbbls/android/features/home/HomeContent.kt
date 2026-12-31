@@ -20,7 +20,9 @@ import app.pbbls.android.core.common.JourneyTags
 import app.pbbls.android.core.data.HomeShortcut
 import app.pbbls.android.core.designsystem.PebblesScreen
 import app.pbbls.android.core.designsystem.Spacing
+import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.HomeMonthSlot
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.home.camera.CameraMomentStatus
 import app.pbbls.android.features.home.camera.CameraMomentUiState
 import app.pbbls.android.features.home.checklist.ChecklistTask
@@ -81,6 +83,7 @@ fun HomeContent(
     onShortcut: (HomeShortcut) -> Unit = {},
     hapticsOn: () -> Boolean = { true },
     camera: CameraMomentUiState = CameraMomentUiState(),
+    cameraFailures: Int = 0,
     onDismissCameraError: () -> Unit = {},
     onRetryCamera: () -> Unit = {},
     onDiscardCamera: () -> Unit = {},
@@ -96,6 +99,8 @@ fun HomeContent(
     PebblesScreen(
         modifier = modifier.testTag(JourneyTags.HOME),
     ) {
+        // Outside the list, which may be scrolled away from the line.
+        AnnouncedFailures(failure(camera.errorRes, cameraFailures))
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),

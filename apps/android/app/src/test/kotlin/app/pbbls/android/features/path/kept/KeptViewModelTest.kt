@@ -40,7 +40,9 @@ import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -897,6 +899,79 @@ class KeptViewModelTest {
             open(page, keptAtOnce = false)
             assertEquals(ShareNotice.Refused, page.ui.notice)
             assertFalse(page.ui.canRetryShare)
+        }
+
+    /** Offline a retry can fail before the page draws again: only the count tells that it did (contract 4). */
+    @Test
+    fun `each failure is counted, a text, a voice and a share alike`() =
+        runTest {
+            val page = Page()
+            page.pendings.set(page.id, failed("c-1"))
+            open(page)
+            assertEquals(KeptFailures(), page.ui.failures)
+            page.server.audienceFaults += listOf(refused, refused)
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2), page.ui.failures)
+
+            page.server.faults += List(2) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            page.vm.onFieldLeft()
+            advanceUntilIdle()
+            page.vm.onRetryFields()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2, fields = 2), page.ui.failures)
+
+            page.vm.onRetryFields()
+            advanceUntilIdle()
+            page.server.faults += List(2) { Fault.NeverArrived }
+            record(page)
+            advanceUntilIdle()
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2, fields = 2, take = 2), page.ui.failures)
+        }
+
+    @Test
+    fun `a check that cannot read the moment is counted`() =
+        runTest {
+            val page = lost(landed = false)
+            page.server.readsFail = true
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertEquals(KeptFailures(share = 1, reads = 2), page.ui.failures)
+        }
+
+    @Test
+    fun `a refused share waits for the moment to be read, which may be gone`() =
+        runTest {
+            val page = Page()
+            page.pendings.set(page.id, failed("c-1"))
+            open(page)
+            val seen = mutableListOf<Pair<Int, Boolean>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                page.vm.uiState.collect { now ->
+                    if (now is KeptUiState.Content) seen += now.failures.share to now.isNoticeSettled
+                }
+            }
+
+            fun settled(share: Int) = seen.filter { it.first == share }.map { it.second }.distinct()
+            page.server.audienceFaults += refused
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals("read first", listOf(false, true), settled(share = 1))
+            assertTrue(page.ui.isNoticeSettled)
+
+            page.server.audienceFaults += refused
+            page.server.moments.clear()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals("gone: never said", listOf(false), settled(share = 2))
         }
 
     @Test

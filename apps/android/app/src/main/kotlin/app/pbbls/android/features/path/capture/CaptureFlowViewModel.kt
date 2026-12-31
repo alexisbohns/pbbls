@@ -150,8 +150,12 @@ data class CaptureFlowUiState(
     val canCrop: Boolean = false,
     /** Why the last pick is not here. Apart from the save's own error, which it must not hide. */
     @StringRes val photoErrorRes: Int? = null,
+    /** How many picks were not brought here: one that fails like the last is said again. */
+    val photoFailures: Int = 0,
     /** "Several" was asked for while a photo or a voice was on its way, or had failed. */
     val isSeveralRefused: Boolean = false,
+    /** How many times it was: each press is answered. */
+    val severalRefusals: Int = 0,
     /** Who the moment is for. */
     val choice: SharingChoiceState = SharingChoiceState(),
     /** Restored from before its save was answered: the moment is kept, and this screen is only on its way out. */
@@ -171,13 +175,21 @@ data class CaptureFlowUiState(
                 snapBlockedMessageRes == null &&
                 voiceBlockedMessageRes == null
 
+    /** Words, and nothing that makes a moment (D3). */
+    val hasOnlyWords: Boolean get() = !flow.isFrozen && !flow.canSave && flow.hasInput
+
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
 
-    /** The start page's line: why "Several" was refused, while it still holds, else why the last pick is not here. */
+    /** Why "Several" was refused, while it still holds. */
+    @get:StringRes
+    val severalRefusedRes: Int?
+        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused }
+
+    /** The start page's line: [severalRefusedRes], else why the last pick is not here. */
     @get:StringRes
     val startLineRes: Int?
-        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused } ?: photoErrorRes
+        get() = severalRefusedRes ?: photoErrorRes
 
     /** Why [atOnce] is not kept yet; null while it is on its way. */
     @get:StringRes
@@ -576,6 +588,7 @@ class CaptureFlowViewModel
             _uiState.update {
                 it.copy(
                     isSeveralRefused = isRefused,
+                    severalRefusals = it.severalRefusals + if (isRefused) 1 else 0,
                     snapBlockedMessageRes = blockedBySnap(),
                     voiceBlockedMessageRes = voiceForm.block?.messageRes,
                 )
@@ -712,7 +725,9 @@ class CaptureFlowViewModel
         private fun showPhotoError(
             @StringRes messageRes: Int?,
         ) {
-            _uiState.update { it.copy(photoErrorRes = messageRes) }
+            _uiState.update {
+                it.copy(photoErrorRes = messageRes, photoFailures = it.photoFailures + if (messageRes == null) 0 else 1)
+            }
             // The shot is not coming: the page is back, and says why.
             if (messageRes != null) endAtOnce()
         }

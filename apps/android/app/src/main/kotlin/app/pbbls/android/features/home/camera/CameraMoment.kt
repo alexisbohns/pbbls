@@ -93,6 +93,11 @@ class CameraMoment(
     private val _state = MutableStateFlow(CameraMomentUiState())
     val state: StateFlow<CameraMomentUiState> = _state.asStateFlow()
 
+    private val mutableFailures = MutableStateFlow(0)
+
+    /** How many times a photo failed: one that fails like the last is said again. */
+    val failures: StateFlow<Int> = mutableFailures.asStateFlow()
+
     /** One processed photo on its way to being a moment; every retry is this same photo, id and all. */
     private inner class Shot(
         /** Null for a photo another process sent to Storage: its bytes went with that process, and are not needed. */
@@ -175,6 +180,7 @@ class CameraMoment(
         val shot =
             runCatchingCancellable { photos.newShot() }.getOrElse { error ->
                 Log.e(TAG, "no file for a camera shot", error)
+                mutableFailures.update { it + 1 }
                 _state.update { it.copy(errorRes = R.string.home_quick_error) }
                 return null
             }
@@ -239,6 +245,7 @@ class CameraMoment(
                 try {
                     error = task()
                 } finally {
+                    if (error != null) mutableFailures.update { it + 1 }
                     _state.update { it.copy(isSaving = false, errorRes = error, canRetry = held != null) }
                 }
             }

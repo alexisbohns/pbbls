@@ -119,6 +119,8 @@ data class CompleteFlowUiState(
     val isEditing: Boolean = false,
     /** The last edit failed; the old value stays. Cleared by the next edit. */
     @StringRes val editErrorRes: Int? = null,
+    /** How many times either failed: one that fails like the last is said again. */
+    val failures: Int = 0,
     /** "Sa carte": built once the pebble exists, null when no read of the moment succeeded. */
     val card: CardChoiceState? = null,
 ) {
@@ -485,7 +487,7 @@ class CompleteFlowViewModel
         fun onAudienceUnknown() = readAgain()
 
         /** The sheet had no moment to open on: the offline copy, under the rows. */
-        fun onSharingUnavailable() = _uiState.update { it.copy(editErrorRes = R.string.sharing_unavailable) }
+        fun onSharingUnavailable() = _uiState.update { it.copy(editErrorRes = R.string.sharing_unavailable, failures = it.failures + 1) }
 
         /**
          * One edit at a time: a second tap while one runs is ignored (the rows are greyed meanwhile). A
@@ -508,7 +510,13 @@ class CompleteFlowViewModel
                     onFailure = { error ->
                         Log.e(TAG, "end-screen edit failed", error)
                         buzz(TapHaptic.WARNING)
-                        _uiState.update { it.copy(isEditing = false, editErrorRes = momentWriteErrorRes(error.toDataError())) }
+                        _uiState.update {
+                            it.copy(
+                                isEditing = false,
+                                editErrorRes = momentWriteErrorRes(error.toDataError()),
+                                failures = it.failures + 1,
+                            )
+                        }
                     },
                 )
             }
@@ -646,7 +654,7 @@ class CompleteFlowViewModel
         private fun fail(
             @StringRes messageRes: Int,
         ) {
-            _uiState.update { it.copy(errorRes = messageRes) }
+            _uiState.update { it.copy(errorRes = messageRes, failures = it.failures + 1) }
             model.sendingFailed()
             saveDraft()
         }
@@ -658,7 +666,7 @@ class CompleteFlowViewModel
             if (userId == null) {
                 Log.e(TAG, "complete: no current user")
                 buzz(TapHaptic.WARNING)
-                _uiState.update { it.copy(errorRes = R.string.record_signed_out_error) }
+                _uiState.update { it.copy(errorRes = R.string.record_signed_out_error, failures = it.failures + 1) }
                 return
             }
             if (!model.beginSending()) return

@@ -633,6 +633,19 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `an edit that fails like the last is another failure`() =
+        runTest {
+            val h = harness()
+            finished(h)
+            repeat(2) {
+                h.write.failOnComplete = java.io.IOException("offline")
+                h.viewModel.editCollection("c-1")
+                advanceUntilIdle()
+            }
+            assertEquals(2, h.viewModel.uiState.value.failures)
+        }
+
+    @Test
     fun `a second edit while one runs is ignored`() =
         runTest {
             val h = harness()

@@ -68,6 +68,8 @@ sealed interface EditMomentUiState {
         val offersVoice: Boolean = false,
         val isSaving: Boolean = false,
         @StringRes val saveErrorRes: Int? = null,
+        /** How many saves failed: one that fails like the last is said again. */
+        val saveFailures: Int = 0,
         /** The photo open in the crop editor (#1659), drawn over the form; null when the editor is closed. */
         val cropping: CropSession? = null,
         /** Who else sees this moment, for the photo's question to name; null when nobody does, or nobody can say. */
@@ -92,6 +94,10 @@ sealed interface EditMomentUiState {
         val canSave: Boolean by lazy { !isSaving && hasContent && (!asksPhoto || photoAnswer.value != null) }
     }
 }
+
+private fun EditMomentUiState.Content.refused(
+    @StringRes messageRes: Int,
+) = copy(saveErrorRes = messageRes, saveFailures = saveFailures + 1)
 
 /** A minute is all its picker shows, and spaces at the ends are not kept anyway. */
 private fun PebbleDraft.differsFrom(moment: MomentDetail): Boolean {
@@ -376,15 +382,15 @@ class EditMomentViewModel
             val state = content ?: return
             if (!state.canSave || voiceForm.isSheetOpen) return
             if (snaps.isUploading || cropGate.isActive) {
-                updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_uploading) }
+                updateContent { it.refused(R.string.pebble_save_error_photo_uploading) }
                 return
             }
             if (snaps.hasFailed) {
-                updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_failed) }
+                updateContent { it.refused(R.string.pebble_save_error_photo_failed) }
                 return
             }
             voiceForm.block?.let { block ->
-                updateContent { it.copy(saveErrorRes = block.messageRes) }
+                updateContent { it.refused(block.messageRes) }
                 return
             }
             val momentId = loadedMomentId ?: return
@@ -449,6 +455,7 @@ class EditMomentViewModel
                                 it.copy(
                                     isSaving = false,
                                     saveErrorRes = momentKeepErrorRes(failure),
+                                    saveFailures = it.saveFailures + 1,
                                     isUnsure = it.isUnsure || !failure.isRefusal(),
                                 )
                             }

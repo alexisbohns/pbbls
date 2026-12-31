@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -59,6 +60,11 @@ class SoulChooserState(
     /** The failed insert's line under the field (S4). */
     @get:StringRes
     var createErrorRes: Int? by mutableStateOf(null)
+        private set
+
+    /** How many inserts failed: one that fails like the last is said again. */
+    var createFailures: Int by mutableIntStateOf(0)
+        private set
 
     /** Someone is being created: Done waits, or they would be left out without a word. */
     var isCreating: Boolean by mutableStateOf(false)
@@ -139,7 +145,15 @@ class SoulChooserState(
             openSearch()
             updateQuery(name)
         }
+        failedToCreate(errorRes)
+    }
+
+    /** As [didFailToCreate], where the field stays as it is. */
+    fun failedToCreate(
+        @StringRes errorRes: Int,
+    ) {
         createErrorRes = errorRes
+        createFailures += 1
     }
 
     /** Typing: a new query drops the previous failed create's line (S4). */

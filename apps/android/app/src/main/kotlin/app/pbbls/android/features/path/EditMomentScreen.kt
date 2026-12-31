@@ -33,7 +33,13 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
+import app.pbbls.android.core.model.AttachedSnap
+import app.pbbls.android.core.model.AttachedVoice
+import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.PebbleDraft
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.create.PebbleForm
 import app.pbbls.android.features.path.crop.PhotoCropEditor
 import app.pbbls.android.features.path.sharing.PhotoAnswer
@@ -153,6 +159,14 @@ fun EditMomentContent(
             .safeDrawingPadding()
             .readableWidth(),
     ) {
+        // Its save says why it waits for the photo or the voice, in the same words or nearly.
+        val photo = (content?.snap as? FormSnap.Pending)?.snap?.state
+        val voice = (content?.voice as? FormVoice.Pending)?.voice?.state
+        AnnouncedFailures(
+            failure(content?.saveErrorRes, content?.saveFailures ?: 0),
+            failure(R.string.pebble_save_error_photo_failed.takeIf { photo == AttachedSnap.UploadState.FAILED }),
+            failure(R.string.voice_save_error_failed.takeIf { voice == AttachedVoice.UploadState.FAILED }),
+        )
         EditTopBar(
             title = stringResource(R.string.edit_moment),
             isSaving = content?.isSaving == true,

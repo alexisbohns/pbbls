@@ -60,10 +60,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,6 +81,8 @@ import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.core.ui.onboardingPromptForSlug
 import app.pbbls.android.features.path.batch.BATCH_MAX
 import app.pbbls.android.features.path.crop.PhotoCropEditor
@@ -278,6 +278,7 @@ fun CaptureFlowContent(
     ) {
         // The moment of this form is kept: the screen is only on its way out, and must not look like a new one.
         if (uiState.isAlreadyKept) return@Column
+        CaptureAnnounced(uiState)
         uiState.atOnce?.let {
             AtOncePage(uiState, it, onRetry = onRetryAtOnce, onDiscard = onDiscard, onClose = onClose)
             return@Column
@@ -341,6 +342,25 @@ fun CaptureFlowContent(
     }
 }
 
+/** What failed on the page on screen. A photo or a voice still on its way is a wait, said only to who asked for "Several". */
+@Composable
+private fun CaptureAnnounced(uiState: CaptureFlowUiState) {
+    val flow = uiState.flow
+    val isStart = flow.step == CaptureStep.PHOTO
+    if (uiState.atOnce != null) {
+        AnnouncedFailures(failure(uiState.atOnceFailureRes, flow.failures))
+        return
+    }
+    AnnouncedFailures(
+        failure(uiState.photoErrorRes, uiState.photoFailures),
+        failure(uiState.severalRefusedRes.takeIf { isStart }, uiState.severalRefusals),
+        failure(flow.errorRes.takeUnless { isStart }, flow.failures),
+        failure(uiState.snapBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) || it == flow.errorRes }),
+        failure(uiState.voiceBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) || it == flow.errorRes }),
+        failure(R.string.moment_error_empty.takeIf { !isStart && uiState.hasOnlyWords && it != flow.errorRes }),
+    )
+}
+
 /** "Start with a picture" (F3): the library, the camera, the voice, or straight to the words. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -376,7 +396,6 @@ private fun StartPage(
                     text = stringResource(it),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isOnItsWay(it)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -547,11 +566,10 @@ private fun isOnItsWay(
 private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
     val flow = uiState.flow
     val blocked = uiState.snapBlockedMessageRes ?: uiState.voiceBlockedMessageRes
-    val onlyWords = !flow.isFrozen && !flow.canSave && flow.hasInput
     return when {
         flow.errorRes != null -> KeepNote(stringResource(flow.errorRes))
         blocked != null -> KeepNote(stringResource(blocked), isProblem = !isOnItsWay(blocked))
-        onlyWords -> KeepNote(stringResource(R.string.moment_error_empty))
+        uiState.hasOnlyWords -> KeepNote(stringResource(R.string.moment_error_empty))
         else -> null
     }
 }

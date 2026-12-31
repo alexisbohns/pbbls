@@ -37,12 +37,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +54,8 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
 import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.Failure
 
 private val FOLDED_FACE = 36.dp
 private val FOLDED_MIN_WIDTH = 76.dp
@@ -101,7 +101,8 @@ internal fun KeepBar(
     verb: SaveVerb = SaveVerb.KEEP,
 ) {
     val words = choice.words()
-    val said = note ?: nothingWords(choice, words)?.let { KeepNote(it.text(LocalResources.current)) }
+    val waits = nothingWords(choice, words)?.let { KeepNote(it.text(LocalResources.current)) }
+    val shown = note ?: waits ?: if (isFolded) voiceNote(choice, words, nameOnly) else null
     val label = words.text(LocalResources.current, verb)
     val reduceMotion = rememberReduceMotion()
     // The question is out of sight: the button leads to it.
@@ -116,6 +117,8 @@ internal fun KeepBar(
         )
     }
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        // [note] is the page's to say.
+        AnnouncedFailures(shown?.takeIf { note == null }?.let { Failure(it.text) })
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
             modifier =
@@ -127,7 +130,7 @@ internal fun KeepBar(
             verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.md),
         ) {
             if (isFolded) {
-                (said ?: voiceNote(choice, words, nameOnly))?.let { NoteLine(it) }
+                shown?.let { NoteLine(it) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.sm),
@@ -137,7 +140,7 @@ internal fun KeepBar(
                 }
             } else {
                 if (holdsFaces) WhoSeesIt(choice, actions, onPhotoAnswer, nameOnly)
-                said?.let { NoteLine(it) }
+                shown?.let { NoteLine(it) }
                 button(Modifier)
             }
         }
@@ -160,7 +163,7 @@ private fun NoteLine(note: KeepNote) {
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = if (note.isProblem) FontWeight.Bold else null,
         color = if (note.isProblem) colors.error else colors.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

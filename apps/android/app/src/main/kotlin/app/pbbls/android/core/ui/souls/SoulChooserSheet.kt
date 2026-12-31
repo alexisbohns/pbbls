@@ -51,6 +51,8 @@ import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.Failure
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -81,6 +83,8 @@ fun SoulChooserSheet(
     onAchievementCheck: () -> Unit = {},
     isSaving: Boolean = false,
     error: String? = null,
+    /** How many times Done failed: an [error] like the last is said again. */
+    failures: Int = 0,
     gone: Set<String> = emptySet(),
     onCreated: (SoulWithGlyph) -> Unit = {},
 ) {
@@ -143,6 +147,7 @@ fun SoulChooserSheet(
             onRetry = { scope.launch { refs.load() } },
             isSaving = isSaving,
             error = error,
+            failures = failures,
             modifier = if (startsPartial) Modifier.keepAboveScreenEdge(sheetState) else Modifier.fillMaxHeight(),
         )
     }
@@ -210,8 +215,10 @@ fun SoulChooserSheetContent(
     onHaptic: (TapHaptic) -> Unit = rememberTapHaptics { hapticsOn },
     isSaving: Boolean = false,
     error: String? = null,
+    failures: Int = 0,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
+        AnnouncedFailures(error?.let { Failure(it, failures) })
         if (state.isSearching) {
             SoulChooserSearchField(
                 state = state,
