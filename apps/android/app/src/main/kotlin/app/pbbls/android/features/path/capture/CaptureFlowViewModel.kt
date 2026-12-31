@@ -982,6 +982,7 @@ class CaptureFlowViewModel
 
         /** Shows the kept moment to who was picked, then leaves. A share that did not go through is said by the moment's page. */
         private suspend fun share(momentId: String) {
+            val era = pendingShares.era
             val outcome =
                 try {
                     choice.share(momentId)
@@ -992,7 +993,7 @@ class CaptureFlowViewModel
                     return
                 }
             // Before the effect: the moment's page looks for it as it opens. With nobody left it says so too.
-            if (outcome != ShareOutcome.Shared) pendingShares.set(momentId, PendingShare(choice.state.value))
+            if (outcome != ShareOutcome.Shared) pendingShares.set(momentId, PendingShare(choice.state.value), era)
             leave(momentId, keptAtOnce = false)
         }
 

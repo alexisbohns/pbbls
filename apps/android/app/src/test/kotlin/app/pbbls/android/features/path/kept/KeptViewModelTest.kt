@@ -2042,4 +2042,22 @@ class KeptViewModelTest {
             assertEquals("s-ines", page.ui.question?.soulId)
             assertFalse(page.ui.hasQuestionProblem)
         }
+
+    @Test
+    fun `the bar's share answered after the sign-out leaves nobody's name behind`() =
+        runTest {
+            val page = open()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.server.audienceFaults += refused
+            page.vm.onPerson("c-1")
+            page.vm.onPhotoAnswer(false)
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.pendings.clearAll()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, page.server.audiences.size)
+            assertNull(page.pendings.get(page.id))
+        }
 }

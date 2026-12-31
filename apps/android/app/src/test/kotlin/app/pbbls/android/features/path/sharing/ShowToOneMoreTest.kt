@@ -445,4 +445,15 @@ class ShowToOneMoreTest {
                     .sharing,
             )
         }
+
+    @Test
+    fun `a share answered after the sign-out leaves nobody's name behind`() =
+        runTest {
+            for (fault in listOf(Fault.Refused("rate_limited"), Fault.LostAnswer)) {
+                val rig = asked()
+                rig.server.audienceFaults += fault
+                crossing(rig) { rig.pendings.clearAll() }
+                assertNull("$fault", rig.pendings.get(rig.id))
+            }
+        }
 }

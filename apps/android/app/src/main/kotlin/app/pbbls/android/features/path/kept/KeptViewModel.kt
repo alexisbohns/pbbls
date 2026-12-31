@@ -187,6 +187,7 @@ class KeptViewModel
 
         /** The share the bar's button asked for that was refused, or lost: null once it is settled. */
         private var pending: PendingShare? = null
+        private var era = pendingShares.era
 
         /** What is left to say of a share that is over without having shown the moment to everyone picked. */
         private var lastWord: ShareNotice? = null
@@ -227,6 +228,7 @@ class KeptViewModel
             momentId = id
             this.keptAtOnce = keptAtOnce
             oneMore.start(id)
+            era = pendingShares.era
             pendingShares.get(id)?.takeIf { it.adds == null }?.let {
                 pending = it
                 choice.resume(it.choice)
@@ -795,7 +797,7 @@ class KeptViewModel
 
         private fun holdShare(share: PendingShare) {
             pending = share
-            pendingShares.set(momentId, share)
+            pendingShares.set(momentId, share, era)
         }
 
         private fun countShareFailure() {

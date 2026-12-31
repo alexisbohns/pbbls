@@ -45,10 +45,17 @@ class PendingShares
     constructor() {
         private val held = mutableMapOf<String, PendingShare>()
 
+        /** Moves at each sign-out. */
+        var era = 0
+            private set
+
+        /** [era] is the one the share was asked in: answered after a sign-out, it is nobody's any more. */
         fun set(
             momentId: String,
             pending: PendingShare,
+            era: Int = this.era,
         ) {
+            if (era != this.era) return
             held[momentId.lowercase()] = pending
         }
 
@@ -58,5 +65,8 @@ class PendingShares
             held -= momentId.lowercase()
         }
 
-        fun clearAll() = held.clear()
+        fun clearAll() {
+            era += 1
+            held.clear()
+        }
     }

@@ -116,10 +116,12 @@ class ShowToOneMore internal constructor(
     val state: StateFlow<ShowToState> = mutableState.asStateFlow()
 
     private var momentId = ""
+    private var era = pendings.era
 
     /** Another moment starts from nothing but what is owed to it. */
     fun start(id: String) {
         momentId = id
+        era = pendings.era
         val pending = pendings.get(id)
         mutableState.value = ShowToState(owed = pending?.adds, isOwedUnsure = pending?.choice?.isUnchecked == true)
     }
@@ -289,7 +291,7 @@ class ShowToOneMore internal constructor(
         person: AddedPerson,
         isUnsure: Boolean,
     ) {
-        pendings.set(id, PendingShare(SharingChoiceState(isUnchecked = isUnsure), person))
+        pendings.set(id, PendingShare(SharingChoiceState(isUnchecked = isUnsure), person), era)
         mutableState.update { it.copy(owed = person, isOwedUnsure = isUnsure) }
     }
 

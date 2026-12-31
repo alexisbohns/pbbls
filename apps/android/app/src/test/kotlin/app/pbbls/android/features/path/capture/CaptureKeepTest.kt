@@ -601,4 +601,22 @@ class CaptureKeepTest {
             settle()
             assertTrue("it never came", h.viewModel.isPageUntouched)
         }
+
+    @Test
+    fun `a share answered after the sign-out leaves nobody's name behind`() =
+        runTest {
+            val server = FakeMomentServer()
+            val h = page(server = server)
+            h.viewModel.choice.tapPerson("lea-1")
+            val gate = CompletableDeferred<Unit>()
+            server.audienceGate = gate
+            server.audienceFaults += Fault.Refused("audience_not_allowed")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, server.audiences.size)
+            h.pendingShares.clearAll()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertNull(h.pendingShares.get(server.moments.single().id))
+        }
 }
