@@ -46,6 +46,15 @@ interface ConnectionsServicing {
 
     /** The thumb of a photo someone else shares. */
     suspend fun sharedPhoto(storagePath: String): ByteArray
+
+    /**
+     * Ids of the caller's connections, best guess first: linked to someone noted on [momentId], then shared with most
+     * recently, then the newest. Null for a moment not kept yet.
+     */
+    suspend fun sharingSuggestions(
+        momentId: String?,
+        limit: Int = 8,
+    ): List<String>
 }
 
 /**
@@ -140,6 +149,25 @@ class ConnectionsService
             supabase.client.storage
                 .from(PebbleSnapRepository.BUCKET_ID)
                 .downloadAuthenticated("$storagePath/thumb.jpg")
+
+        /** `sharing_suggestions() returns uuid[]`, empty with no connection. */
+        override suspend fun sharingSuggestions(
+            momentId: String?,
+            limit: Int,
+        ): List<String> =
+            supabase.client.postgrest
+                .rpc("sharing_suggestions", sharingSuggestionsParams(momentId, limit))
+                .decodeAs()
+    }
+
+/** A moment not kept yet is left out rather than sent as null. Pure; JVM-tested. */
+internal fun sharingSuggestionsParams(
+    momentId: String?,
+    limit: Int,
+): JsonObject =
+    buildJsonObject {
+        momentId?.let { put("p_moment_id", it.lowercase()) }
+        put("p_limit", limit)
     }
 
 /** The cursor is the last item shown, at whole seconds as the server sorts it. Pure; JVM-tested. */

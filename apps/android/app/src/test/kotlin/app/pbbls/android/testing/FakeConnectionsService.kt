@@ -62,6 +62,15 @@ class FakeConnectionsService(
     var sharedPhotos: Map<String, ByteArray> = emptyMap()
     val sharedPhotoCalls = mutableListOf<String>()
 
+    /** What [sharingSuggestions] returns; null answers with [connections], as they stand. */
+    var suggestions: List<String>? = null
+
+    /** Every moment passed to [sharingSuggestions], oldest first; null is one not kept yet. */
+    val suggestionCalls = mutableListOf<String?>()
+
+    /** Thrown by the next [sharingSuggestions] only: it is read beside [list], in no fixed order. */
+    var failNextSuggestions: Exception? = null
+
     private val armed = ArmedFailure()
 
     /** Thrown by the next call, then cleared. */
@@ -121,5 +130,17 @@ class FakeConnectionsService(
     override suspend fun sharedPhoto(storagePath: String): ByteArray {
         sharedPhotoCalls += storagePath
         return sharedPhotos[storagePath] ?: throw IOException("no such photo")
+    }
+
+    override suspend fun sharingSuggestions(
+        momentId: String?,
+        limit: Int,
+    ): List<String> {
+        suggestionCalls += momentId
+        failNextSuggestions?.let {
+            failNextSuggestions = null
+            throw it
+        }
+        return (suggestions ?: connections.map { it.connectionId }).take(limit)
     }
 }
