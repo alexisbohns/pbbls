@@ -101,20 +101,22 @@ class SoulChooserState(
                     }
             }
 
-    /** Whoever was created here. */
-    private val created = mutableListOf<SoulWithGlyph>()
-
     /**
-     * A fresh fetch: a chosen soul that is gone costs a pill, not a `soul_not_owned`. Never one [created] here: the fetch
-     * may have been read before them.
+     * A fetch. Someone chosen it does not have keeps their place and their pill: it may have been read before they were
+     * created. Only a tap or [drop] takes them off.
      */
     fun replaceSouls(fresh: List<SoulWithGlyph>) {
         val known = fresh.mapTo(HashSet()) { it.id }
-        souls = fresh + created.filter { known.add(it.id) }
-        selection = selection.filter { it in known }
+        souls = fresh + souls.filter { it.id in selection && it.id !in known }
     }
 
-    /** [replaceSouls] only once the list is a real fetch: an unloaded empty list must not cost a pill. */
+    /** People the server refused, whom a fresh list does not have either: they are gone. */
+    fun drop(gone: Set<String>) {
+        souls = souls.filter { it.id !in gone }
+        selection = selection.filter { it !in gone }
+    }
+
+    /** [replaceSouls] only once the list is a real fetch. */
     fun replaceSoulsWhenLoaded(
         fresh: List<SoulWithGlyph>,
         isLoaded: Boolean,
@@ -123,7 +125,6 @@ class SoulChooserState(
     }
 
     fun didCreate(soul: SoulWithGlyph) {
-        created += soul
         if (souls.none { it.id == soul.id }) souls = souls + soul
         if (mode is SoulChooserMode.Pick && soul.id !in selection) selection = selection + soul.id
         closeSearch()
@@ -163,8 +164,7 @@ class SoulChooserState(
     companion object {
         /**
          * Saves what the host cannot refetch: the chosen ids in order, the query and the open
-         * field. [souls] come back from the host, so restore starts from [souls] and the first
-         * loaded fetch prunes the selection.
+         * field. [souls] come back from the host, so restore starts from [souls].
          */
         fun saver(
             mode: SoulChooserMode,

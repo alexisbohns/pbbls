@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ProfileEmptyState(
     title: String,
-    message: String? = null,
     modifier: Modifier = Modifier,
+    message: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(

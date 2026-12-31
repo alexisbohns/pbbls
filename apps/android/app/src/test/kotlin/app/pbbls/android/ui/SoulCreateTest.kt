@@ -57,13 +57,14 @@ class SoulCreateTest {
 
     private lateinit var state: SoulChooserState
     private var checks = 0
+    private val created = mutableListOf<String>()
 
     @Composable
     private fun Host(refs: ReferenceDataServicing) {
         PebblesTestHarness(graph = FakeServices(referenceData = fake)) {
             PebblesTheme {
                 state = rememberSoulChooserState(SoulChooserMode.Pick(allowsSkip = false), refs.souls, isLoaded = true)
-                val create = rememberSoulCreate(state, refs, onAchievementCheck = { checks += 1 })
+                val create = rememberSoulCreate(state, refs, onAchievementCheck = { checks += 1 }, onCreated = { created += it.id })
                 Column {
                     Button(onClick = { create("Ana") }) { Text("add") }
                     Text("chosen:" + state.selection.joinToString(","))
@@ -81,6 +82,7 @@ class SoulCreateTest {
         assertEquals(listOf("soul-Ana"), state.selection)
         assertEquals(false, state.isSearching)
         assertEquals(1, checks)
+        assertEquals("the host is told, to keep them", listOf("soul-Ana"), created)
     }
 
     @Test

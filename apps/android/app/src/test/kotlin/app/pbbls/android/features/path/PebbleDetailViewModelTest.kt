@@ -19,6 +19,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
@@ -1011,6 +1012,7 @@ class PebbleDetailViewModelTest {
         val read: FakeMomentReadService,
         val write: FakeMomentWriteService,
         val changes: PathChanges,
+        val people: PeopleWrites,
     ) {
         /** The picker as the sheet sees it: the ViewModel's collector has run what is ready. */
         val choice: CardChoiceState?
@@ -1027,6 +1029,7 @@ class PebbleDetailViewModelTest {
     ): CardRig {
         val read = FakeMomentReadService(moments = mapOf("moment-1" to moment))
         val write = FakeMomentWriteService()
+        val people = PeopleWrites()
         val viewModel =
             PebbleDetailViewModel(
                 read,
@@ -1040,10 +1043,11 @@ class PebbleDetailViewModelTest {
                 PathSeeds(),
                 FakeReferenceDataService(),
                 mainDispatcherRule.dispatcher,
+                people,
             )
         viewModel.start("moment-1")
         advanceUntilIdle()
-        return CardRig(this, viewModel, read, write, changes)
+        return CardRig(this, viewModel, read, write, changes, people)
     }
 
     private fun withSkin(skin: String?) =
@@ -1530,7 +1534,7 @@ class PebbleDetailViewModelTest {
         runTest {
             val rig = cardRig()
             rig.viewModel.onResumed()
-            rig.changes.peopleAreUnsure("moment-1")
+            rig.people.pageIsStale("moment-1")
             rig.read.failMoment = java.io.IOException("offline")
             rig.viewModel.onResumed()
             advanceUntilIdle()
@@ -1538,6 +1542,20 @@ class PebbleDetailViewModelTest {
 
             rig.read.failMoment = null
             rig.viewModel.retry()
+            advanceUntilIdle()
+            assertTrue(rig.viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
+
+    @Test
+    fun `a page opened during a save of its people waits for it, so it never shows the older list after`() =
+        runTest {
+            val rig = cardRig()
+            val running = rig.people.lockOf("moment-1")
+            running.lock()
+            rig.viewModel.retry()
+            advanceUntilIdle()
+            assertEquals(PebbleDetailUiState.Loading, rig.viewModel.uiState.value)
+            running.unlock()
             advanceUntilIdle()
             assertTrue(rig.viewModel.uiState.value is PebbleDetailUiState.Content)
         }

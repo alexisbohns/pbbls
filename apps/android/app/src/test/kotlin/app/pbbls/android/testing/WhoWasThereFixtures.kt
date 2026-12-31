@@ -2,6 +2,7 @@ package app.pbbls.android.testing
 
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
+import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.people.WhoWasThereViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -13,6 +14,7 @@ fun fakeWhoWasThere(
     snapshots: FakeCompleteSnapshotStore = FakeCompleteSnapshotStore(),
     karma: KarmaNotificationService = KarmaNotificationService(CoroutineScope(SupervisorJob())),
     achievements: FakeAchievementsService = FakeAchievementsService(),
+    peopleWrites: PeopleWrites = PeopleWrites(),
 ) = WhoWasThereViewModel(
     reads = reads,
     writes = writes,
@@ -22,4 +24,5 @@ fun fakeWhoWasThere(
     karma = karma,
     achievements = achievements,
     haptics = HapticsPreference(inMemorySettings()),
+    peopleWrites = peopleWrites,
 )

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -44,12 +45,22 @@ data class WhoWasThereState(
     val before: List<SoulRef>,
     /** Whoever a write without an answer added or took off: it may still land, so until one is answered every Done writes. */
     val unsure: Set<String> = emptySet(),
+    /**
+     * [unsure], from before this sheet opened. One of them still chosen here was seen here: if that write takes them off
+     * late, Done puts them back.
+     */
+    val inherited: Set<String> = emptySet(),
     /** The moment could not be read since that write: what the page shows may be old. */
     val isUnread: Boolean = false,
+    /** People the server refused and a fresh list does not have: they leave the choice. */
+    val gone: Set<String> = emptySet(),
     val isSaving: Boolean = false,
     /** The last Done failed: the choice stands, and the button retries. */
     @StringRes val errorRes: Int? = null,
-)
+) {
+    /** Every write was answered: the same people have nothing to send. */
+    val isSure: Boolean get() = unsure.isEmpty() && inherited.isEmpty()
+}
 
 sealed interface WhoWasThereEffect {
     /** `set_moment_souls` landed. */
@@ -88,6 +99,7 @@ class WhoWasThereViewModel
         private val karma: KarmaNotificationService,
         private val achievements: AchievementsServicing,
         private val haptics: HapticsPreference,
+        private val peopleWrites: PeopleWrites,
     ) : ViewModel() {
         private val _sheet = MutableStateFlow<WhoWasThereState?>(null)
 
@@ -100,9 +112,37 @@ class WhoWasThereViewModel
         /** Pebbles' haptics switch (#1242 D23). */
         val hapticsOn: Boolean get() = haptics.isOn
 
+        private var isOpening = false
+
+        /**
+         * Opens on the people [detail] shows, unless this phone is still writing them or a write of them had no answer: the page
+         * may be old then, and the moment is read first. When it cannot be, the page loads afresh and says so.
+         */
         fun open(detail: MomentDetail) {
-            if (_sheet.value != null) return
-            _sheet.value = WhoWasThereState(detail.id, detail.pebble?.id, detail.people)
+            if (_sheet.value != null || isOpening) return
+            val id = detail.id
+            val lock = peopleWrites.lockOf(id)
+            if (!lock.isLocked && peopleWrites.unsure(id).isEmpty()) {
+                _sheet.value = WhoWasThereState(id, detail.pebble?.id, detail.people)
+                return
+            }
+            isOpening = true
+            viewModelScope.launch {
+                try {
+                    lock
+                        .withLock { readPeople(id) }
+                        .onSuccess {
+                            effectsOut.emit(WhoWasThereEffect.Reread(id, it))
+                            _sheet.value = WhoWasThereState(id, detail.pebble?.id, it, inherited = peopleWrites.unsure(id))
+                        }.onFailure {
+                            effectsOut.emit(
+                                if (it is NoSuchElementException) WhoWasThereEffect.MomentGone(id) else WhoWasThereEffect.Unknown(id),
+                            )
+                        }
+                } finally {
+                    isOpening = false
+                }
+            }
         }
 
         /** Ignored while a save runs: what it did must be said. */
@@ -123,12 +163,16 @@ class WhoWasThereViewModel
         fun save(chosen: List<String>) {
             val opened = _sheet.value ?: return
             if (opened.isSaving) return
-            if (opened.unsure.isEmpty() && chosen.toSet() == opened.before.ids().toSet()) {
+            if (opened.isSure && chosen.toSet() == opened.before.ids().toSet()) {
                 _sheet.value = null
                 return
             }
             _sheet.value = opened.copy(isSaving = true, errorRes = null)
-            viewModelScope.launch { withContext(NonCancellable) { write(opened, chosen) } }
+            viewModelScope.launch {
+                withContext(NonCancellable) {
+                    peopleWrites.lockOf(opened.momentId).withLock { write(opened, chosen) }
+                }
+            }
         }
 
         private suspend fun write(
@@ -144,16 +188,18 @@ class WhoWasThereViewModel
                     }
                     return
                 }
+            // The half-made pebble adds its people to the moment's: whoever is there, or was taken off here, is not one to add.
+            forgetInDraft(opened.momentId, now.ids() + ((opened.before.ids() + opened.unsure) - chosen.toSet()))
             val state = opened.settledOn(now)
             val people = named(changedPeople(state.before.ids(), chosen, now.ids()), state.before + now)
-            if (state.unsure.isEmpty() && people.ids().toSet() == now.ids().toSet()) {
-                saved(state, now, people, karmaBefore = null)
+            if (state.isSure && people.ids().toSet() == now.ids().toSet()) {
+                saved(state, people, karmaBefore = null)
                 return
             }
             // An old pebble is brought up to the karma scale by this write: the difference is this one's, as Edit pebble's.
             val karmaBefore = state.pebbleId?.let { writes.karmaTotal(it) }
             runCatchingCancellable { writes.setMomentSouls(state.momentId, people.ids()) }
-                .onSuccess { saved(state, now, people, karmaBefore) }
+                .onSuccess { saved(state, people, karmaBefore) }
                 .onFailure { onSaveFailed(state, chosen, karmaBefore, it) }
         }
 
@@ -165,7 +211,9 @@ class WhoWasThereViewModel
         /** The choice starts from what [now] says of the writes that had no answer. */
         private fun WhoWasThereState.settledOn(now: List<SoulRef>): WhoWasThereState {
             val known = (before + now).associateBy { it.id }
-            return copy(before = settledPeople(before.ids(), unsure, now.ids()).mapNotNull { known[it] }, isUnread = false)
+            val nowIds = now.ids()
+            val start = settledPeople(before.ids(), unsure, nowIds).filter { it !in inherited || it in nowIds }
+            return copy(before = start.mapNotNull { known[it] })
         }
 
         /**
@@ -190,11 +238,11 @@ class WhoWasThereViewModel
 
         private suspend fun saved(
             state: WhoWasThereState,
-            now: List<SoulRef>,
             people: List<SoulRef>,
             karmaBefore: Int?,
         ) {
-            forgetInDraft(state, now + people)
+            peopleWrites.answered(state.momentId)
+            forgetInDraft(state.momentId, people.ids())
             _sheet.value = null
             effectsOut.emit(WhoWasThereEffect.Saved(state.momentId, people))
             state.pebbleId?.let { settlePebble(it, karmaBefore) }
@@ -213,17 +261,16 @@ class WhoWasThereViewModel
 
         /** The moment's half-made pebble adds its people to the moment's: it must not bring back someone just taken off. */
         private fun forgetInDraft(
-            state: WhoWasThereState,
-            saved: List<SoulRef>,
+            momentId: String,
+            people: List<String>,
         ) {
             val owner =
                 supabase.session
                     ?.user
                     ?.id ?: return
-            val draft = snapshots.load(state.momentId, owner) ?: return
-            val settled = (state.before + saved).map { it.id }.toSet()
-            val left = draft.soulIds.filterNot { it in settled }
-            if (left != draft.soulIds) snapshots.save(state.momentId, owner, draft.copy(soulIds = left))
+            val draft = snapshots.load(momentId, owner) ?: return
+            val left = draft.soulIds - people.toSet()
+            if (left != draft.soulIds) snapshots.save(momentId, owner, draft.copy(soulIds = left))
         }
 
         private suspend fun onSaveFailed(
@@ -239,21 +286,28 @@ class WhoWasThereViewModel
                 return
             }
             if (error.storedNothing()) {
-                // The chooser drops whoever the fresh list no longer has, and keeps the others for the next Done.
-                if (error == DataError.Conflict(SOUL_NOT_OWNED)) refs.refreshSouls()
-                _sheet.value = state.copy(isSaving = false, errorRes = momentWriteErrorRes(error))
+                // The refusal names nobody. The moment's own people stay: a list without them proves nothing.
+                val gone =
+                    if (error == DataError.Conflict(SOUL_NOT_OWNED) && refs.refreshSouls()) {
+                        chosen - state.before.ids().toSet() - refs.souls.map { it.id }.toSet()
+                    } else {
+                        emptyList()
+                    }
+                _sheet.value = state.copy(isSaving = false, errorRes = momentWriteErrorRes(error), gone = state.gone + gone)
                 return
             }
             // No answer: the write may have landed, or may yet. The moment itself can say the first.
-            val unsure = state.copy(unsure = state.unsure + touchedPeople(state.before.ids(), chosen))
+            val touched = touchedPeople(state.before.ids(), chosen)
+            peopleWrites.lost(state.momentId, touched)
+            val unsure = state.copy(unsure = state.unsure + touched)
             val now = readPeople(state.momentId).getOrNull()
             val settled = now?.let { unsure.settledOn(it) }
             if (now != null && settled?.before?.ids()?.toSet() == chosen.toSet()) {
-                saved(settled, now, now, karmaBefore)
+                saved(settled, now, karmaBefore)
                 return
             }
             if (now != null) effectsOut.emit(WhoWasThereEffect.Reread(state.momentId, now))
-            _sheet.value = (settled ?: unsure.copy(isUnread = true)).copy(isSaving = false, errorRes = momentWriteErrorRes(error))
+            _sheet.value = (settled ?: unsure).copy(isUnread = now == null, isSaving = false, errorRes = momentWriteErrorRes(error))
         }
 
         private companion object {

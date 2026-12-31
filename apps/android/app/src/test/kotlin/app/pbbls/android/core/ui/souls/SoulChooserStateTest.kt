@@ -154,12 +154,30 @@ class SoulChooserStateTest {
         assertTrue(browse.selection.isEmpty())
     }
 
-    @Test fun `replacing the souls keeps a selection that still exists and drops one that does not`() {
+    @Test fun `a list without someone chosen takes nobody off, neither a known pill nor a person this phone never saw`() {
+        val a = soul("Ana", 1)
+        val b = soul("Ben", 1)
+        val c = soul("Cléo", 1)
+        val chooser = state(SoulChooserMode.Pick(allowsSkip = true), listOf(a, b, c), listOf(a.id, b.id, "elsewhere"))
+        chooser.replaceSouls(listOf(a))
+        assertEquals(listOf(a.id, b.id, "elsewhere"), chooser.selection)
+        assertEquals("Ben keeps his pill, Cléo was not chosen", listOf(a.id, b.id), chooser.souls.map { it.id })
+    }
+
+    @Test fun `someone proved gone leaves the choice and the list`() {
         val a = soul("Ana", 1)
         val b = soul("Ben", 1)
         val chooser = state(SoulChooserMode.Pick(allowsSkip = true), listOf(a, b), listOf(a.id, b.id))
-        chooser.replaceSouls(listOf(a))
+        chooser.drop(setOf(b.id))
         assertEquals(listOf(a.id), chooser.selection)
+        assertEquals(listOf(a.id), chooser.souls.map { it.id })
+    }
+
+    @Test fun `in browse, someone created here and deleted since leaves the list`() {
+        val chooser = state(SoulChooserMode.Browse, emptyList())
+        chooser.didCreate(soul("Mathilde", 0))
+        chooser.replaceSouls(emptyList())
+        assertTrue(chooser.souls.isEmpty())
     }
 
     @Test fun `didCreate is idempotent, also after replaceSouls already carries the soul`() {
@@ -185,7 +203,7 @@ class SoulChooserStateTest {
         assertEquals(listOf(a.id), chooser.selection)
     }
 
-    @Test fun `an unloaded empty list leaves the selection alone, a loaded one prunes it`() {
+    @Test fun `no list, loaded or not, takes anybody off the selection`() {
         val a = soul("Ana", 1)
         val chooser = state(SoulChooserMode.Pick(allowsSkip = true), emptyList(), listOf(a.id))
         chooser.replaceSoulsWhenLoaded(emptyList(), isLoaded = false)
@@ -193,7 +211,7 @@ class SoulChooserStateTest {
         chooser.replaceSoulsWhenLoaded(listOf(a), isLoaded = true)
         assertEquals(listOf(a.id), chooser.selection)
         chooser.replaceSoulsWhenLoaded(emptyList(), isLoaded = true)
-        assertTrue(chooser.selection.isEmpty())
+        assertEquals(listOf(a.id), chooser.selection)
     }
 
     @Test fun `the saver round-trips selection order, query and the open field`() {

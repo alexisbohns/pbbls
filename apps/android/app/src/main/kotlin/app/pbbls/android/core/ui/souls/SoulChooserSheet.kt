@@ -50,6 +50,7 @@ import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.SoulWithGlyph
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -60,7 +61,7 @@ import kotlin.math.roundToInt
  * [onConfirm]; a drag down, the scrim and back call only [onDismiss], so the previous selection
  * stands (S2). Searching expands a half sheet, so the keyboard has room. Back closes the search,
  * then the sheet. For a host whose Done writes: nothing closes the sheet or changes the choice while [isSaving], and [error] stands over the
- * button, which then reads Retry.
+ * button, which then reads Retry; whoever is [gone] leaves the choice.
  *
  * Reads the cached souls from [LocalReferenceDataService] and refreshes them once on open, because
  * the cache refreshes only on soul mutations and the counts would lag every pebble recorded since
@@ -80,16 +81,16 @@ fun SoulChooserSheet(
     onAchievementCheck: () -> Unit = {},
     isSaving: Boolean = false,
     error: String? = null,
+    gone: Set<String> = emptySet(),
+    onCreated: (SoulWithGlyph) -> Unit = {},
 ) {
     val refs = LocalReferenceDataService.current
     val scope = rememberCoroutineScope()
-    // The cache may not know someone noted on another device: nobody loses their pill until a refresh has brought the list.
-    var isRefreshed by remember { mutableStateOf(false) }
     val state =
         rememberSoulChooserState(
             mode = SoulChooserMode.Pick(allowsSkip),
             souls = refs.souls,
-            isLoaded = refs.hasLoaded && isRefreshed,
+            isLoaded = refs.hasLoaded,
             selection = currentSelection,
         )
     val mayLeave by rememberUpdatedState(!isSaving)
@@ -98,7 +99,7 @@ fun SoulChooserSheet(
             skipPartiallyExpanded = !startsPartial,
             confirmValueChange = { target -> target != SheetValue.Hidden || mayLeave },
         )
-    val onCreate = rememberSoulCreate(state, refs, onAchievementCheck)
+    val onCreate = rememberSoulCreate(state, refs, onAchievementCheck, onCreated)
     // From the first frame of any way out, Done rests: a write that failed then would have no sheet to say so on.
     var isLeaving by remember { mutableStateOf(false) }
     val hide: () -> Unit = {
@@ -109,8 +110,8 @@ fun SoulChooserSheet(
     }
 
     SideEffect { state.isLocked = isSaving }
-    // Again on an error: a person who is gone can only leave the choice once a refresh says so.
-    LaunchedEffect(error) { if (!isRefreshed) isRefreshed = refs.refreshSouls() }
+    LaunchedEffect(Unit) { refs.refreshSouls() }
+    LaunchedEffect(gone) { state.drop(gone) }
     // The field and the keyboard need the height; a half sheet would leave them a sliver.
     LaunchedEffect(state.isSearching) { if (state.isSearching && startsPartial) sheetState.expand() }
 

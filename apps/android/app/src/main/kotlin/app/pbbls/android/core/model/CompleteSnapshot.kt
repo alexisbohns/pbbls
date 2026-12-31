@@ -46,7 +46,7 @@ data class CompleteSnapshot(
                 domainIds
                     .ifEmpty { listOfNotNull(legacyDomainId) }
                     .filter { known == null || it in known.domainIds },
-            soulIds = if (known == null) soulIds else soulIds.filter { it in known.soulIds },
+            soulIds = soulIds,
             collectionId = collectionId?.takeIf { known == null || it in known.collectionIds },
         )
 

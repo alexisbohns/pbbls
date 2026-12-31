@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import app.pbbls.android.R
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.model.SoulWithGlyph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -25,17 +26,19 @@ private const val TAG = "SoulCreate"
  * One create at a time: a second tap while one runs does nothing, so a double tap cannot make two
  * souls of one name. The write and its achievement check run to the end even if the host leaves the
  * composition (tap Add, then back; Done waits for it, [SoulChooserState.isCreating]): the server has the soul by then, and the cache and the check
- * must see it.
+ * must see it. [onCreated] is told only while the host is there.
  */
 @Composable
 fun rememberSoulCreate(
     state: SoulChooserState,
     refs: ReferenceDataServicing,
     onAchievementCheck: () -> Unit,
+    onCreated: (SoulWithGlyph) -> Unit = {},
 ): (String) -> Unit {
     val scope = rememberCoroutineScope()
     val check by rememberUpdatedState(onAchievementCheck)
-    val creator = remember(state, refs, scope) { SoulCreator(state, refs, scope) { check() } }
+    val told by rememberUpdatedState(onCreated)
+    val creator = remember(state, refs, scope) { SoulCreator(state, refs, scope, { check() }, { told(it) }) }
     return creator::create
 }
 
@@ -44,6 +47,7 @@ private class SoulCreator(
     private val refs: ReferenceDataServicing,
     private val scope: CoroutineScope,
     private val onAchievementCheck: () -> Unit,
+    private val tell: (SoulWithGlyph) -> Unit,
 ) {
     fun create(name: String) {
         // Main thread only: set by the tap, cleared by the coroutine back on the same dispatcher.
@@ -58,6 +62,7 @@ private class SoulCreator(
                     }
                 if (created != null) {
                     state.didCreate(created)
+                    tell(created)
                 } else {
                     Log.e(TAG, "createSoul returned null")
                     state.didFailToCreate(name, R.string.soul_save_error)

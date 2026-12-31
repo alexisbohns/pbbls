@@ -21,6 +21,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -50,7 +51,11 @@ class WhoWasThereViewModelTest {
         val snapshots = FakeCompleteSnapshotStore()
         val achievements = FakeAchievementsService()
         val karma = KarmaNotificationService(scope)
-        val viewModel = fakeWhoWasThere(reads, writes, refs, snapshots, karma, achievements)
+        private val peopleWrites = PeopleWrites()
+
+        fun page() = fakeWhoWasThere(reads, writes, refs, snapshots, karma, achievements, peopleWrites)
+
+        val viewModel = page()
 
         /** The page shows [detail], and the server has it so. */
         fun open(detail: MomentDetail) {
@@ -377,5 +382,189 @@ class WhoWasThereViewModelTest {
                     )
                 }
             }
+        }
+
+    // --- reopened, late and overlapping saves (#1914, #1915) ---
+
+    @Test
+    fun `reopened after a lost answer, the sheet starts from the moment read again`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.writes.losePeopleAnswer = true
+            h.open(moment(lea, tom))
+            h.viewModel.save(listOf("s-tom"))
+            advanceUntilIdle()
+            h.viewModel.close()
+            // It lands late, and the page still shows both.
+            h.reads.moments = mapOf("moment-1" to moment(tom))
+            h.viewModel.open(moment(lea, tom))
+            advanceUntilIdle()
+            assertEquals(
+                listOf(tom),
+                h.viewModel.sheet.value
+                    ?.before,
+            )
+        }
+
+    @Test
+    fun `someone still chosen when Done is tapped is on the moment, even if a lost write takes them off meanwhile`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.writes.losePeopleAnswer = true
+            h.open(moment(lea, tom))
+            h.viewModel.save(listOf("s-tom"))
+            advanceUntilIdle()
+            h.viewModel.close()
+            h.viewModel.open(moment(lea, tom))
+            advanceUntilIdle()
+            h.reads.moments = mapOf("moment-1" to moment(tom))
+            h.viewModel.save(listOf("s-lea", "s-tom"))
+            advanceUntilIdle()
+            assertEquals(
+                listOf("s-lea", "s-tom"),
+                h.writes.people
+                    .last()
+                    .second,
+            )
+            assertEquals(2, h.writes.people.size)
+        }
+
+    @Test
+    fun `reopened while the moment cannot be read, the page loads afresh and no sheet opens`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.writes.losePeopleAnswer = true
+            h.open(moment())
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            h.viewModel.close()
+            h.reads.failMoment = IOException("offline")
+            h.viewModel.open(moment())
+            advanceUntilIdle()
+            assertNull(h.viewModel.sheet.value)
+            assertEquals(WhoWasThereEffect.Unknown("moment-1"), effects.values.last())
+            effects.stop()
+        }
+
+    @Test
+    fun `two pages of one moment never save at once, and the second builds on the first`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val second = h.page()
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.writes.onPeople =
+                { sent -> h.reads.moments = mapOf("moment-1" to moment(*listOf(lea, tom).filter { it.id in sent }.toTypedArray())) }
+            h.open(moment(tom))
+            second.open(moment(tom))
+            h.viewModel.save(emptyList())
+            runCurrent()
+            second.save(listOf("s-tom", "s-lea"))
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            // Tom was taken off here, a moment ago: an older list does not bring him back.
+            assertEquals(listOf(emptyList(), listOf("s-lea")), h.writes.people.map { it.second })
+        }
+
+    @Test
+    fun `opened during another page's save, the sheet waits for it and starts from what it left`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
+            h.writes.onPeople = { h.reads.moments = mapOf("moment-1" to moment()) }
+            h.open(moment(tom))
+            h.viewModel.save(emptyList())
+            runCurrent()
+            val second = h.page()
+            second.open(moment(tom))
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(emptyList<SoulRef>(), second.sheet.value?.before)
+        }
+
+    @Test
+    fun `someone taken off leaves the half-made pebble even when the answer is lost`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea")))
+            h.writes.losePeopleAnswer = true
+            h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
+            h.open(moment(lea))
+            h.viewModel.save(emptyList())
+            advanceUntilIdle()
+            assertEquals(
+                emptyList<String>(),
+                h.snapshots.stored["moment-1"]
+                    ?.second
+                    ?.soulIds,
+            )
+        }
+
+    @Test
+    fun `someone picked, lost, then taken off again leaves the half-made pebble`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea", "s-tom")))
+            h.writes.losePeopleAnswer = true
+            h.open(moment())
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertEquals(
+                "not written yet, so still to add",
+                listOf("s-lea", "s-tom"),
+                h.snapshots.stored["moment-1"]
+                    ?.second
+                    ?.soulIds,
+            )
+            h.viewModel.save(emptyList())
+            advanceUntilIdle()
+            assertEquals(
+                listOf("s-tom"),
+                h.snapshots.stored["moment-1"]
+                    ?.second
+                    ?.soulIds,
+            )
+        }
+
+    @Test
+    fun `reopened after a lost answer, the page shows what the read said too`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.writes.losePeopleAnswer = true
+            h.open(moment(lea, tom))
+            h.viewModel.save(listOf("s-tom"))
+            advanceUntilIdle()
+            h.viewModel.close()
+            h.reads.moments = mapOf("moment-1" to moment(tom))
+            h.viewModel.open(moment(lea, tom))
+            advanceUntilIdle()
+            assertEquals(WhoWasThereEffect.Reread("moment-1", listOf(tom)), effects.values.last())
+            effects.stop()
+        }
+
+    @Test
+    fun `a refusal after a lost answer still has the page load afresh`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            h.writes.losePeopleAnswer = true
+            h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
+            h.open(moment(tom))
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            h.reads.failMoment = null
+            h.writes.losePeopleAnswer = false
+            h.writes.failOnPeople = postgrestException("soul_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            h.viewModel.close()
+            advanceUntilIdle()
+            assertEquals(WhoWasThereEffect.Unknown("moment-1"), effects.values.last())
+            effects.stop()
         }
 }

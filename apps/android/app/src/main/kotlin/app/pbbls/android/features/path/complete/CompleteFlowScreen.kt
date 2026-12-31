@@ -185,6 +185,8 @@ fun CompleteFlowScreen(
         onStepCard = viewModel::stepCard,
         onConfirmCard = viewModel::confirmCard,
         onAchievementCheck = viewModel::onAchievementCheck,
+        onSoulCreated = viewModel::onSoulCreated,
+        onChooserClosed = viewModel::onChooserClosed,
         onCeremonySettled = viewModel::onCeremonySettled,
         hapticsOn = viewModel.hapticsOn,
         onOpenSupport = onOpenSupport,
@@ -224,6 +226,8 @@ fun CompleteFlowContent(
     hapticsOn: Boolean,
     modifier: Modifier = Modifier,
     onAchievementCheck: () -> Unit = {},
+    onSoulCreated: (String) -> Unit = {},
+    onChooserClosed: () -> Unit = {},
     onCeremonySettled: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     onFirstPebbleHelp: () -> Unit = {},
@@ -382,6 +386,8 @@ fun CompleteFlowContent(
                         isCompleting = flow.isCompleting,
                         onComplete = onComplete,
                         onAchievementCheck = onAchievementCheck,
+                        onSoulCreated = onSoulCreated,
+                        onChooserClosed = onChooserClosed,
                         hapticsOn = hapticsOn,
                     )
                 }

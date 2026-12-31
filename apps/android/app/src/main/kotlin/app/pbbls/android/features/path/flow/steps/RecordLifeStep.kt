@@ -97,6 +97,10 @@ fun RecordLifeStep(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
     onAchievementCheck: () -> Unit = {},
+    /** Someone was created in the chooser, and is chosen in it. */
+    onSoulCreated: (String) -> Unit = {},
+    /** The chooser closed; after [onSetSouls] when that was with Done. */
+    onChooserClosed: () -> Unit = {},
     /** Which domain the caption starts on: nothing at rest; a preview or a test seeds it. */
     initialCaptionDomainId: String? = null,
 ) {
@@ -155,14 +159,19 @@ fun RecordLifeStep(
             currentSelection = start,
             allowsSkip = true,
             startsPartial = false,
-            onDismiss = { chooserStart = null },
+            onDismiss = {
+                chooserStart = null
+                onChooserClosed()
+            },
             onConfirm = {
                 // Only what was changed in it: the moment's own people may have loaded behind it.
                 onSetSouls(changedPeople(start, it, answers.soulIds))
                 chooserStart = null
+                onChooserClosed()
             },
             hapticsOn = hapticsOn,
             onAchievementCheck = onAchievementCheck,
+            onCreated = { onSoulCreated(it.id) },
         )
     }
 }

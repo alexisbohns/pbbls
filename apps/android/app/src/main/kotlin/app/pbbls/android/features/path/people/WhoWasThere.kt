@@ -64,6 +64,7 @@ internal fun WhoWasThereSheet(
         hapticsOn = viewModel.hapticsOn,
         onAchievementCheck = viewModel::onAchievementCheck,
         isSaving = state.isSaving,
+        gone = state.gone,
         error = state.errorRes?.let { stringResource(it) },
     )
 }

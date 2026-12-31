@@ -169,11 +169,10 @@ class SoulChooserHostTest {
     }
 
     @Test
-    fun `someone the cache does not know yet stays chosen until the refresh answers`() {
+    fun `someone the cache does not know yet stays chosen, whatever a refresh answers`() {
         chosen = listOf("s2", "s-web")
         val slow = Slow(refs)
         slow.refresh = CompletableDeferred()
-        refs.soulsOnRefresh = refs.souls + UiFixtures.soul(id = "s-web", name = "Web")
         host(slow)
         openSheet()
         compose.onNodeWithText(str(R.string.souls_done_count, 2)).assertExists()

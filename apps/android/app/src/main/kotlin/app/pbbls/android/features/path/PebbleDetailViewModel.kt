@@ -33,6 +33,7 @@ import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.people.PeopleWrites
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -134,6 +135,8 @@ class PebbleDetailViewModel
         private val reference: ReferenceDataServicing,
         /** The grain tiles and wax seals the page draws are made here, off the main thread. */
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+        /** The people's writes under way, whichever screen made them. */
+        private val peopleWrites: PeopleWrites = PeopleWrites(),
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -267,7 +270,7 @@ class PebbleDetailViewModel
             if (resumeCount > 1) {
                 // Complete closed on a write of the people that had no answer.
                 val id = momentId
-                if (id != null && pathChanges.takeUnsurePeople(id)) {
+                if (id != null && peopleWrites.takeStalePage(id)) {
                     onPeopleUnknown(id)
                     return
                 }
@@ -312,6 +315,7 @@ class PebbleDetailViewModel
         }
 
         private suspend fun fetch(id: String) {
+            peopleWrites.awaitIdle(id)
             runCatchingCancellable { moments.loadMoment(id) }
                 .fold(
                     onSuccess = {

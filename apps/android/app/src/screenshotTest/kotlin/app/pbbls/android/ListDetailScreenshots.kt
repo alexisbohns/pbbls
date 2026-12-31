@@ -139,6 +139,26 @@ private val collectionPebbles =
 
 private val previewZone: ZoneId = ZoneId.of("UTC")
 
+/** A person noted nowhere yet: one line, the iOS words. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 600, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 600, fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun SoulDetail_NoMoments() {
+    PebblesTheme {
+        SoulDetailContent(
+            hapticsOn = true,
+            uiState = SoulDetailUiState.Content(soul = previewSouls.first(), moments = emptyList()),
+            onBack = {},
+            onEditSoul = {},
+            onRetry = {},
+            onOpenMoment = {},
+            onDeletePebble = {},
+            familiesFor = { listOf("joy") },
+        )
+    }
+}
+
 @PreviewTest
 @PreviewWideTall
 // French at 840 dp rather than @PreviewFrench: that one has no width, and a

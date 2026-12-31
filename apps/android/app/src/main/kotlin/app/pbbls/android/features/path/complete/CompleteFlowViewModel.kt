@@ -38,7 +38,6 @@ import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
-import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
@@ -46,6 +45,7 @@ import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.choosing.settleRatio
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
+import app.pbbls.android.features.path.people.PeopleWrites
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
@@ -144,7 +145,7 @@ class CompleteFlowViewModel
         private val memory: RecordFlowMemorying,
         private val snapAspect: SnapAspectCache,
         private val palettes: EmotionPaletteService,
-        private val pathChanges: PathChanges,
+        private val peopleWrites: PeopleWrites,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CompleteFlowEffect>(viewModelScope)
         val effects: Flow<CompleteFlowEffect> = effectsOut.flow
@@ -179,6 +180,15 @@ class CompleteFlowViewModel
 
         /** Whoever a write without an answer added or took off: it may still land, so until one is answered the set is written. */
         private var unsurePeople: Set<String> = emptySet()
+
+        /**
+         * The same from before this flow opened, on the page. One of them still chosen here was seen here: if that write takes
+         * them off late, they are put back.
+         */
+        private var inheritedPeople: Set<String> = emptySet()
+
+        /** Whoever a draft brought: shown as chosen, so off the choice they are taken off, even if the moment gained them since. */
+        private var draftPeople: Set<String> = emptySet()
 
         /**
          * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
@@ -223,6 +233,24 @@ class CompleteFlowViewModel
 
         fun onAchievementCheck() = achievements.fireCheck()
 
+        /** Someone was created in the Life step's chooser. */
+        fun onSoulCreated(id: String) {
+            val moment = momentId ?: return
+            val owner = userId ?: return
+            // In the draft before Done: the app may die with the chooser open.
+            if (!isRestored || model.isCompleting || model.completed != null) return
+            val answers = model.answers
+            snapshots.save(moment, owner, draftOf(answers.copy(soulIds = mergePeople(answers.soulIds, listOf(id)))))
+        }
+
+        /** The Life step's chooser closed, with Done or without: the draft says what was kept, without waiting for the autosave. */
+        fun onChooserClosed() {
+            if (!model.isCompleting) flushNow()
+        }
+
+        /** The draft has been read back; before that, saving would erase it. */
+        private var isRestored = false
+
         /** The new pebble's achievement check waits for its ceremony: nothing may come over a stone being born (#1692). */
         private var isCheckOwed = false
 
@@ -242,6 +270,7 @@ class CompleteFlowViewModel
             userId?.let { owner -> _uiState.update { it.copy(recentDomainIds = memory.recentDomainIds(owner)) } }
             momentLoad =
                 viewModelScope.launch {
+                    peopleWrites.awaitIdle(id)
                     runCatchingCancellable { reads.loadMoment(id) }
                         .onSuccess { detail ->
                             // A re-created entry (process death on the end screen, then back from Edit moment) finds a
@@ -270,6 +299,7 @@ class CompleteFlowViewModel
                 }
             viewModelScope.launch {
                 restore(id)
+                isRestored = true
                 // After the restore, and on its own: a slow read must never hold a draft up.
                 launch { readFirstPebble() }
                 autosave(id)
@@ -280,6 +310,7 @@ class CompleteFlowViewModel
         private fun startFromPeople(detail: MomentDetail) {
             val people = detail.people.map { it.id }
             momentPeople = people
+            inheritedPeople = peopleWrites.unsure(detail.id)
             model.settleSouls(mergePeople(people, model.answers.soulIds))
         }
 
@@ -319,9 +350,8 @@ class CompleteFlowViewModel
         fun closeValenceHelp() = _uiState.update { it.copy(valenceHelpOpen = false) }
 
         /**
-         * Silent restore (A-5). Souls and collections are sanitized only once
-         * reference data has loaded: sanitizing against empty caches would drop
-         * every one of them (#647).
+         * Silent restore (A-5). Collections are sanitized only once reference data has loaded: sanitizing against an
+         * empty cache would drop every one of them (#647). People never are, see [KnownDraftIds].
          */
         private suspend fun restore(id: String) {
             val owner = userId ?: return
@@ -333,7 +363,6 @@ class CompleteFlowViewModel
                 if (refs.hasLoaded) {
                     KnownDraftIds(
                         domainIds = refs.domains.map { it.id }.toSet(),
-                        soulIds = refs.souls.map { it.id }.toSet(),
                         collectionIds = refs.collections.map { it.id }.toSet(),
                     )
                 } else {
@@ -341,9 +370,15 @@ class CompleteFlowViewModel
                 }
             // Checked after the wait on reference data: a pick made meanwhile must not be overwritten (as iOS).
             // The moment's own people are not a pick: the load may have put them there first.
-            if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) return
             val restored = snapshot.toAnswers(known)
-            model.resume(restored.copy(soulIds = mergePeople(model.answers.soulIds, restored.soulIds)))
+            draftPeople = restored.soulIds.toSet()
+            val people = mergePeople(model.answers.soulIds, restored.soulIds)
+            if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) {
+                // The picks win, and its people still come: they are only ever added.
+                if (!model.isCompleting && model.completed == null) model.settleSouls(people)
+                return
+            }
+            model.resume(restored.copy(soulIds = people))
         }
 
         private suspend fun autosave(id: String) {
@@ -370,7 +405,7 @@ class CompleteFlowViewModel
         private fun flushNow() {
             val id = momentId ?: return
             val owner = userId ?: return
-            if (model.completed == null) snapshots.save(id, owner, draftOf(model.answers))
+            if (isRestored && model.completed == null) snapshots.save(id, owner, draftOf(model.answers))
         }
 
         /** ✕ never asks (A-4): the answers stay on the device and resume next time. */
@@ -613,7 +648,7 @@ class CompleteFlowViewModel
             fresh: List<String>?,
         ): Boolean {
             val chosen = model.answers.soulIds
-            val isSure = unsurePeople.isEmpty()
+            val isSure = peopleWrites.unsure(id).isEmpty()
             if (fresh == null) {
                 if (isSure && chosen.toSet() == momentPeople.orEmpty().toSet()) return true
                 Log.w(TAG, "the moment's people could not be read; nothing is written")
@@ -621,19 +656,24 @@ class CompleteFlowViewModel
                 flushNow()
                 return false
             }
-            val start = settledPeople(momentPeople.orEmpty(), unsurePeople, fresh)
+            val start = settledPeople(momentPeople.orEmpty(), unsurePeople, fresh).filter { it !in inheritedPeople || it in fresh }
             momentPeople = start
-            val people = changedPeople(start, chosen, fresh)
+            val refused = draftPeople - chosen.toSet()
+            val people = changedPeople(start, chosen, fresh - refused)
             if (!isSure || people.toSet() != fresh.toSet()) {
                 runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
-                    onPeopleFailed(id, touchedPeople(start, chosen), it)
+                    onPeopleFailed(id, touchedPeople(start, chosen) + refused, it)
                     return false
                 }
             }
             unsurePeople = emptySet()
-            pathChanges.peopleAreSettled(id)
+            inheritedPeople = emptySet()
+            draftPeople = emptySet()
+            peopleWrites.answered(id)
             momentPeople = people
             model.settleSouls(people)
+            // They are the moment's now: a draft that still held them would add them again after they are taken off.
+            flushNow()
             return true
         }
 
@@ -646,11 +686,13 @@ class CompleteFlowViewModel
             val error = failure.toDataError()
             if (!error.storedNothing()) {
                 unsurePeople = unsurePeople + touched
-                pathChanges.peopleAreUnsure(id)
+                peopleWrites.lost(id, touched)
+                peopleWrites.pageIsStale(id)
             }
             // The server refused the whole set over someone who no longer exists: without them, the next try passes.
             if (error == DataError.Conflict("soul_not_owned") && refs.refreshSouls()) {
-                val known = refs.souls.map { it.id }.toSet()
+                // The moment's own people stay: a list without them proves nothing.
+                val known = refs.souls.map { it.id }.toSet() + momentPeople.orEmpty()
                 model.settleSouls(model.answers.soulIds.filter { it in known })
             }
             model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
@@ -677,18 +719,23 @@ class CompleteFlowViewModel
                     }
                     // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
                     // own) must never be overwritten by this flow's answers and proposal.
-                    val fresh = readWithin(id, "pre-write")
-                    val read = fresh ?: startRead()
-                    // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
-                    if (read?.pebble != null && !attemptedWrite) {
-                        isFinishedElsewhere = true
-                        model.cancelComplete()
-                        leave(CompleteFlowEffect.Dismiss)
-                        return@withContext
-                    }
-                    lastPreWriteRead = read ?: lastPreWriteRead
-                    // Before the pebble: were it made first, a failure here would leave it without its people.
-                    if (!writePeople(id, fresh?.people?.map { it.id })) return@withContext
+                    // One write of the moment's people at a time on this phone: the read it is built on comes after the last one.
+                    val read =
+                        peopleWrites.lockOf(id).withLock {
+                            val fresh = readWithin(id, "pre-write")
+                            val read = fresh ?: startRead()
+                            // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
+                            if (read?.pebble != null && !attemptedWrite) {
+                                isFinishedElsewhere = true
+                                model.cancelComplete()
+                                leave(CompleteFlowEffect.Dismiss)
+                                return@withContext
+                            }
+                            lastPreWriteRead = read ?: lastPreWriteRead
+                            // Before the pebble: were it made first, a failure here would leave it without its people.
+                            if (!writePeople(id, fresh?.people?.map { it.id })) return@withContext
+                            read
+                        }
                     val existing = CompleteSkin.existing(read)
                     // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
                     val proposal = read?.let { CompleteSkin.proposalFor(it, answers.domainIds, refs.domains) }
