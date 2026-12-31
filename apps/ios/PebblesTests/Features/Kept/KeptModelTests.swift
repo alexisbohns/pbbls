@@ -457,7 +457,8 @@ struct KeptModelTests: KeepFixtures {
         _ = await shared.server.flow().share(shared.id, people(Self.lea))
         shared.pendings.set(.init(sharing: people(Self.lea), failure: .refused, names: []), for: shared.id)
         await shared.model.retryShare()
-        #expect(shared.server.shares.count == 1 && shared.model.pending == nil && shared.model.sharing?.isShared == true)
+        #expect(shared.server.shares.count == 1 && shared.model.pending == nil)
+        #expect(shared.model.sharing?.isShared == true)
     }
 
     @Test("three people all named are counted by design: the Retry shares at once")
