@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-cloth-cover-band-patch-design.md`, sections C4 and C5, as changed here. Pictures and trial code: `docs/superpowers/specs/assets/2026-12-31-stitches/`.
 
-**Status:** the look was chosen by the maintainer on 2026-12-31. The plan awaits their approval.
+**Status:** the look was chosen by the maintainer on 2026-12-31. They approved the plan the same day. Part A stops at their eye (Task A3, last step).
 
 ## Why
 
