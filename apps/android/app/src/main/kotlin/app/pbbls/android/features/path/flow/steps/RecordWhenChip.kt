@@ -3,6 +3,7 @@ package app.pbbls.android.features.path.flow.steps
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,12 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
@@ -68,8 +69,8 @@ import java.util.Locale
 
 /**
  * The moment page's when chip (record-flow D4), ports iOS `RecordWhenChip`: "Today, 21:10 v" or
- * "From your photo · Sun 3 Nov v", opening the calendar and the time in a sheet. The EXIF seed and its
- * label stay; a user edit always wins ([WhenSource]).
+ * "Sun 3 Nov v" with "from the photo" beside it, opening the calendar and the time in a sheet. A user edit always
+ * wins over the photo's date ([WhenSource]).
  *
  * The chip reads "When" and then its value to TalkBack, as one control.
  */
@@ -79,67 +80,68 @@ fun RecordWhenChip(
     source: WhenSource,
     onChange: (OffsetDateTime) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val zone = remember { ZoneId.systemDefault() }
-    val locale = LocalConfiguration.current.locales[0]
     var isPresented by remember { mutableStateOf(false) }
-
-    val todayLabel = stringResource(R.string.capture_when_today)
-    val yesterdayLabel = stringResource(R.string.capture_when_yesterday)
-    val resources = LocalResources.current
-    val label =
-        whenLabel(
-            happenedAt = happenedAt,
-            today = LocalDate.now(zone),
-            zone = zone,
-            locale = locale,
-            source = source,
-            todayLabel = todayLabel,
-            yesterdayLabel = yesterdayLabel,
-            fromPhoto = { resources.getString(R.string.capture_when_from_photo, it) },
-            weekdayAndDate = { weekdayAndDate(it, locale) },
-        )
+    val label = whenText(happenedAt, zone)
     val whenA11y = stringResource(R.string.capture_when_a11y)
 
-    AssistChip(
-        onClick = { isPresented = true },
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        leadingIcon = {
-            PbblsGlyphImage(
-                glyph = if (source == WhenSource.PHOTO) PbblsGlyph.SPARKLE else PbblsGlyph.CALENDAR_DAY,
-                size = PbblsGlyphSize.INLINE,
-                contentDescription = null,
-                tint = colors.onSecondaryContainer,
-            )
-        },
-        trailingIcon = {
-            Icon(
-                painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = null,
-                modifier = Modifier.rotate(CHEVRON_DOWN_DEGREES),
-            )
-        },
-        colors =
-            AssistChipDefaults.assistChipColors(
-                containerColor = colors.secondaryContainer,
-                labelColor = colors.onSecondaryContainer,
-                trailingIconContentColor = colors.onSecondaryContainer,
-            ),
-        border = null,
-        modifier =
-            modifier.semantics(mergeDescendants = true) {
-                contentDescription = whenA11y
-                stateDescription = label
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        AssistChip(
+            onClick = { isPresented = true },
+            enabled = enabled,
+            label = {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
-    )
+            leadingIcon = {
+                PbblsGlyphImage(
+                    glyph = PbblsGlyph.CALENDAR_DAY,
+                    size = PbblsGlyphSize.INLINE,
+                    contentDescription = null,
+                    tint = colors.onSecondaryContainer,
+                )
+            },
+            trailingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.rotate(CHEVRON_DOWN_DEGREES),
+                )
+            },
+            colors =
+                AssistChipDefaults.assistChipColors(
+                    containerColor = colors.secondaryContainer,
+                    labelColor = colors.onSecondaryContainer,
+                    leadingIconContentColor = colors.onSecondaryContainer,
+                    trailingIconContentColor = colors.onSecondaryContainer,
+                ),
+            border = null,
+            modifier =
+                Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = whenA11y
+                    stateDescription = label
+                },
+        )
+        if (source == WhenSource.PHOTO) {
+            Text(
+                text = stringResource(R.string.capture_when_from_photo),
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
 
     if (isPresented) {
         RecordWhenSheet(
@@ -156,10 +158,27 @@ fun RecordWhenChip(
 
 private const val CHEVRON_DOWN_DEGREES = 90f
 
+/** [whenLabel] for the phone's language, today and zone. */
+@Composable
+internal fun whenText(
+    happenedAt: OffsetDateTime,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return whenLabel(
+        happenedAt = happenedAt,
+        today = LocalDate.now(zone),
+        zone = zone,
+        locale = locale,
+        todayLabel = stringResource(R.string.capture_when_today),
+        yesterdayLabel = stringResource(R.string.capture_when_yesterday),
+        weekdayAndDate = { weekdayAndDate(it, locale) },
+    )
+}
+
 /**
  * The chip's label (iOS `RecordWhenChip.label`): today and yesterday keep the time, another day shows
- * the weekday and the date, then the time in the active locale; from a photo it is wrapped as
- * "From your photo · ...". Pure: [today], [zone] and [locale] arrive as parameters so the test pins a
+ * the weekday and the date, then the time in the active locale. Pure: [today], [zone] and [locale] arrive as parameters so the test pins a
  * clock, and no locale is ever fixed here.
  */
 internal fun whenLabel(
@@ -167,10 +186,8 @@ internal fun whenLabel(
     today: LocalDate,
     zone: ZoneId,
     locale: Locale,
-    source: WhenSource,
     todayLabel: String,
     yesterdayLabel: String,
-    fromPhoto: (String) -> String,
     weekdayAndDate: (ZonedDateTime) -> String,
 ): String {
     val local = happenedAt.atZoneSameInstant(zone)
@@ -181,8 +198,7 @@ internal fun whenLabel(
             else -> weekdayAndDate(local)
         }
     val time = local.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
-    val whenText = "$day, $time"
-    return if (source == WhenSource.PHOTO) fromPhoto(whenText) else whenText
+    return "$day, $time"
 }
 
 /**
@@ -298,7 +314,7 @@ private fun RecordWhenSheet(
                 text = stringResource(R.string.souls_done),
                 onClick = {
                     val millis = dateState.selectedDateMillis ?: WhenDateTime.toUtcDateMillis(happenedAt, zone)
-                    // Nothing changed: close without writing, so "From your photo" and the seconds stay.
+                    // Nothing changed: close without writing, so "from the photo" and the seconds stay.
                     editedWhen(happenedAt, zone, millis, hour, minute)?.let(onDone) ?: onDismiss()
                 },
                 modifier = Modifier.padding(bottom = Spacing.lg),

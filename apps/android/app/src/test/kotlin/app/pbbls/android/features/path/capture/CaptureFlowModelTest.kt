@@ -2,6 +2,8 @@ package app.pbbls.android.features.path.capture
 
 import app.pbbls.android.R
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.features.path.sharing.Pick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +48,29 @@ class CaptureFlowModelTest {
         assertFalse(model.state.value.hasInput)
         model.setDescription("   ")
         assertFalse(model.state.value.canSave)
+    }
+
+    @Test
+    fun `a page is untouched until something is on it, on its way, or someone is picked`() {
+        fun untouched(
+            state: CaptureFlowState = CaptureFlowState(),
+            photoIsComing: Boolean = false,
+            pick: Pick = Pick.ME,
+            hasUnansweredSave: Boolean = false,
+        ) = state.isUntouched(photoIsComing, pick, hasUnansweredSave)
+
+        assertTrue(untouched())
+        assertTrue("a blank name is nothing", untouched(CaptureFlowState(CaptureDraft(name = " "))))
+        assertFalse(untouched(CaptureFlowState(CaptureDraft(name = "a"))))
+        assertFalse("words count, though they are not a moment", untouched(CaptureFlowState(CaptureDraft(description = "a"))))
+        assertFalse(untouched(CaptureFlowState(hasSnap = true)))
+        assertFalse(untouched(CaptureFlowState(hasVoice = true)))
+        assertFalse(untouched(CaptureFlowState(hasEditedDate = true)))
+        assertFalse(untouched(CaptureFlowState(isKept = true)))
+        assertFalse(untouched(photoIsComing = true))
+        assertFalse(untouched(hasUnansweredSave = true))
+        assertFalse(untouched(pick = Pick(MomentAudience.PEOPLE, listOf("c-1"))))
+        assertFalse(untouched(pick = Pick(MomentAudience.PUBLIC, emptyList())))
     }
 
     @Test

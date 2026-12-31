@@ -145,6 +145,8 @@ data class CaptureFlowUiState(
     val cameraAvailable: Boolean = false,
     /** The photo's own bytes, to draw it large; null for one restored after a kill, whose bytes are gone. */
     val photo: ByteArray? = null,
+    /** Where a photo restored after a kill is stored, to draw it from there. */
+    val photoPath: String? = null,
     /** The pick is still here to be cropped: false for a photo restored after a kill. */
     val canCrop: Boolean = false,
     /** Why the last pick is not here. Apart from the save's own error, which it must not hide. */
@@ -360,6 +362,20 @@ class CaptureFlowViewModel
             _uiState.update { it.copy(isPicking = isPicking, canCrop = cropSource != null, snapBlockedMessageRes = blockedBySnap()) }
         }
 
+        private fun restoredPath(snap: FormSnap?): String? {
+            val stored = (snap as? FormSnap.Pending)?.snap?.takeIf { snaps.processedForRetry == null } ?: return null
+            return userId?.let(stored::storagePrefix)
+        }
+
+        /** See [CaptureFlowState.isUntouched]. */
+        internal val isPageUntouched: Boolean
+            get() =
+                model.state.value.isUntouched(
+                    photoIsComing = isPicking || cropGate.isActive,
+                    pick = choice.state.value.pick,
+                    hasUnansweredSave = savedState.contains(KEY_UNANSWERED),
+                )
+
         /** What the choice has to know of the moment. */
         private fun tellChoice(flow: CaptureFlowState) =
             choice.contentChanged(flow.draft.name, flow.draft.description, hasPhoto = flow.hasSnap, hasVoice = flow.hasVoice)
@@ -416,6 +432,7 @@ class CaptureFlowViewModel
                         it.copy(
                             snap = snap,
                             photo = snaps.processedForRetry?.original,
+                            photoPath = restoredPath(snap),
                             canCrop = cropSource != null,
                             snapBlockedMessageRes = blockedBySnap(),
                         )

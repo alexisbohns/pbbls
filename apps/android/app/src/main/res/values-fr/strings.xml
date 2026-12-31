@@ -695,10 +695,7 @@
     <string name="capture_field_when">QUAND</string>
     <string name="capture_field_words">QUELQUES MOTS</string>
     <string name="capture_words_placeholder">Qu’est-ce qui s’est passé ?</string>
-    <string name="capture_words_karma">+1 karma en galet</string>
-    <string name="capture_change_photo">Changer la photo</string>
     <string name="capture_photo_uploading">Envoi en cours…</string>
-    <string name="capture_just_save">Juste enregistrer</string>
     <string name="capture_just_write">Juste écrire</string>
     <string name="capture_take_photo_a11y">Prendre une photo</string>
     <string name="capture_library">Galerie</string>
@@ -707,7 +704,7 @@
     <string name="capture_when_sheet_title">C\'était quand ?</string>
     <string name="capture_when_today">Aujourd’hui</string>
     <string name="capture_when_yesterday">Hier</string>
-    <string name="capture_when_from_photo">D’après ta photo · %1$s</string>
+    <string name="capture_when_from_photo">d’après la photo</string>
 
     <!-- ==== Atelier de glyphes (M43 · Android Glyph Studio &amp; Store) ==== -->
     <string name="carve_title">Nouveau glyphe</string>
@@ -983,7 +980,6 @@
     <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Commence par une image</string>
-    <string name="record_photo_subtitle">Choisis-en une, ou écris de mémoire.</string>
     <string name="record_valence_title">Ça t\'a fait quoi ?</string>
     <string name="record_emotion_title">Tu as ressenti quoi ?</string>
     <string name="record_life_title">Quel domaine de ta vie ?</string>
@@ -995,7 +991,6 @@
     <string name="record_action_continue">Continuer</string>
     <string name="record_step_a11y">Étape %1$d sur %2$d</string>
     <string name="record_back_a11y">Retour</string>
-    <string name="record_name_placeholder">Nom</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
     <string name="record_photo_retry">Réessayer</string>
     <string name="record_close_keep_going">Continuer l\'édition</string>
@@ -1042,13 +1037,6 @@
     <!-- Home's quick actions (#1376, iOS home.shortcut.*): each one's label and spoken name. -->
     <string name="home_shortcut_camera">Appareil photo</string>
     <string name="home_shortcut_quick">Moment rapide</string>
-    <!-- The quick moment sheet (#1717, iOS QuickMomentForm). -->
-    <string name="quick_moment_title">Moment rapide</string>
-    <string name="quick_moment_name_placeholder">Qu’est-ce qui s’est passé ?</string>
-    <string name="quick_moment_note_placeholder">Quelques mots</string>
-    <string name="quick_moment_add_note">Ajouter une note</string>
-    <string name="quick_moment_take_photo">Prendre une photo</string>
-    <string name="quick_moment_choose_library">Choisir dans la galerie</string>
     <string name="home_shortcut_pebble">Nouveau galet</string>
     <!-- The camera moment's refused save (the quick moment sheet that shared it is gone, record-flow D13). -->
     <string name="home_quick_error">Impossible d\'enregistrer le moment. Réessaie.</string>

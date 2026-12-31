@@ -473,7 +473,7 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.path_objects_its_card).assertDoesNotExist()
         onText(R.string.capture_just_write).performClick()
         // The first capture's name is gone: the save waits for one.
-        onText(R.string.capture_just_save).assertIsNotEnabled()
+        onText(R.string.sharing_keep_me).assertIsNotEnabled()
         assertEquals(listOf("Walk"), writes.saved.map { it.name })
     }
 

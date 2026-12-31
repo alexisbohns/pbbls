@@ -26,13 +26,14 @@ import app.pbbls.android.core.designsystem.Spacing
  * The photo step's controls under the picker, in thumb reach (record-flow D3, #1659; iOS `RecordPhotoControls`): the way past the
  * picture without one, the camera, only where a camera app answers, and the voice, only where there is a
  * microphone. "Just write" takes the width, so the two icons stay 48 dp at any font size and the label is what
- * wraps. Owned by `CaptureFlowScreen`, which advances and launches.
+ * wraps. With something already on the moment ([hasInput]) the way there is "Continue". Owned by `CaptureFlowScreen`, which advances and launches.
  */
 @Composable
 fun RecordPhotoControls(
     enabled: Boolean,
     showsCamera: Boolean,
     showsVoice: Boolean,
+    hasInput: Boolean,
     onJustWrite: () -> Unit,
     onVoice: () -> Unit,
     onCamera: () -> Unit,
@@ -54,7 +55,10 @@ fun RecordPhotoControls(
                 ),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
-            Text(text = stringResource(R.string.capture_just_write), style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = stringResource(if (hasInput) R.string.record_action_continue else R.string.capture_just_write),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
         if (showsCamera) {
             GlyphButton(PbblsGlyph.CAMERA, stringResource(R.string.capture_take_photo_a11y), enabled, onCamera)

@@ -28,7 +28,7 @@ import app.pbbls.android.features.path.objects.choosing.MomentCardPicker
  * opened page. [state] is the ViewModel's picker, null when there is none. Clearing it slides the sheet away before
  * the window leaves the composition, on the last state it drew. While a save runs nothing closes it: not a swipe, the
  * scrim, nor back (the sheet is its own window, so its stock back would not ask), so the page's reload always
- * follows the save. The same pattern as `QuickMomentSheet` and `VoiceFormSheets`.
+ * follows the save. The same pattern as `VoiceFormSheets`.
  */
 @Composable
 fun CardChoiceSheet(

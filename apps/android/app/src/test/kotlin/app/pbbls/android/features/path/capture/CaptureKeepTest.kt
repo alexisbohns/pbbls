@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -222,6 +223,38 @@ class CaptureKeepTest {
         }
 
     // ---- What a share that failed leaves ----
+
+    @Test
+    fun aShotOrAVoiceJoinsAPageMeantForSomeone() =
+        runTest {
+            val h = page(name = "")
+            assertTrue(h.viewModel.isPageUntouched)
+            h.viewModel.choice.tapPerson("c-1")
+            assertFalse("the page is for Léa now", h.viewModel.isPageUntouched)
+
+            assertNotNull(h.viewModel.onCameraRequested())
+            shoot(h.viewModel)
+            settle()
+            recordAndKeep(h)
+            settle()
+            assertNotNull(h.ui.snap)
+            assertNotNull(h.ui.voice)
+            assertTrue("nothing is kept for the person alone", h.writes.saved.isEmpty())
+            assertEquals(listOf("c-1"), h.pick.people)
+        }
+
+    @Test
+    fun aPhotoOnItsWayOrALostSaveIsNotAnUntouchedPage() =
+        runTest {
+            val server = FakeMomentServer()
+            val h = page(server = server)
+            server.faults += Fault.LostAnswer
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            h.viewModel.machine().setName("")
+            settle()
+            assertFalse(h.viewModel.isPageUntouched)
+        }
 
     @Test
     fun aRefusedShareKeepsTheMomentAndSaysSo() =

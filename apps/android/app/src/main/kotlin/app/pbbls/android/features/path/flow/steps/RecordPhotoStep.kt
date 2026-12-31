@@ -40,7 +40,7 @@ import app.pbbls.android.core.model.FormSnap
  *
  * Three states, one tile that always says what it does: no photo (the disc and "Library"); picking or
  * uploading, which covers the beat (the photo, if any, under a scrim and a spinner, with the uploading
- * state for TalkBack); and a photo attached and settled (a return through Change photo: the photo under the
+ * state for TalkBack); and a photo attached and settled (a return from the moment page: the photo under the
  * scrim with the same disc and word). A failed upload is shown on the page, not here.
  *
  * Stateless: the screen owns the picker, the camera and the upload.

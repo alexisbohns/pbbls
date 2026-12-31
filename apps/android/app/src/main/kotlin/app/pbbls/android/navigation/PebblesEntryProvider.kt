@@ -40,7 +40,6 @@ import app.pbbls.android.features.path.EditPebbleScreen
 import app.pbbls.android.features.path.PathScreen
 import app.pbbls.android.features.path.PebbleDetailScreen
 import app.pbbls.android.features.path.capture.CaptureFlowScreen
-import app.pbbls.android.features.path.capture.QuickMomentSheet
 import app.pbbls.android.features.path.complete.CompleteFlowScreen
 import app.pbbls.android.features.path.wrap.month.HomeMonthGrid
 import app.pbbls.android.features.path.wrap.month.HomeWrapPage
@@ -83,13 +82,13 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     entry<PebblesKey.Home>(metadata = NavTransitions.forKey(PebblesKey.Home)) {
         val reselected = remember(navigator) { navigator.reselectEvents.filter { it == PebblesKey.Home }.map {} }
         // The camera moment is Home's own; New pebble chains Capture into Complete (#1383 D7), and the
-        // quick moment is a sheet over Home (record-flow D13, #1717).
+        // quick moment is Capture opened on its moment page (record-flow D13).
         HomeScreen(
             reselected = reselected,
             monthSlot = homeMonth,
             onOpenPath = { navigator.navigate(PebblesKey.Path) },
             onPebble = { navigator.navigate(PebblesKey.Capture(chainsComplete = true)) },
-            onQuickMoment = { reason -> navigator.navigate(PebblesKey.QuickMoment(promptReason = reason)) },
+            onQuickMoment = { reason -> navigator.navigate(PebblesKey.Capture(startsAtMomentPage = true, promptReason = reason)) },
             onOpenComplete = { navigator.navigate(PebblesKey.CompletePebble(it, CompleteOrigin.HOME_TASK)) },
             onNameMoment = { navigator.navigate(PebblesKey.EditMoment(it)) },
             // The first five's tab tasks (D11): their intent is taken by the tab's root, so it opens there.
@@ -350,40 +349,11 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         EditPebbleScreen(momentId = key.momentId, onDismiss = navigator::goBack, onSaved = navigator::goBack)
     }
 
-    entry<PebblesKey.Capture>(metadata = NavTransitions.forKey(PebblesKey.Capture())) { key ->
-        // Says where Complete came from: Home's New pebble, the quick moment, or Path's + (D12).
-        val origin =
-            when {
-                key.chainsComplete -> CompleteOrigin.HOME_NEW_PEBBLE
-                key.startsAtMomentPage -> CompleteOrigin.QUICK_MOMENT
-                else -> CompleteOrigin.CAPTURE
-            }
-        CaptureFlowScreen(
-            chainsComplete = key.chainsComplete,
-            startsAtMomentPage = key.startsAtMomentPage,
-            promptReason = key.promptReason,
-            onDismiss = navigator::goBack,
-            // Path's resume refresh shows the new blank stone; no detail is opened (A-14).
-            onSaved = navigator::goBack,
-            // Replace Capture with Complete rather than stacking it, so Complete's exit lands where
-            // Capture was opened from: Path, or Home for its New pebble (#1383 D7).
-            onSavedThenComplete = { momentId ->
-                navigator.goBack()
-                navigator.navigate(PebblesKey.CompletePebble(momentId, origin))
-            },
-        )
-    }
+    entry<PebblesKey.Capture>(metadata = NavTransitions.forKey(PebblesKey.Capture())) { key -> CaptureEntry(key, navigator) }
 
-    // A sheet over Home on every window, the bar kept under its scrim (#1717). Save opens the moment on
-    // the Path, on its week (Capture's focus request) with its pebble detail open, as iOS's `openMoment`.
-    entry<PebblesKey.QuickMoment>(
-        metadata = NavTransitions.push + BottomSheetSceneStrategy.selfSheet(),
-    ) { key ->
-        QuickMomentSheet(
-            promptReason = key.promptReason,
-            onDismiss = navigator::goBack,
-            onSaved = navigator::landOnMoment,
-        )
+    // A stack saved while the quick moment was a sheet of its own: the same page now.
+    entry<PebblesKey.QuickMoment>(metadata = NavTransitions.forKey(PebblesKey.QuickMoment())) { key ->
+        CaptureEntry(key.asCapture, navigator)
     }
 
     entry<PebblesKey.CompletePebble>(metadata = NavTransitions.forKey(PebblesKey.CompletePebble(""))) { key ->
@@ -506,3 +476,34 @@ private val homeWrapLineSlot: HomeWrapLineSlot = { pebbles, people -> homeWrapLi
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun isInListDetailPane(): Boolean = LocalListDetailSceneScope.current != null
+
+@Composable
+private fun CaptureEntry(
+    key: PebblesKey.Capture,
+    navigator: Navigator,
+) {
+    // Says where Complete came from: Home's New pebble, the quick moment, or Path's + (D12).
+    val origin =
+        when {
+            key.chainsComplete -> CompleteOrigin.HOME_NEW_PEBBLE
+            key.startsAtMomentPage -> CompleteOrigin.QUICK_MOMENT
+            else -> CompleteOrigin.CAPTURE
+        }
+    CaptureFlowScreen(
+        chainsComplete = key.chainsComplete,
+        startsAtMomentPage = key.startsAtMomentPage,
+        promptReason = key.promptReason,
+        onDismiss = navigator::goBack,
+        // Path's resume refresh shows the new blank stone; no detail is opened (A-14).
+        onSaved = navigator::goBack,
+        // The moment on the Path, on its week, with its page open, as iOS's `openMoment`.
+        onQuickSaved = navigator::landOnMoment,
+        // Replace Capture with Complete rather than stacking it, so Complete's exit lands where
+        // Capture was opened from: Path, or Home for its New pebble (#1383 D7).
+        onSavedThenComplete = { momentId ->
+            navigator.goBack()
+            navigator.navigate(PebblesKey.CompletePebble(momentId, origin))
+        },
+        onInvite = { navigator.navigate(PebblesKey.Invite) },
+    )
+}

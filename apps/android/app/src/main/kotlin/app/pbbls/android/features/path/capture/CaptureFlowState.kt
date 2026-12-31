@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path.capture
 
 import androidx.annotation.StringRes
+import app.pbbls.android.features.path.sharing.Pick
 import java.time.OffsetDateTime
 
 /** Where the when chip's date came from (D4): it reads "From your photo" only for [PHOTO]. */
@@ -39,6 +40,17 @@ data class CaptureFlowState(
 
     /** Words count, unlike on iOS: leaving must never silently lose what was typed. */
     val hasInput: Boolean get() = draft.name.isNotBlank() || draft.description.isNotBlank() || hasSnap || hasVoice
+
+    /**
+     * Nothing on the page yet: only then is a photo just taken, or a voice just recorded, a moment by itself. It joins
+     * the page otherwise. A date someone set counts, and so does who the moment is for: one picked for Léa is never
+     * kept for the person alone. So does a photo on its way, or a save nobody answered.
+     */
+    fun isUntouched(
+        photoIsComing: Boolean,
+        pick: Pick,
+        hasUnansweredSave: Boolean,
+    ): Boolean = !isFrozen && !hasInput && !hasEditedDate && !photoIsComing && pick.isMe && !hasUnansweredSave
 
     val whenSource: WhenSource
         get() =
