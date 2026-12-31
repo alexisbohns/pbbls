@@ -112,7 +112,10 @@ struct CompleteLifeStep: View {
                 caption(lastTapped)
             }
             UsualSoulsStrip(souls: refs.souls, selection: model.draft.soulIds,
-                            onToggle: { model.toggleSoul($0) }, onMore: { showsPicker = true })
+                            onToggle: { model.toggleSoul($0) }, onMore: {
+                                model.willChooseSouls()
+                                showsPicker = true
+                            })
                 .disabled(model.isCompleting)
             if let error = model.completeError {
                 Text(verbatim: error)

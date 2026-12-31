@@ -485,3 +485,83 @@ extension CompleteFlowModelTests {
         #expect(writes == [[lea, tom]])
     }
 }
+
+// MARK: - A draft that comes back after the flow was started
+
+extension CompleteFlowModelTests {
+
+    /// What waits on disk: other answers, and Tom.
+    private func waiting(_ people: [UUID]) -> CompleteDraft {
+        var saved = CompleteDraft()
+        saved.valence = .neutralSmall
+        saved.emotionId = UUID()
+        saved.soulIds = people
+        return saved
+    }
+
+    @Test("a flow started before the draft could be read keeps its answers, and the draft's people reach the moment")
+    func lateDraftKeepsItsPeople() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("late-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = CompleteDraftStore(directory: dir)
+        let moment = UUID(), owner = UUID(), lea = UUID(), tom = UUID(), emotion = UUID(), domain = UUID()
+        store.save(waiting([tom]), momentId: moment, ownerId: owner)
+        let autosave = CompleteAutosave(store: store, momentId: moment, ownerId: { owner })
+
+        // Opened on a slow network: a valence before the reference data.
+        let (model, _) = model()
+        model.start(people: [lea])
+        model.select(valence: .lowlightSmall)
+        model.advance()
+        #expect(!model.hasRestored, "nothing may be saved over the file yet")
+        // The reference data arrives.
+        model.restore(store.load(momentId: moment, ownerId: owner), known: .init(collectionIds: []))
+        #expect(model.hasRestored)
+        #expect(model.draft.valence == .lowlightSmall)
+        #expect(model.draft.emotionId == nil)
+        #expect(model.step == .emotion)
+        #expect(model.draft.soulIds == [lea, tom])
+
+        model.select(emotionId: emotion)
+        model.toggleDomain(domain)
+        autosave.schedule(model.draftToAutosave)
+        autosave.flush()
+        #expect(store.load(momentId: moment, ownerId: owner)?.soulIds == [tom], "Tom waits until he is written")
+        var writes: [[UUID]] = []
+        try await model.savePeople(read: { [lea] }, write: { writes.append($0) })
+        #expect(writes == [[lea, tom]])
+    }
+
+    @Test("someone taken off or added before the draft came back keeps that last choice")
+    func lateDraftBowsToTheChoice() async throws {
+        let lea = UUID(), tom = UUID(), ana = UUID(), zoe = UUID()
+        let (model, _) = model()
+        model.start(people: [lea, tom])
+        model.select(valence: .lowlightSmall)
+        model.toggleSoul(tom)
+        model.toggleSoul(ana)
+        model.restore(waiting([tom, ana, zoe]), known: .init(collectionIds: []))
+        #expect(model.draft.soulIds == [lea, ana, zoe])
+        // Zoé, whom the draft brought, can be taken off like anyone.
+        model.toggleSoul(zoe)
+        var writes: [[UUID]] = []
+        try await model.savePeople(read: { [lea, tom, zoe] }, write: { writes.append($0) })
+        #expect(writes == [[lea, ana]])
+    }
+
+    @Test("a chooser opened before the draft came back takes off nobody it did not show")
+    func lateDraftBehindTheChooser() {
+        let lea = UUID(), tom = UUID(), ana = UUID()
+        let (model, _) = model()
+        model.start(people: [lea])
+        model.select(valence: .lowlightSmall)
+        model.willChooseSouls()
+        model.restore(waiting([tom]), known: .init(collectionIds: []))
+        model.setSouls([ana])
+        #expect(model.draft.soulIds == [ana, tom])
+        // Shown this time, he can be taken off.
+        model.willChooseSouls()
+        model.setSouls([ana])
+        #expect(model.draft.soulIds == [ana])
+    }
+}

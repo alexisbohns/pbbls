@@ -56,7 +56,6 @@ struct CompleteFlowView: View {
 
     @State private var model = CompleteFlowModel()
     @State private var autosave: CompleteAutosave?
-    @State private var hasRestored = false
     /// No completed pebble on the account yet: the valence step opens its
     /// help sheet (D8). Read once in `.task`; a failed read keeps it closed.
     @State private var isFirstPebble = false
@@ -125,7 +124,7 @@ struct CompleteFlowView: View {
         }
         .task(id: material) { await prepareBirth() }
         .onChange(of: model.draftToAutosave) { _, draft in
-            guard hasRestored, model.step != .success else { return }
+            guard model.hasRestored, model.step != .success else { return }
             autosave?.schedule(draft)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -243,18 +242,15 @@ struct CompleteFlowView: View {
 
     // MARK: - Autosave (A3)
 
-    /// Silent restore, once, after reference data has loaded, landing on the
-    /// first unanswered mandatory step.
-    private func restoreIfReady() {
-        guard !hasRestored, refs.hasLoaded else { return }
-        hasRestored = true
-        // Never restore over a flow the user has already started.
-        guard model.draftToAutosave.isEmpty, model.step == .valence else { return }
-        guard let owner = supabase.session?.user.id,
-              let saved = drafts.load(momentId: momentId, ownerId: owner) else { return }
-        model.restore(saved, known: .init(collectionIds: Set(refs.collections.map(\.id))))
-        // People the moment holds by now leave the file, or taking one of them off
-        // the strip would never reach it.
+    /// Silent restore, once, as soon as the reference data has loaded. `isMaking`: the
+    /// pebble is about to be made without it, so what waits is taken now or never.
+    /// What it keeps of the draft is `CompleteFlowModel.restore`'s to say.
+    private func restoreIfReady(isMaking: Bool = false) {
+        guard !model.hasRestored, refs.hasLoaded || isMaking, let owner = supabase.session?.user.id else { return }
+        model.restore(drafts.load(momentId: momentId, ownerId: owner),
+                      known: .init(collectionIds: Set(refs.collections.map(\.id))))
+        // The answers given before it leave with the draft's people. People the moment
+        // holds by now leave the file, or taking one off would never reach it.
         autosave?.schedule(model.draftToAutosave)
     }
 
@@ -281,6 +277,7 @@ struct CompleteFlowView: View {
 
     private func complete() async {
         guard !model.isCompleting else { return }
+        restoreIfReady(isMaking: true)
         guard var payload = CompletePebblePayload(momentId: momentId, draft: model.draft) else {
             logger.fault("complete pressed with an incomplete draft")
             model.fail(MomentWriteError.pebbleNeedsDomain.userMessage)
