@@ -3959,7 +3959,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos modifications ne seront pas enregistrées."
+            "value" : "Tes modifications ne seront pas enregistrées."
           }
         }
       }

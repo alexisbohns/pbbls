@@ -60,7 +60,7 @@ struct EditPebbleSheet: View {
             Button("Keep editing", role: .cancel) {}
             Button("Discard", role: .destructive, action: discard)
         } message: {
-            Text("Your edits won't be saved.")
+            if model.leavingSavesNothing { Text("Your edits won't be saved.") }
         }
         .fullScreenCover(isPresented: isOpen, onDismiss: { focus = model.openedAt }, content: {
             EditPebbleSentence(model: model, onSave: save)

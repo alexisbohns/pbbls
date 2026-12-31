@@ -9,7 +9,7 @@ import Testing
 struct EditPebbleModelTests: KeepFixtures {
 
     @MainActor
-    private final class Phone {
+    final class Phone {
         let server = FakeMomentServer()
         let moment: UUID
         var clock = ContinuousClock.now
@@ -51,10 +51,10 @@ struct EditPebbleModelTests: KeepFixtures {
         }
     }
 
-    private let joy = UUID(), calm = UUID(), fear = UUID(), autumn = UUID(), wins = UUID()
-    private let four = (0..<4).map { _ in UUID() }
+    let joy = UUID(), calm = UUID(), fear = UUID(), autumn = UUID(), wins = UUID()
+    let four = (0..<4).map { _ in UUID() }
 
-    private func phone() -> Phone {
+    func phone() -> Phone {
         let phone = Phone(payload(), FakeMomentServer.Pebble(
             id: UUID(), intensity: 3, positiveness: 1, emotionIds: [joy, calm], domainIds: four,
             collectionIds: [autumn, wins], skin: "telegram"))
@@ -63,7 +63,7 @@ struct EditPebbleModelTests: KeepFixtures {
     }
 
     /// One answer changed, and back on the page.
-    private func change(_ model: EditPebbleModel, on phone: Phone, duration: Int = 2) async {
+    func change(_ model: EditPebbleModel, on phone: Phone, duration: Int = 2) async {
         model.open(at: .duration)
         phone.wait()
         await model.answer(.duration(duration))
@@ -314,6 +314,24 @@ extension EditPebbleModelTests {
         #expect(model.asksToLeave)
     }
 
+    @Test("the question says that nothing is saved only when that is known")
+    func leavingAfterALostAnswer() async throws {
+        let phone = phone()
+        let model = try phone.edit()
+        await change(model, on: phone)
+        #expect(model.leavingSavesNothing)
+        // Failed before anything was sent: still known.
+        phone.server.readsFail = true
+        #expect(await model.save() == nil)
+        #expect(model.leavingSavesNothing)
+        phone.server.readsFail = false
+        phone.server.completionFaults = [.lostAnswer]
+        phone.server.onComplete = { phone.server.readsFail = true }
+        #expect(await model.save() == nil)
+        #expect(!model.leave() && model.asksToLeave)
+        #expect(!model.leavingSavesNothing)
+    }
+
     @Test func aRunningSaveCannotBeLeft() async throws {
         let phone = phone()
         let model = try phone.edit()
@@ -328,65 +346,5 @@ extension EditPebbleModelTests {
             #expect(model.draft.collectionId == self.autumn)
         }
         #expect(await model.save() != nil)
-    }
-
-    // MARK: The sentence over the page
-
-    @Test func backFromTheQuestionOpenedReturnsToThePage() async throws {
-        let phone = phone()
-        let model = try phone.edit()
-        model.open(at: .polarity)
-        #expect(model.isOpen && model.openedAt == .polarity && model.sentence.question == .polarity)
-        phone.wait()
-        await model.answer(.polarity(0))
-        #expect(model.sentence.question == .emotion)
-        phone.wait()
-        model.goBack()
-        #expect(model.isOpen && model.sentence.question == .polarity)
-        phone.wait()
-        model.goBack()
-        #expect(!model.isOpen)
-        #expect(model.draft.positiveness == 0, "going back erases nothing")
-    }
-
-    @Test func closingWhileAnAnswerSettlesKeepsItAndGoesNoFurther() async throws {
-        let phone = phone()
-        let model = try phone.edit()
-        model.open(at: .duration)
-        phone.wait()
-        phone.whileSettling = { model.closeSentence() }
-        await model.answer(.duration(1))
-        #expect(!model.isOpen)
-        #expect(model.draft.intensity == 1)
-        #expect(model.sentence.question == .duration)
-    }
-
-    @Test("Save takes the place of Validate: the second of two quick taps saves nothing")
-    func aDoubleTapOnValidateDoesNotSave() async throws {
-        let phone = phone()
-        let model = try phone.edit()
-        model.open(at: .emotion)
-        phone.wait()
-        model.send(.emotion(calm))
-        phone.wait()
-        model.send(.validate)
-        #expect(model.sentence.question == .domain)
-        #expect(await model.save() == nil)
-        #expect(phone.server.completions.isEmpty)
-        phone.wait()
-        #expect(await model.save() == .written(karma: 1))
-    }
-
-    @Test func aDoubleTapOnACellPicksItOnce() throws {
-        let phone = phone()
-        let model = try phone.edit()
-        model.open(at: .emotion)
-        phone.wait()
-        model.send(.emotion(calm))
-        phone.wait(120)
-        model.send(.emotion(calm))
-        #expect(model.draft.emotionIds == [joy])
-        model.send(.emotion(fear))
-        #expect(model.draft.emotionIds == [joy, fear])
     }
 }

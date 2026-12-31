@@ -53,6 +53,9 @@ final class EditPebbleModel: Identifiable {
     /// The page behind may show an old pebble, though nothing was said to be saved.
     var isBehind: Bool { gone == .pebble || !doubted.isEmpty }
 
+    /// Leaving surely saves nothing. After a save nobody answered, the server may hold the changes.
+    var leavingSavesNothing: Bool { doubted.isEmpty }
+
     /// What was sent in a save nobody answered.
     private var doubted: Set<CompleteDraft.Answer> = []
     /// Before the first try: trying again still says what the edit earned.
