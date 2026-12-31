@@ -503,6 +503,7 @@ internal fun FailedLine(
     onPress: () -> Unit = {},
     other: String? = null,
     onOther: () -> Unit = {},
+    isAnnounced: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     // In a large text the button would leave the sentence no width, and so would two: they go under it.
@@ -511,7 +512,7 @@ internal fun FailedLine(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = at.padding(vertical = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = at.padding(vertical = Spacing.md).semantics { if (isAnnounced) liveRegion = LiveRegionMode.Polite },
         )
     }
     val press: @Composable (String, Modifier, () -> Unit) -> Unit = { name, at, act ->

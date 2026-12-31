@@ -127,8 +127,19 @@ private fun BoardGrid(
                 item.fromPhoto -> BatchWhen.time(item.happenedAt, locale)
                 else -> stringResource(R.string.batch_now)
             }
+        // Read when it is reached, never announced: the count is.
+        val state =
+            when (item.status) {
+                BatchStatus.KEPT -> stringResource(R.string.batch_tile_kept)
+                BatchStatus.SENDING -> stringResource(R.string.batch_tile_going)
+                BatchStatus.WAITING, BatchStatus.FAILED -> null
+            }
         Column(
-            modifier = at.clearAndSetSemantics { contentDescription = "$photo $caption".trim() },
+            modifier =
+                at.clearAndSetSemantics {
+                    contentDescription = "$photo $caption".trim()
+                    state?.let { stateDescription = it }
+                },
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             BatchTile(

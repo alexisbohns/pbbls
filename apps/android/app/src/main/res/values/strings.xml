@@ -1450,6 +1450,8 @@
         <item quantity="one">%1$d of %2$d kept</item>
         <item quantity="other">%1$d of %2$d kept</item>
     </plurals>
+    <string name="batch_tile_kept">Kept</string>
+    <string name="batch_tile_going">On its way</string>
     <string name="batch_leave_title">Some photos are still on their way</string>
     <string name="batch_leave_detail">Those already kept stay kept. The others may not make it.</string>
     <string name="batch_stay">Stay</string>

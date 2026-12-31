@@ -1467,6 +1467,8 @@
         <item quantity="many">%1$d sur %2$d gardées</item>
         <item quantity="other">%1$d sur %2$d gardées</item>
     </plurals>
+    <string name="batch_tile_kept">Gardée</string>
+    <string name="batch_tile_going">En route</string>
     <string name="batch_leave_title">Des photos sont encore en route</string>
     <string name="batch_leave_detail">Celles déjà gardées le restent. Les autres risquent de ne pas partir.</string>
     <string name="batch_stay">Rester</string>

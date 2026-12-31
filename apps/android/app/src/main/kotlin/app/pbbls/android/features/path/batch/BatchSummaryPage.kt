@@ -199,6 +199,8 @@ private fun Trouble(
         isBusy = uiState.isRetrying,
         enabled = !uiState.isLeaving,
         onPress = onRetry,
+        // What came of a retry is said by [RetryAnnounced].
+        isAnnounced = !uiState.hasRetried,
     )
 }
 
