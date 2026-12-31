@@ -9,220 +9,155 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionPeer
+import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.Domain
-import app.pbbls.android.core.model.EmotionPalette
-import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
-import app.pbbls.android.core.model.Glyph
-import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
-import app.pbbls.android.core.model.SoulWithGlyph
-import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.PebbleEdit
+import app.pbbls.android.core.model.SentenceDraft
+import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.EditMomentContent
 import app.pbbls.android.features.path.EditMomentUiState
+import app.pbbls.android.features.path.EditPebbleActions
 import app.pbbls.android.features.path.EditPebbleContent
 import app.pbbls.android.features.path.EditPebbleUiState
 import app.pbbls.android.features.path.PhotoAskedAgainDialog
+import app.pbbls.android.features.path.sentence.SentenceModel
+import app.pbbls.android.features.path.sentence.SentencePhase
+import app.pbbls.android.features.path.sentence.SentenceState
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import com.android.tools.screenshot.PreviewTest
 import java.time.OffsetDateTime
 
 /**
- * Previews for the two edit screens (#542, #1048 R5): Edit pebble's stateless
- * [EditPebbleContent] with its stone header at all three `sizeGroup` heights
- * (small 180 / medium 220 / large 260 dp) and its error, and Edit moment's
- * [EditMomentContent] with and without content. Driven with fixtures and a
- * fixed reference-data cache, so no services are needed.
+ * Previews for the two edit screens (#542, #1048 R5): Edit pebble's written sentence, the sentence over it, what is said when
+ * a save fails or a change would be lost; and Edit moment with and without content.
  */
-private fun palette(
-    primary: String,
-    secondary: String,
-    light: String,
-    surface: String,
-    dark: String = "#2A2138FF",
-    shaded: String = "#4A3A5CFF",
-): EmotionPalette =
-    requireNotNull(
-        EmotionPalette.fromHex(
-            primaryHex = primary,
-            secondaryHex = secondary,
-            lightHex = light,
-            surfaceHex = surface,
-            darkHex = dark,
-            shadedHex = shaded,
+private val stored =
+    PebbleEdit(
+        SentenceDraft(
+            intensity = 2,
+            positiveness = 1,
+            emotionIds = listOf("e-grateful", "e-happy"),
+            domainIds = listOf("d-friends", "d-travel"),
         ),
+        collectionIds = listOf("c-wins"),
     )
 
-private val joyPalette = palette("#7B5E99FF", "#AE91CCFF", "#F2EFF5FF", "#7B5E991A")
-
-// In-range (0..200) stroke so the glyph cell carves a distinct mark.
-private val waveStroke = GlyphStroke(d = "M 20 120 Q 100 40 180 120", width = 6.0)
-
-private fun glyphOf(
-    id: String,
-    name: String?,
-    strokes: List<GlyphStroke>,
-): Glyph = Glyph(id = id, name = name, strokes = strokes, viewBox = "0 0 200 200")
-
-private fun soul(
-    id: String,
-    name: String,
-    strokes: List<GlyphStroke>,
-    count: Int,
-): SoulWithGlyph =
-    SoulWithGlyph(
-        id = id,
-        name = name,
-        glyphId = "g-$id",
-        glyph = glyphOf("g-$id", null, strokes),
-        pebblesCount = count,
+/** What an older build or the web may have stored: four domains, two collections. */
+private val rich =
+    PebbleEdit(
+        stored.sentence.copy(intensity = 3, positiveness = -1, domainIds = listOf("d-friends", "d-travel", "d-work", "d-health")),
+        collectionIds = listOf("c-wins", "c-walks"),
     )
 
-private val souls =
-    listOf(
-        soul("s1", "Alex", listOf(waveStroke), 12),
-        soul("s2", "Sam", listOf(waveStroke), 5),
+private val editRefs =
+    PreviewReferenceData(
+        domains = listOf("friends", "travel", "work", "health").map { Domain("d-$it", it, it, "") },
+        souls = PebbleCardFixtures.soulsById.values.toList(),
+        collections = listOf(PebbleCollection("c-wins", "Petites victoires"), PebbleCollection("c-walks", "Balades")),
     )
-
-private val domains =
-    listOf(
-        Domain(id = "d-work", slug = "work", name = "Work", label = "Work"),
-        Domain(id = "d-health", slug = "health", name = "Health", label = "Health"),
-    )
-
-private val collections =
-    listOf(
-        PebbleCollection(id = "c-wins", name = "Wins"),
-    )
-
-private val joyEmotion =
-    EmotionWithPalette(
-        id = "e-joy",
-        slug = "joyful",
-        name = "Joyful",
-        emoji = "😊",
-        categoryId = "cat-joy",
-        categorySlug = "joy",
-        categoryName = "Joy",
-        palette = joyPalette,
-    )
-
-private val fixedWhen: OffsetDateTime = OffsetDateTime.parse("2026-07-08T14:23:00Z")
-
-private fun draftWith(valence: Valence): PebbleDraft =
-    PebbleDraft(
-        happenedAt = fixedWhen,
-        name = "Shipped the Android edit flow",
-        description = "Prefilled from the loaded moment.",
-        emotionId = "e-joy",
-        domainId = "d-work",
-        valence = valence,
-        collectionId = "c-wins",
-    )
-
-private val editRefs = PreviewReferenceData(domains = domains, souls = souls, collections = collections)
 
 @Composable
 private fun EditPebblePreview(
-    draft: PebbleDraft,
+    edit: PebbleEdit = stored,
+    openedAt: SentenceQuestion? = null,
+    question: SentenceQuestion = openedAt ?: SentenceQuestion.DOMAIN,
     @StringRes saveErrorRes: Int? = null,
+    asksToLeave: Boolean = false,
+    isSaving: Boolean = false,
 ) {
-    CompositionLocalProvider(LocalReferenceDataService provides editRefs) {
-        EditPebbleContent(
-            hapticsOn = { true },
-            uiState =
-                EditPebbleUiState.Content(
-                    draft = draft,
-                    glyph = MomentPreviewFixtures.pebbleGlyph(),
-                    pebbleId = "preview",
-                    saveErrorRes = saveErrorRes,
-                ),
-            families = listOf("joy"),
-            selectedEmotion = joyEmotion,
-            onDraftChange = {},
-            onCancel = {},
-            onSave = {},
-            onRetry = {},
-            modifier = Modifier.fillMaxSize(),
-        )
+    val sentence = SentenceState(edit.sentence, question, phase = if (isSaving) SentencePhase.SENDING else SentencePhase.OPEN)
+    PebblesTheme {
+        CompositionLocalProvider(LocalReferenceDataService provides editRefs, LocalEmotionPaletteService provides previewEmotions) {
+            EditPebbleContent(
+                uiState =
+                    EditPebbleUiState.Content(
+                        sentence = sentence,
+                        collectionIds = edit.collectionIds,
+                        possible = listOf(stored),
+                        glyph = MomentPreviewFixtures.pebbleGlyph(),
+                        pebbleId = "preview",
+                        momentName = "Le canal",
+                        isSentenceOpen = openedAt != null,
+                        openedAt = openedAt ?: SentenceQuestion.DURATION,
+                        saveErrorRes = saveErrorRes,
+                        asksToLeave = asksToLeave,
+                    ),
+                model = SentenceModel(haptic = {}, initial = sentence),
+                families = listOf("joy"),
+                actions = EditPebbleActions(),
+            )
+        }
     }
 }
 
+/** Nothing changed yet: Save waits. */
 @PreviewTest
-@Preview(showBackground = true)
-@PreviewLargeFont
-@Composable
-fun EditFormSmallLight() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.LOWLIGHT_SMALL)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun EditFormSmallDark() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.LOWLIGHT_SMALL)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true)
-@Composable
-fun EditFormMediumLight() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.NEUTRAL_MEDIUM)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun EditFormMediumDark() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.NEUTRAL_MEDIUM)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true)
-@PreviewLargeFont
-@Composable
-fun EditFormLargeLight() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.HIGHLIGHT_LARGE)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun EditFormLargeDark() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.HIGHLIGHT_LARGE)) }
-}
-
-@PreviewTest
-@Preview(showBackground = true)
-@PreviewLargeFont
-@Composable
-fun EditFormErrorLight() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.NEUTRAL_MEDIUM), R.string.moment_save_error_generic) }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun EditFormErrorDark() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.NEUTRAL_MEDIUM), R.string.moment_save_error_generic) }
-}
-
-/** Edit pebble (R5): the stone, then mood and the optional section; no moment fields, no photo. */
-@PreviewTest
-@Preview(showBackground = true)
-@PreviewFrench
+@PreviewSentence
+@PreviewWideTall
 @Composable
 fun EditPebble_Content() {
-    PebblesTheme { EditPebblePreview(draftWith(Valence.HIGHLIGHT_MEDIUM)) }
+    EditPebblePreview()
 }
+
+/** The largest stone, four domains and two collections: they are all said, and Save is live. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_Rich() {
+    EditPebblePreview(rich)
+}
+
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_Error() {
+    EditPebblePreview(rich, saveErrorRes = R.string.moment_save_error_generic)
+}
+
+/** The sentence over the page, at the question pressed: nothing above it, and no cross. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_Question() {
+    EditPebblePreview(openedAt = SentenceQuestion.EMOTION)
+}
+
+/** The last question ends on Save, whose failure it says too. */
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_LastQuestion() {
+    EditPebblePreview(
+        rich,
+        openedAt = SentenceQuestion.EMOTION,
+        question = SentenceQuestion.DOMAIN,
+        saveErrorRes = R.string.moment_save_error_generic,
+    )
+}
+
+@PreviewTest
+@PreviewSentence
+@Composable
+fun EditPebble_Discard() {
+    EditPebblePreview(rich, asksToLeave = true)
+}
+
+private val momentDraft =
+    PebbleDraft(
+        happenedAt = OffsetDateTime.parse("2026-07-08T14:23:00Z"),
+        name = "Shipped the Android edit flow",
+        description = "Prefilled from the loaded moment.",
+    )
 
 /** Edit moment (R5): when, name, description, and the photo and voice sections only. */
 @PreviewTest
@@ -232,8 +167,7 @@ fun EditPebble_Content() {
 fun EditMoment_Content() {
     PebblesTheme {
         EditMomentContent(
-            hapticsOn = { true },
-            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM), offersVoice = true),
+            uiState = EditMomentUiState.Content(draft = momentDraft, offersVoice = true),
             onDraftChange = {},
             onCancel = {},
             onSave = {},
@@ -252,10 +186,9 @@ fun EditMoment_Content() {
 fun EditMoment_Voice() {
     PebblesTheme {
         EditMomentContent(
-            hapticsOn = { true },
             uiState =
                 EditMomentUiState.Content(
-                    draft = draftWith(Valence.HIGHLIGHT_MEDIUM),
+                    draft = momentDraft,
                     voice = FormVoice.Existing(VoiceNote("preview-voice", "user/preview-voice/voice.m4a", 42_000)),
                 ),
             onDraftChange = {},
@@ -275,10 +208,9 @@ fun EditMoment_Voice() {
 fun EditMoment_NewPhotoQuestion() {
     PebblesTheme {
         EditMomentContent(
-            hapticsOn = { true },
             uiState =
                 EditMomentUiState.Content(
-                    draft = draftWith(Valence.HIGHLIGHT_MEDIUM),
+                    draft = momentDraft,
                     snap =
                         FormSnap.Pending(
                             AttachedSnap(id = "snap-new", localThumb = ByteArray(0), state = AttachedSnap.UploadState.UPLOADED),
@@ -316,8 +248,7 @@ fun EditMoment_PhotoAskedAgain() {
 fun EditMoment_NeedsContent() {
     PebblesTheme {
         EditMomentContent(
-            hapticsOn = { true },
-            uiState = EditMomentUiState.Content(draft = draftWith(Valence.HIGHLIGHT_MEDIUM).copy(name = ""), offersVoice = true),
+            uiState = EditMomentUiState.Content(draft = momentDraft.copy(name = ""), offersVoice = true),
             onDraftChange = {},
             onCancel = {},
             onSave = {},
