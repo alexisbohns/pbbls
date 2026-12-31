@@ -20,6 +20,7 @@
     "build": "tsc --noEmit",
     "test": "vitest run",
     "generate": "tsx scripts/outputs.ts",
+    "letters": "tsx scripts/write-letters.ts",
     "check": "tsx scripts/outputs.ts --check",
     "jsc": "tsx scripts/check-jsc.ts",
     "pictures": "tsx scripts/render-pictures.ts"

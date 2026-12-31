@@ -1,10 +1,10 @@
 /** Everything a drawing needs, worked out before any pixel: its size, its columns, and what its shaders receive. */
 import { CLOTH, THREAD_SETS } from "./colours"
-import { LETTERING } from "./lettering"
+import { LETTERING, NAME } from "./lettering"
 import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STITCHES, STONES_A_ROW } from "./limits"
 import { lobesOf, outlineTable } from "./outline"
 import { ringOf } from "./ring"
-import { threadOf, threadRadius, type Thread } from "./thread"
+import { threadOf, threadOfName, threadRadius, type Thread } from "./thread"
 import { TONGUES } from "./tongue"
 import type { Band, Drawing, Ground, Patch, Piece, RGB, Sand, Shape, Tongue } from "./types"
 
@@ -40,6 +40,8 @@ export interface Plan {
    * no array of uniforms. Null when there is nothing in it.
    */
   thread: { width: number; height: number; floats: Float32Array } | null
+  /** Which of `Band.names.texts` the engine cannot sew: they are left to be written in the columns' `letters`. */
+  unsewn: readonly number[]
   /** The texture `tOutline`, `rgba32f`, one row: the edge of a patch, see `outlineTable`. */
   outline: Float32Array | null
 }
@@ -93,11 +95,14 @@ interface Sewn {
   stitch: number
 }
 
+function around(thread: Thread, x: number, y: number, pen: number, stitch: number): Sewn {
+  const farthest = (axis: 0 | 1) => thread.ends.reduce((far, end, i) => (i % 2 === axis ? Math.max(far, Math.abs(end)) : far), 0)
+  return { thread, x, y, halfWidth: farthest(0), halfHeight: farthest(1), pen, stitch }
+}
+
 function sewn(strokes: Drawing, room: number, x: number, y: number, pen: number, stitch = 0): Sewn[] {
   const thread = threadOf(strokes, room)
-  if (!thread) return []
-  const farthest = (axis: 0 | 1) => thread.ends.reduce((far, end, i) => (i % 2 === axis ? Math.max(far, Math.abs(end)) : far), 0)
-  return [{ thread, x, y, halfWidth: farthest(0), halfHeight: farthest(1), pen, stitch }]
+  return thread ? [around(thread, x, y, pen, stitch)] : []
 }
 
 function threadTexture(marks: readonly Sewn[]): Plan["thread"] {
@@ -134,6 +139,7 @@ interface Cloth {
   marks: readonly Sewn[]
   /** Where the names lie, in the picture's points. */
   names: { top: number; height: number } | null
+  unsewn: readonly number[]
   reach: number
   uniforms: Uniforms
   outline: Float32Array | null
@@ -155,7 +161,7 @@ function columnsOf({ marks, reach }: Cloth, width: number, height: number, densi
     const held = columns.map((column) => ({ column, held: heldBy(column) }))
     if (held.every((one) => one.held.length <= MAX_MARKS)) return held
   }
-  throw new Error(`cloth: no column can hold a picture ${width} by ${height}, or more than ${MAX_MARKS} drawings lie in one place`)
+  throw new Error(`cloth: no column can hold a picture ${width} by ${height}, or more than ${MAX_MARKS} drawings and names lie in one place`)
 }
 
 /** The slice of the names under a column and a little around it, cut to whole pixels and to the picture. */
@@ -196,13 +202,13 @@ function planCloth(cloth: Cloth, { density, night }: Look, columnPixels: number)
       uPens: held.flatMap((i) => [i * 2, marks[i].thread.count, marks[i].pen, marks[i].stitch]),
     }
   })
-  return { material, width, height, pad, columns: columns.map(({ column }) => column), uniforms, thread: threadTexture(marks), outline }
+  return { material, width, height, pad, columns: columns.map(({ column }) => column), uniforms, thread: threadTexture(marks), unsewn: cloth.unsewn, outline }
 }
 
 /** What a band and a tongue have in common. `centre` is the height of the drawings, from the cloth's top. */
 function cotton(
   size: { width: number; height: number; centre: number },
-  own: { ends: boolean; tongue: readonly [halfWidth: number, cut: number]; names: Band["names"]; marks: readonly Sewn[] },
+  own: { ends: boolean; tongue: readonly [halfWidth: number, cut: number]; names: Cloth["names"]; unsewn: readonly number[]; marks: readonly Sewn[] },
   night: boolean,
 ): Cloth {
   const { cloth, thread, names: ink, hem } = night ? CLOTH.night : CLOTH.day
@@ -215,6 +221,7 @@ function cotton(
     pad,
     marks: own.marks,
     names: own.names && { top: pad + own.names.top, height: own.names.height },
+    unsewn: own.unsewn,
     reach: COTTON_REACH,
     outline: null,
     uniforms: {
@@ -233,16 +240,27 @@ function cotton(
 
 function bandCloth(band: Band, night: boolean): Cloth {
   const { ends, names, centre } = band
-  const marks = band.marks.flatMap(({ x, side, stitch, strokes }) => {
+  const drawings = band.marks.flatMap(({ x, side, stitch, strokes }) => {
     const { code, width } = STITCHES[stitch]
     return sewn(strokes, side, COTTON_PAD + x, COTTON_PAD + centre, threadRadius(side) * width, code)
   })
-  return cotton(band, { ends, names, marks, tongue: [0, 0] }, night)
+  const texts = names?.texts ?? []
+  const unsewn: number[] = []
+  const sewnNames = texts.flatMap(({ text, x, size = NAME.size }, i) => {
+    const name = threadOfName(text, size)
+    if (!name) unsewn.push(i)
+    if (!name || name === "bare") return []
+    const line = COTTON_PAD + (names?.top ?? 0) + LETTERING.baseline
+    return [around(name.thread, COTTON_PAD + x + name.x, line + name.y, (NAME.pen * size) / NAME.size, STITCHES.name.code)]
+  })
+  // With every name sewn, no strip is read.
+  const strip = names?.texts && unsewn.length === 0 ? null : names
+  return cotton(band, { ends, names: strip, unsewn, marks: [...drawings, ...sewnNames], tongue: [0, 0] }, night)
 }
 
 function tongueCloth({ end }: Tongue, night: boolean): Cloth {
   const { width, height, cut: depth, patchCentre } = TONGUES[end]
-  return cotton({ width, height, centre: patchCentre }, { ends: false, names: null, marks: [], tongue: [width / 2, depth] }, night)
+  return cotton({ width, height, centre: patchCentre }, { ends: false, names: null, unsewn: [], marks: [], tongue: [width / 2, depth] }, night)
 }
 
 /** Half the width of the thread a patch's drawing is sewn with. */
@@ -267,6 +285,7 @@ function patchCloth({ radius, shape, threads, ground, stitching, scallop, stroke
     pad: PATCH_PAD,
     marks: sewn(strokes, room, centre, centre + radius * (SHAPE_DROP[shape] ?? 0), pen),
     names: null,
+    unsewn: [],
     // Where the ground's pattern is whole again.
     reach: 1.3 * pen + 0.16 * radius,
     outline,
@@ -304,6 +323,7 @@ function planSand({ side, pebbles }: Sand, { density, night }: Look): Plan {
       { uExt: half, uCen: half, uNight: night ? 1 : 0, uPaper: unit((night ? CLOTH.night : CLOTH.day).paper), uStoneN: stones.length },
     ],
     thread: rows > 0 ? { width: STONES_A_ROW, height: rows, floats } : null,
+    unsewn: [],
     outline: null,
   }
 }

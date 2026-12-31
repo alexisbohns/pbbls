@@ -4,6 +4,7 @@
  * package's own words. The titles and notes are read by the maintainer.
  */
 import inputs from "../golden/inputs.json"
+import traced from "../src/data/letters.json"
 import type { Drawing, Ground, Patch, RGB, RingPebble, Sand, Shape, Stitch, ThreadSet, Tongue } from "../src/types"
 
 type Person = keyof typeof inputs.people
@@ -36,12 +37,22 @@ export interface TongueRecipe extends Tongue {
   boardWidth: number
 }
 
+/** Signs of the alphabet of thread, or whole names, `row` of them side by side. */
+export interface SignsRecipe {
+  kind: "signs"
+  signs: readonly string[]
+  apart: number
+  row: number
+  /** The top of the names' strip. */
+  names: number
+}
+
 export interface Picture {
   /** Its path among the approved pictures, without the extension. */
   file: string
   title: string
   night: boolean
-  what: BandRecipe | TongueRecipe | Patch | Sand
+  what: BandRecipe | TongueRecipe | SignsRecipe | Patch | Sand
   /** Where the two are meant to differ, or still do. */
   note?: string
   /** False where no approved picture is the look any more: ours is shown, and compared with nothing. */
@@ -117,6 +128,30 @@ const stitched: readonly Picture[] = MOMENTS.flatMap(([suffix, when, night]) => 
   ),
 ])
 
+/** Names that put the alphabet to the test: accents, marks, three scripts, and two it leaves to the font. */
+const HARD_NAMES = ["Zoé", "Øystein", "D’Arcy", "Łukasz", "Nguyễn Ánh", "Straße", "Ελένη", "Юлія", "Jean-Rémy", "Françoise", "李娜", "محمد"]
+const WHO = ["mara", "elio", "jules", "toi", "bea", "bruno"] as const
+export const NAMES: BandRecipe = { ...trialBand(null), people: HARD_NAMES.map((name, i) => sewn(name, WHO[i % WHO.length])) }
+
+const EVERY_NAME = [
+  "Mara", "Alexandre", "Grand-Maman", "Elio", "Béa", "Bruno", "Jules", "Inès", "Maximilienne", "Bartholomé", "Marguerite", "William", "Günther", "Søren", "Åsa", "Ñusta",
+  "Kevin", "Yvette", "Quentin", "Xavier", "Papa", "Tata Jojo", "Frédéric", "Hugo & Zélie", "O’Neill", "Şebnem", "Đorđe", "Þórunn", "Αλέξανδρος", "Γιώργος", "Дмитрий", "Екатерина", "Оксана", "Zofia 2", "Mme Roy", "Dr. K.",
+]
+const all = Object.keys(traced.signs).filter((sign) => sign.trim() !== "")
+const plain = (sign: string) => sign.normalize("NFD") === sign
+const ALPHABET: readonly [string, string, string[]][] = [
+  ["latin", "Lettres latines", all.filter((sign) => /\p{Script=Latin}/u.test(sign) && plain(sign))],
+  ["latin-accents", "Lettres latines avec accents", all.filter((sign) => /\p{Script=Latin}/u.test(sign) && !plain(sign))],
+  ["grec", "Grec", all.filter((sign) => /\p{Script=Greek}/u.test(sign))],
+  ["cyrillique", "Cyrillique", all.filter((sign) => /\p{Script=Cyrillic}/u.test(sign))],
+  ["signes", "Chiffres et signes", all.filter((sign) => !/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u.test(sign))],
+]
+const letters: readonly Picture[] = MOMENTS.flatMap(([suffix, when, night]) => [
+  { file: `lettres/prenoms${suffix}`, title: `Des prénoms${when}`, night, what: { kind: "signs", signs: EVERY_NAME, apart: 118, row: 4, names: 6 }, compared: false },
+  { file: `lettres/bande${suffix}`, title: `Des prénoms difficiles, et deux que l'alphabet n'a pas${when}`, night, what: NAMES, compared: false },
+  ...ALPHABET.map(([file, title, signs]): Picture => ({ file: `lettres/${file}${suffix}`, title: title + when, night, what: { kind: "signs", signs, apart: 24, row: 18, names: 6 }, compared: false })),
+])
+
 const GOLD_NOTE = "Voulu : la bordure dorée de l'écusson de Mara perd son reflet de métal, c'est du fil ordinaire."
 const hanging = (shift: number) =>
   `Voulu : l'ombre suit la langue jusqu'en haut, la planche la coupait. Reste : le grain du tissu et ses plis doux sont décalés de ${shift} points sur le côté.`
@@ -154,9 +189,14 @@ const STAGES: readonly [Patch["stitching"], string, string?][] = [
 export const GROUPS: readonly Group[] = [
   {
     title: "Les trois points",
-    intro: "En haut, les planches de l'essai, choisies le 31 décembre 2026. En dessous, le moteur. Les prénoms y sont encore écrits avec les lettres de la police : ils seront cousus au fil ensuite.",
+    intro: "En haut, les planches de l'essai, choisies le 31 décembre 2026. En dessous, le moteur.",
     trial: ["trois-jour", "trois-nuit"],
     pictures: stitched,
+  },
+  {
+    title: "L'alphabet de fil",
+    intro: "Chaque lettre est cousue d'un seul fil, le long de son milieu. Ici à la taille d'un prénom, 17 points, montrée trois fois plus grande.",
+    pictures: letters,
   },
   {
     title: "Le sable",

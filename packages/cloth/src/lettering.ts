@@ -1,3 +1,12 @@
+/** How a name is sewn when the engine has the lines of all its signs, `letters.ts`. In points. */
+export const NAME = {
+  size: 17,
+  /** More between two letters. */
+  spacing: 0.35,
+  /** Half the thread's width, at that size. */
+  pen: 0.72,
+} as const
+
 /**
  * How a band's names are written, in points. Only an app has the font, so each
  * writes them itself, by these rules. `generate` gives the iPhone its copy,

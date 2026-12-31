@@ -18,6 +18,7 @@ import { OUTLINE_STEPS } from "../../src/limits"
 import { planOf, unit, type Column, type Look, type Plan } from "../../src/plan"
 import { ringOf } from "../../src/ring"
 import { rowOf } from "../../src/row"
+import { widthOfName } from "../../src/thread"
 import { TONGUES } from "../../src/tongue"
 import type { Piece, RingPebble } from "../../src/types"
 import { cottonColours, edgeOf, patchColours, sewnIn, type FlatColours, type Sewn } from "./flat"
@@ -68,6 +69,8 @@ export interface PhonePlan {
   reduce: "cloth_reduce" | null
   thread: TextureSize | null
   outline: TextureSize | null
+  /** The places, among the band's `names.texts`, of the names left for the app to write: the engine lacks one of their signs. */
+  unsewn: readonly number[]
   /**
    * What `tNames` holds, as large as the column's `letters`: how much of each pixel the names cover, row 0 at the top.
    * The names' strip (`Band.names`) must leave a point clear around every letter and its stroke, or they are cut.
@@ -110,7 +113,7 @@ export function clothPlan(job: string): PhonePlan {
   last = null
   const { piece, density, night } = JSON.parse(job) as Job
   const plan = planOf(piece, { density, night })
-  const { material, width, height, pad, columns, thread, outline } = plan
+  const { material, width, height, pad, columns, thread, unsewn, outline } = plan
   last = plan
   return {
     material,
@@ -127,6 +130,7 @@ export function clothPlan(job: string): PhonePlan {
     reduce: material === "sand" ? null : "cloth_reduce",
     thread: thread && { width: thread.width, height: thread.height, format: "rgba32Float" },
     outline: outline && { width: OUTLINE_STEPS + 1, height: 1, format: "rgba32Float" },
+    unsewn,
     namesFormat: "r8Unorm",
   }
 }
@@ -156,6 +160,11 @@ export function clothRow(row: string): ReturnType<typeof rowOf> {
   return rowOf(JSON.parse(row) as Parameters<typeof rowOf>[0])
 }
 
+/** The width of a name sewn in letters of `size` points, or null when the engine cannot sew it: what `ClothAlphabet.width` answers without this script. */
+export function clothNameWidth(name: string, size: number): number | null {
+  return widthOfName(name, size)
+}
+
 export function clothTongues(): typeof TONGUES {
   return TONGUES
 }
@@ -179,4 +188,4 @@ export function clothFlat(piece: string, night: boolean): Flat {
   return { cloth: paper, thread: paper, names: null, hem: paper, drawings, outline: null }
 }
 
-Object.assign(globalThis, { clothPlan, clothUniforms, clothThread, clothOutline, clothRing, clothRow, clothTongues, clothFlat })
+Object.assign(globalThis, { clothPlan, clothUniforms, clothThread, clothOutline, clothRing, clothRow, clothNameWidth, clothTongues, clothFlat })

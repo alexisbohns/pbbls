@@ -15,9 +15,10 @@ type Textures = Readonly<Record<string, WebGLTexture>>
  * Writes the names of a band, in points from its top left corner. Called once a
  * column, on a canvas that only keeps what falls in its slice, and which takes
  * the letters whatever their colour: write in black, since a browser gives light
- * text another weight.
+ * text another weight. `unsewn` are the places among `Band.names.texts` of those
+ * left to write.
  */
-export type WriteNames = (context: CanvasRenderingContext2D) => void
+export type WriteNames = (context: CanvasRenderingContext2D, unsewn: readonly number[]) => void
 
 interface ClothPass extends Program {
   /** What each uniform is, textures apart. */
@@ -60,8 +61,8 @@ export class ClothRenderer {
 
   /**
    * Draws a piece into `canvas`, which takes the picture's size: that of the
-   * cloth and of the room around it, see `Plan.pad`. A band with `names` needs
-   * someone to write them. Throws when the browser has taken the context away.
+   * cloth and of the room around it, see `Plan.pad`. A band with names
+   * the engine cannot sew needs someone to write them. Throws when the browser has taken the context away.
    */
   draw(canvas: HTMLCanvasElement, piece: Piece, look: Look, names?: WriteNames): void {
     this.drawPlan(canvas, planOf(piece, look), names)
@@ -104,7 +105,7 @@ export class ClothRenderer {
       plan.columns.forEach(({ x, width, drawn, letters }, i) => {
         if (names && letters) {
           if (own.tNames) gl.deleteTexture(own.tNames)
-          own.tNames = this.lettersOf(names, letters, plan.pad, Number(plan.uniforms[i].uPerPoint))
+          own.tNames = this.lettersOf(names, plan.unsewn, letters, plan.pad, Number(plan.uniforms[i].uPerPoint))
         }
         this.column(plan.material, drawn, plan.uniforms[i], own)
         const finer = drawn.height / plan.height
@@ -187,7 +188,7 @@ export class ClothRenderer {
   }
 
   /** One column's slice of the names, white and premultiplied: the red channel is then how much each letter covers. */
-  private lettersOf(write: WriteNames, { x, y, width, height }: NonNullable<Column["letters"]>, pad: number, perPoint: number): WebGLTexture {
+  private lettersOf(write: WriteNames, unsewn: readonly number[], { x, y, width, height }: NonNullable<Column["letters"]>, pad: number, perPoint: number): WebGLTexture {
     const { gl } = this
     const canvas = document.createElement("canvas")
     canvas.width = width
@@ -196,7 +197,7 @@ export class ClothRenderer {
     if (!context) throw new Error("cloth: no 2D canvas")
     context.save()
     context.setTransform(perPoint, 0, 0, perPoint, pad * perPoint - x, pad * perPoint - y)
-    write(context)
+    write(context, unsewn)
     context.restore()
     context.globalCompositeOperation = "source-in"
     context.fillStyle = "#fff"

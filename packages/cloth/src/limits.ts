@@ -1,6 +1,6 @@
 /** The sizes the shaders and the plan must agree on. */
 
-/** Drawings in one column. */
+/** Drawings and names in one column. */
 export const MAX_MARKS = 8
 /** Colours of thread along a scallop. */
 export const MAX_SCALLOP = 4

@@ -94,8 +94,9 @@ export function sewnIn(piece: Piece): Sewn[] {
   const found = new Map<number, Sewn>()
   for (const { uMarks, uPens } of uniforms) {
     const [marks, pens] = [uMarks as number[], uPens as number[]]
-    // A drawing two columns share is in both: its row tells it.
+    // A drawing two columns share is in both: its row tells it. The names are thread too, and no drawings.
     for (let i = 0; i < marks.length; i += 4) {
+      if (pens[i + 3] === STITCHES.name.code) continue
       found.set(pens[i], { x: marks[i] - pad, y: marks[i + 1] - pad, halfWidth: marks[i + 2], halfHeight: marks[i + 3], pen: pens[i + 2] })
     }
   }

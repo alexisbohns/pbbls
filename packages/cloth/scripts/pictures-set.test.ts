@@ -5,20 +5,22 @@ import { figure, missed, pageOf } from "./pictures-html"
 import { GROUPS } from "./pictures-set"
 
 const APPROVED = fileURLToPath(new URL("../../../docs/superpowers/specs/assets/2026-12-29-cloth", import.meta.url))
+/** Pictures with nothing approved beside them: the stitches one by one, and the letters. */
+const added = (file: string) => file.startsWith("point/") || file.startsWith("lettres/")
 const files = GROUPS.flatMap(({ pictures }) => pictures.map(({ file }) => file))
 
 describe("the page of pairs", () => {
   it("draws every approved picture once, under the same name", () => {
     const approved = readdirSync(APPROVED, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".webp"))
     const pictures = GROUPS.flatMap((group) => group.pictures)
-    const drawn = pictures.filter(({ file }) => !file.startsWith("point/"))
+    const drawn = pictures.filter(({ file }) => !added(file))
     expect(drawn).toHaveLength(30)
     expect(drawn.map(({ file }) => `${file}.webp`).sort()).toEqual(approved.map((file) => file.replaceAll("\\", "/")).sort())
   })
 
   it("compares no band with a picture that is no longer the look", () => {
     const alone = GROUPS.flatMap((group) => group.pictures).filter(({ compared }) => compared === false)
-    expect(alone.map(({ file }) => file).filter((file) => !file.startsWith("point/"))).toEqual(["b-r-couv", "b-r-six-droit", "b-r-six-droit-nuit"])
+    expect(alone.map(({ file }) => file).filter((file) => !added(file))).toEqual(["b-r-couv", "b-r-six-droit", "b-r-six-droit-nuit"])
     expect(new Set(files).size).toBe(files.length)
   })
 

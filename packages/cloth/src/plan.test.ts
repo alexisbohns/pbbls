@@ -3,9 +3,10 @@ import inputs from "../golden/inputs.json"
 import { CLOTH, THREAD_SETS } from "./colours"
 import { lobesOf } from "./outline"
 import { STITCHES } from "./limits"
+import { LETTERING, NAME } from "./lettering"
 import { COLUMN_PIXELS, planOf, REACH, type Plan } from "./plan"
 import { ringOf } from "./ring"
-import { threadOf, threadRadius } from "./thread"
+import { threadOf, threadOfName, threadRadius } from "./thread"
 import { TONGUES } from "./tongue"
 import type { Band, Drawing, Mark, Patch, Piece, RingPebble, Sand } from "./types"
 
@@ -163,6 +164,63 @@ describe("the letters", () => {
 
   it("have no slice where no name is written", () => {
     for (const piece of [band({ names: null }), patch(), sand(361)]) expect(planOf(piece, DAY).columns[0].letters).toBeNull()
+  })
+})
+
+describe("the names", () => {
+  const strip = { top: 114, height: 26 }
+  const named = (...texts: string[]) => band({ marks: people(texts.length), names: { ...strip, texts: texts.map((text, i) => ({ text, x: 60 + i * 94 })) } })
+  /** Every mark sewn as a name, once: its place, then its pen. */
+  const namesOf = (plan: Plan) =>
+    [...new Map(plan.uniforms.flatMap((_, column) => {
+      const marks = fours(plan, column, "uMarks")
+      return fours(plan, column, "uPens").map((pen, i) => [pen[0], [marks[i], pen]] as const)
+    })).values()].filter(([, pen]) => pen[3] === STITCHES.name.code)
+
+  it("are sewn along their letters, in the middle of their place, on their line", () => {
+    const plan = planOf(named("Mara", "Zoé"), DAY)
+    expect(plan.unsewn).toEqual([])
+    const [[at, pen], [, second]] = namesOf(plan)
+    const mara = threadOfName("Mara", NAME.size)
+    if (!mara || mara === "bare") throw new Error("Mara is not sewn")
+    expect(at[0]).toBeCloseTo(12 + 60 + mara.x, 6)
+    // Its feet stand half a thread over the line.
+    expect(at[1] + at[3]).toBeCloseTo(12 + strip.top + LETTERING.baseline - NAME.pen, 0)
+    expect(pen).toEqual([4, mara.thread.count, NAME.pen, 3])
+    expect(second[0]).toBe(6)
+  })
+
+  it("need no strip once all are sewn, and keep it whole for those a sign is missing from", () => {
+    expect(planOf(named("Mara", "Zoé"), DAY).columns.every(({ letters }) => letters === null)).toBe(true)
+    const mixed = planOf(named("Mara", "李娜", "Zoé 李"), DAY)
+    expect(mixed.unsewn).toEqual([1, 2])
+    expect(mixed.columns.every(({ letters }) => letters !== null)).toBe(true)
+    expect(namesOf(mixed)).toHaveLength(1)
+  })
+
+  it("are all left to be written when the band does not say them", () => {
+    const plan = planOf(band({ names: strip }), DAY)
+    expect(plan.columns[0].letters).not.toBeNull()
+    expect(plan.unsewn).toEqual([])
+    expect(namesOf(plan)).toEqual([])
+  })
+
+  it("follow the size they are given, thread and all", () => {
+    const [[small], [large, pen]] = namesOf(planOf(band({ marks: [], names: { ...strip, texts: [{ text: "Ana", x: 60 }, { text: "Ana", x: 200, size: 25.5 }] } }), DAY))
+    expect(large[3] / small[3]).toBeCloseTo(1.5, 6)
+    expect(pen[2]).toBeCloseTo(NAME.pen * 1.5, 6)
+  })
+
+  it("count among the 8 marks a column can hold", () => {
+    const texts = Array.from({ length: 30 }, (_, i) => ({ text: "Ana", x: 60 + i * 34 }))
+    const plan = planOf({ ...low, names: { top: 8, height: 26, texts } }, DAY)
+    for (const { uMarkN } of plan.uniforms) expect(uMarkN).toBeLessThanOrEqual(8)
+    expect(namesOf(plan)).toHaveLength(30)
+  })
+
+  it("leave bare cloth where there is nothing to sew", () => {
+    expect(namesOf(planOf(named("", " "), DAY))).toEqual([])
+    expect(planOf(named("", " "), DAY).unsewn).toEqual([])
   })
 })
 

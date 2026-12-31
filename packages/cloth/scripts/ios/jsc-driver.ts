@@ -15,6 +15,7 @@ declare const clothRing: typeof Entry.clothRing
 declare const clothRow: typeof Entry.clothRow
 declare const clothTongues: typeof Entry.clothTongues
 declare const clothFlat: typeof Entry.clothFlat
+declare const clothNameWidth: typeof Entry.clothNameWidth
 
 /** Milliseconds a plan may take here. The phone takes about twice the Mac's time, and has 100 for the whole picture. */
 const BUDGET = 40
@@ -58,6 +59,7 @@ const times = TIMED.map(([name, piece, night]) => {
 })
 clothRow(JSON.stringify({ widths: [40], side: 54, gap: 26, end: 26, viewport: 393 }))
 clothTongues()
+if (!clothNameWidth("Zoé", 17) || clothNameWidth("李", 17) !== null) wrong.push("clothNameWidth: a name has no width, or a missing sign has one")
 
 print(`cloth.js: a plan, in ms: ${times.map(({ name, planned }) => `${name} ${planned}`).join(", ")}`)
 print(`cloth.js: a plan with its bytes and flat cloth, at most ${Math.max(...times.map(({ handed }) => handed))} ms`)
