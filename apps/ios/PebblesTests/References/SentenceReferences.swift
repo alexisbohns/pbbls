@@ -139,6 +139,18 @@ extension References {
             save(AnyView(await host(size) {
                 AllDomainsSheet(lines: lines(picked), rows: domains, withPeople: true, send: { _ in })
             }), "allDomains", size.height)
+            // Another line, taken while the list is up.
+            save(AnyView(await host(size) {
+                Growing(draft: draft(2, 1, ["joyful"]), then: draft(2, 1, ["joyful", "amazed"])) {
+                    AllEmotionsSheet(lines: lines($0), name: name, rows: emotions, send: { _ in })
+                }
+            }), "allEmotionsGrown", size.height)
+            save(AnyView(await host(size) {
+                Growing(draft: draft(2, 1, [], ["health"]),
+                        then: draft(2, 1, [], ["health", "selfcare", "spirituality"])) {
+                    AllDomainsSheet(lines: lines($0), rows: domains, withPeople: false, send: { _ in })
+                }
+            }), "allDomainsGrown", size.height)
             // Over the keyboard.
             let over = CGSize(width: size.width, height: size.height - 300)
             for (query, title) in [("so", "search"), ("zzz", "searchNothing")] {
@@ -158,6 +170,22 @@ extension References {
         func fullListsSmall(type: DynamicTypeSize) async {
             await Self.lists(ReferenceConfig(scheme: .paper, locales: Self.everyone, dynamicType: type),
                              size: Self.small, suffix: "Small")
+        }
+    }
+}
+
+/// A list opened on `draft`, then given `then` while it is up: the sentence grows, the answers stay.
+private struct Growing<List: View>: View {
+    @State var draft: CompleteDraft
+    let then: CompleteDraft
+    @ViewBuilder let list: (CompleteDraft) -> List
+
+    var body: some View {
+        // A timer: the capture turns the run loop, and no task runs meanwhile.
+        list(draft).onAppear {
+            Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
+                MainActor.assumeIsolated { draft = then }
+            }
         }
     }
 }

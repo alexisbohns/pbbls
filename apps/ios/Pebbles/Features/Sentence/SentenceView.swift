@@ -54,7 +54,7 @@ struct SentenceView: View {
     /// The cells on screen, which no pick moves.
     @State private var emotionCells: SentenceChoices.ShownCells?
     @State private var domainCells: SentenceChoices.ShownCells?
-    /// The question before the last change: which way the next one comes.
+    /// The question on screen; while it changes, still the one before: which way the next one comes.
     @State private var cameFrom: SentenceQuestion?
     @State private var isLoadingAgain = false
     /// The question whose full list is up, until that list has left the screen.
@@ -115,7 +115,8 @@ struct SentenceView: View {
     private func focusAfterList() {
         guard let opener = listOpener else { return }
         listOpener = nil
-        focus = Focus(closedOn: state.question, openedOn: opener)
+        // Not `state`: the sheet keeps this action as it was while the list was up, `state` included.
+        focus = Focus(closedOn: cameFrom ?? opener, openedOn: opener)
     }
 
     // MARK: - One question

@@ -28,28 +28,9 @@ struct AllEmotionsSheet: View {
     private var families: some View {
         ScrollViewReader { scroller in
             VStack(spacing: 0) {
-                SentenceBar(line: lines.line(.emotion, size: 23, keepsRoom: true)) { send(.closeAll) }
-                    .padding(.top, Spacing.lg)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        ForEach(sections) { section in
-                            Button { go(to: section.family, scroller) } label: {
-                                Text(verbatim: title(section))
-                                    .pebblesFont(.subheadEmphasized)
-                                    .foregroundStyle(color(section))
-                                    .padding(.horizontal, Spacing.sm)
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, Spacing.sm)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(Text("Families"))
-                }
-                Divider().overlay(Color.pebbles.outlineVariant)
-                ScrollView {
+                SentenceList {
+                    shortcuts(scroller)
+                } rows: {
                     VStack(alignment: .leading, spacing: Spacing.xl) {
                         ForEach(sections) { section in
                             VStack(alignment: .leading, spacing: 8) {
@@ -77,6 +58,33 @@ struct AllEmotionsSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, Spacing.md)
             }
+        }
+    }
+
+    /// The sentence, then the families.
+    private func shortcuts(_ scroller: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            SentenceBar(line: lines.line(.emotion, size: 23, keepsRoom: true)) { send(.closeAll) }
+                .padding(.top, Spacing.lg)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(sections) { section in
+                        Button { go(to: section.family, scroller) } label: {
+                            Text(verbatim: title(section))
+                                .pebblesFont(.subheadEmphasized)
+                                .foregroundStyle(color(section))
+                                .padding(.horizontal, Spacing.sm)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, Spacing.sm)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Families"))
+            }
+            Divider().overlay(Color.pebbles.outlineVariant)
         }
     }
 
