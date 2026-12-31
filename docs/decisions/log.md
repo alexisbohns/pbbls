@@ -2655,3 +2655,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** The past figures change too. A new analytics view must read the two filtered views; `scripts/sql/analytics-accounts.sql` fails in CI if one reads the raw tables. If Google changes the shape of its accounts, the rule needs a new look.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** `packages/supabase/supabase/migrations/20270105090000_analytics_exclude_test_accounts.sql`.
+
+## 2026-12-31 — Emotion marks stay on the achievements page, and deleting a pebble still takes its karma
+
+- **Status:** taken
+- **Scope:** core (db, web, iOS, Android)
+- **Context:** Rewards can weigh on someone who records a hard moment. Since 2026-10-30 an emotion's first pebble is recorded without a word, pays nothing and is never public, and since 2026-12-29 telling a pebble adds 1 karma at most. What is left: the Emotions card and sheet show the 38 emotions, painful ones included, with those not yet met named, and mark a newly met one; and deleting a pebble takes back its karma, so the balance can go below zero.
+- **Decision:** We keep all of it and accept that remainder. The page is a record someone chooses to open: nothing about an emotion is pushed to them.
+- **Why:** The celebration, the payment and the public display are gone. Hiding the emotions not yet met would take apart a page approved as a whole, and keeping karma after a deletion would let it be earned again and again.
+- **Consequences:**
+  - Never retire the `emotion_first` rows with `is_active = false`. `get_achievements` reads active rows only, so every emotion already met would show as not yet met, on builds already shipped too, and a mark once earned is kept.
+  - A first emotion stays unpaid, uncelebrated and private. A new surface that would push, price or publish it reopens this decision.
+  - The six firsts still pay 50 karma and include a lowlight, as the scale of 2026-12-29 kept them. This entry does not revisit them.
+- **Supersedes / Superseded-by:** —
+- **Refs:** #664, #1305, #1944, `packages/supabase/supabase/migrations/20261030100000_achievements_read.sql`, `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
