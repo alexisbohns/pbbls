@@ -90,7 +90,9 @@ class HomeViewModel
             }
             viewModelScope.launch {
                 landed.flow.collect {
-                    onMomentSaved()
+                    readMonthAgain()
+                    // Without the check: it shows nothing, and would take the news the batch has yet to celebrate.
+                    launch { readChecklist() }
                     retryWraps()
                 }
             }
@@ -136,9 +138,13 @@ class HomeViewModel
          * revision bump. The first five read again too, so a first moment ticks its row at once.
          */
         fun onMomentSaved() {
+            readMonthAgain()
+            viewModelScope.launch { loadChecklist() }
+        }
+
+        private fun readMonthAgain() {
             monthJob?.cancel()
             monthJob = viewModelScope.launch { loadMonth() }
-            viewModelScope.launch { loadChecklist() }
         }
 
         // MARK: - Your first five (D11)
@@ -148,11 +154,14 @@ class HomeViewModel
 
         /**
          * The retroactive check first, so a veteran's history is already ticked, then the catalog and the
-         * unlocks side by side (iOS `HomeModel.loadChecklist`). A failed read keeps the last checklist.
+         * unlocks side by side (iOS `HomeModel.loadChecklist`).
          */
-        private suspend fun loadChecklist() {
+        private suspend fun loadChecklist() = readChecklist { achievements.checkIgnoringFailure() }
+
+        /** A failed read keeps the last checklist. [first] runs before it, inside the same generation. */
+        private suspend fun readChecklist(first: suspend () -> Unit = {}) {
             val generation = ++checklistGeneration
-            achievements.checkIgnoringFailure()
+            first()
             runCatchingCancellable {
                 coroutineScope {
                     val catalog = async { achievements.loadCatalog() }

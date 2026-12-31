@@ -146,13 +146,22 @@ class FakeAchievementsService(
         return claimResult
     }
 
+    /** What the server has to grant. The first check of either kind takes it, and only [fireCheck] shows it. */
+    var news: List<String> = emptyList()
+
+    /** The unlock cards shown, by slug. */
+    val celebrated = mutableListOf<String>()
+
     override suspend fun checkIgnoringFailure() {
         checkCount += 1
         calls += "check"
+        news = emptyList()
     }
 
     override fun fireCheck() {
         fireCheckCount += 1
+        celebrated += news
+        news = emptyList()
     }
 
     /** What [isFiringCheck] says: a mutation-path check in flight. */

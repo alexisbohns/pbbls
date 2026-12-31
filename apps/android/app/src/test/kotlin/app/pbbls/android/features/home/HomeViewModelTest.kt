@@ -642,4 +642,28 @@ class HomeViewModelTest {
             val shown = (viewModel.uiState.value.month as HomeSection.Ready).value
             assertEquals(month(pebbles = 3), shown)
         }
+
+    /** A check of Home's grants and shows nothing: it would take the news the batch has yet to celebrate. */
+    @Test
+    fun `moments that land by themselves never ask for the achievements, only read them`() =
+        runTest {
+            armCatalog()
+            val viewModel = viewModel()
+            viewModel.onResumed()
+            advanceUntilIdle()
+            val checks = achievements.checkCount
+
+            achievements.unlocks = ids(ChecklistTask.MOMENT)
+            home.months = listOf(october)
+            landed.tell()
+            advanceUntilIdle()
+
+            assertEquals(checks, achievements.checkCount)
+            assertEquals(
+                1,
+                viewModel.uiState.value.checklist
+                    ?.doneCount,
+            )
+            assertEquals(HomeSection.Ready(HomeWraps(listOf(october))), viewModel.uiState.value.wraps)
+        }
 }

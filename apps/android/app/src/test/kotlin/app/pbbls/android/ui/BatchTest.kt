@@ -135,6 +135,26 @@ class BatchTest : AppUiTest() {
         assertEquals(2, writes.saved.size)
     }
 
+    /** Home is alive behind, and reads again each time some have landed. */
+    @Test
+    fun `left with one kept and others going, the unlock still shows once the last lands`() {
+        val others = CompletableDeferred<Unit>()
+        snaps.uploadGates += listOf(CompletableDeferred(Unit), others, others)
+        pick(3)
+        onCount(R.plurals.batch_keep_all, 3).performClick()
+        compose.waitForIdle()
+        assertEquals(1, writes.saved.size)
+        compose.runOnIdle { achievements.news = listOf("first_moment") }
+        pressBack()
+        onText(R.string.kept_leave).performClick()
+        compose.waitForIdle()
+        assertTrue(achievements.celebrated.isEmpty())
+        compose.runOnIdle { others.complete(Unit) }
+        compose.waitForIdle()
+        assertEquals(3, writes.saved.size)
+        assertEquals(listOf("first_moment"), achievements.celebrated)
+    }
+
     @Test
     fun `one photo is an ordinary moment`() {
         pick(1)
