@@ -366,7 +366,7 @@ class KeptViewModelTest {
             page.vm.onNameChange("La Seine")
             page.vm.onFieldLeft()
             advanceUntilIdle()
-            assertNotNull(page.ui.fieldsErrorRes)
+            assertEquals("the moment is kept: only its text is in question", R.string.moment_save_error_generic, page.ui.fieldsErrorRes)
             page.vm.onNameChange("Le canal")
             page.vm.onFieldLeft()
             advanceUntilIdle()

@@ -19,6 +19,7 @@ import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
@@ -27,7 +28,7 @@ import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.PebbleSnapPayload
-import app.pbbls.android.core.ui.momentWriteErrorRes
+import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
@@ -77,6 +78,8 @@ sealed interface EditMomentUiState {
         val photoShareFailed: Boolean = false,
         /** The moment is saved and is seen by more people than the question named: it is asked again, for [audience]. */
         val asksPhotoAgain: Boolean = false,
+        /** A save got no answer: the moment may hold what it sent, whatever the later ones were told. */
+        val isUnsure: Boolean = false,
     ) : EditMomentUiState {
         val asksPhoto: Boolean get() = audience != null && snap is FormSnap.Pending
 
@@ -402,7 +405,13 @@ class EditMomentViewModel
                             // Uploaded files stay for the retry; dismiss is the cleanup (A-3).
                             snaps.abortCommit()
                             voiceForm.abortCommit(error)
-                            updateContent { it.copy(isSaving = false, saveErrorRes = momentWriteErrorRes(error)) }
+                            updateContent {
+                                it.copy(
+                                    isSaving = false,
+                                    saveErrorRes = momentKeepErrorRes(failure),
+                                    isUnsure = it.isUnsure || !failure.isRefusal(),
+                                )
+                            }
                         },
                     )
                 }

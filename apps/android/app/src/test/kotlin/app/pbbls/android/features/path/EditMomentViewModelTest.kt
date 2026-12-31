@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSnap
@@ -715,5 +716,48 @@ class EditMomentViewModelTest {
             val h = Harness()
             h.voiceForm.openRecorder()
             assertNull(h.voiceForm.state.value.sheet)
+        }
+
+    // ---- An edit with no answer, and leaving ----
+
+    private fun TestScope.open(
+        h: Harness,
+        detail: MomentDetail = UiFixtures.momentDetail(name = "Canal"),
+    ) {
+        h.read.moments = mapOf("moment-1" to detail)
+        h.viewModel.start("moment-1")
+        runCurrent()
+    }
+
+    @Test
+    fun `an edit that got no answer is said as one, and a refusal in its own words`() =
+        runTest {
+            val h = Harness()
+            open(h)
+            h.viewModel.onDraftChange(h.content.draft.copy(name = "Basin"))
+            h.writes.failNext = IOException("the answer was lost")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(R.string.moment_error_unchecked, h.content.saveErrorRes)
+            assertTrue(h.content.isUnsure)
+
+            h.writes.failNext = postgrestException("moment_empty")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(R.string.moment_error_empty, h.content.saveErrorRes)
+            assertTrue("the first may have landed all the same", h.content.isUnsure)
+        }
+
+    @Test
+    fun `a refused edit is not in doubt`() =
+        runTest {
+            val h = Harness()
+            open(h)
+            h.viewModel.onDraftChange(h.content.draft.copy(name = "Basin"))
+            h.writes.failNext = postgrestException("boom")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(R.string.moment_save_error_generic, h.content.saveErrorRes)
+            assertFalse(h.content.isUnsure)
         }
 }

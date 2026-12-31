@@ -16,8 +16,9 @@ import app.pbbls.android.core.data.toDataError
 fun momentWriteErrorRes(error: DataError): Int = momentWriteKnownErrorRes(error) ?: R.string.moment_save_error_generic
 
 /**
- * The copy for a new moment's failed save ([app.pbbls.android.core.data.KeepOnce]). A refusal has its own words; without
- * an answer the moment may be kept, so the line says it could not be checked, and that trying again is safe.
+ * The copy for a failed save of a new moment ([app.pbbls.android.core.data.KeepOnce]) or of Edit moment. A refusal has its
+ * own words; without an answer the moment may be kept, so the line says it could not be checked, and that trying again is
+ * safe.
  */
 @StringRes
 fun momentKeepErrorRes(error: Throwable): Int =
