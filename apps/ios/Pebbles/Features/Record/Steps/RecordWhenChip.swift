@@ -6,6 +6,8 @@ import SwiftUI
 struct RecordWhenChip: View {
     @Binding var happenedAt: Date
     let source: CaptureFlowModel.WhenSource
+    /// The calendar closed, by Done or by a swipe.
+    var onClose: () -> Void = {}
 
     @State private var isPresented = false
     /// The graphical picker's own height, measured, so the sheet fits it.
@@ -21,7 +23,7 @@ struct RecordWhenChip: View {
             HStack(spacing: Spacing.sm) { chipAndCredit }
             VStack(alignment: .leading, spacing: Spacing.xs) { chipAndCredit }
         }
-        .sheet(isPresented: $isPresented) {
+        .sheet(isPresented: $isPresented, onDismiss: onClose) {
             NavigationStack {
                 ScrollView {
                     DatePicker("When", selection: $happenedAt, displayedComponents: [.date, .hourAndMinute])

@@ -235,7 +235,7 @@ struct StoneCeremonyGateTests {
             let supabase = SupabaseService()
             return CompleteRicherStep(
                 momentId: UUID(), name: nil, happenedAt: nil,
-                result: CompletionResult(pebbleId: pebble, karmaDelta: nil, glyph: nil, sharing: .onlyMe),
+                result: CompletionResult(pebbleId: pebble, karmaDelta: nil, glyph: nil, seen: .init(sharing: .onlyMe)),
                 draft: draft, isClosing: closing, hasWords: false, onExit: {}, onRecordAnother: {}, onEdited: {})
                 .environment(supabase)
                 .environment(ReferenceDataService(client: supabase.client))

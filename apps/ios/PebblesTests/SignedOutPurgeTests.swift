@@ -44,6 +44,7 @@ struct SignedOutPurgeTests {
         let keptCloth = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
         let cloth = ClothPictures(
             open: { FakeClothPainter() }, store: keptCloth, sleep: { [sleeper] in try await sleeper.sleep($0) })
+        let pendingShares = PendingShares()
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -53,7 +54,8 @@ struct SignedOutPurgeTests {
             urlCache: urlCache,
             wrapCache: wrapCache,
             stonePictures: stonePictures,
-            clothPictures: cloth
+            clothPictures: cloth,
+            pendingShares: pendingShares
         )
         return Fixture(
             purge: purge,
@@ -61,6 +63,18 @@ struct SignedOutPurgeTests {
             captureDrafts: captureDrafts, refs: refs, stats: stats, urlCache: urlCache, wrapCache: wrapCache,
             stones: stones, cloth: cloth, keptCloth: keptCloth
         )
+    }
+
+    @Test("A sharing that did not go through, with its names, is forgotten")
+    func forgetsPendingShares() {
+        let fixture = makeFixture(), moment = UUID()
+        fixture.purge.pendingShares.set(
+            .init(sharing: MomentSharing(level: .people, connectionIds: [UUID()]), failure: .refused, names: ["Léa"]),
+            for: moment)
+
+        fixture.purge.run()
+
+        #expect(fixture.purge.pendingShares.pending(for: moment) == nil)
     }
 
     @Test("The kept stones are deleted from disk")
@@ -128,13 +142,14 @@ struct SignedOutPurgeTests {
         fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: false, snap: nil), ownerId: owner)
         draft.description = "A few words"
         fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: true, snap: nil), ownerId: other)
+        fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: false), ownerId: owner, .shot(UUID()))
         #expect(fixture.captureDrafts.load(ownerId: owner)?.draft.name == "Coffee")
         #expect(fixture.captureDrafts.load(ownerId: other)?.hasEditedDate == true)
 
         fixture.purge.run()
 
-        #expect(fixture.captureDrafts.load(ownerId: owner) == nil)
-        #expect(fixture.captureDrafts.load(ownerId: other) == nil)
+        #expect(fixture.captureDrafts.next(ownerId: owner) == nil)
+        #expect(fixture.captureDrafts.next(ownerId: other) == nil)
     }
 
     @Test("Souls and collections are forgotten, shared domains are kept")

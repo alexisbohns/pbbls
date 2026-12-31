@@ -22,6 +22,8 @@ final class CaptureFlowModel {
     var hasVoice = false
     private(set) var isSaving = false
     private(set) var saveError: String?
+    /// The last pick or shot could not be read, or taken now. Said until the next one, or a save.
+    private(set) var pickError: String?
     /// Set once the user changes the date themselves: a photo's capture date
     /// then never overrides their choice.
     private(set) var hasEditedDate = false
@@ -34,12 +36,15 @@ final class CaptureFlowModel {
     }
 
     private let haptic: @MainActor (TapHaptic) -> Void
+    private let say: @MainActor (String) -> Void
 
     /// `startingAt: .moment` is the quick moment: the page without the start
     /// page. A restored draft lands on the page either way.
     init(haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
+         say: @escaping @MainActor (String) -> Void = { SpokenFailure.say($0) },
          startingAt step: CaptureStep = .photo) {
         self.haptic = haptic
+        self.say = say
         self.step = step
     }
 
@@ -48,6 +53,13 @@ final class CaptureFlowModel {
 
     /// Closing asks first. Words count, though they cannot be kept alone.
     var hasSomethingEntered: Bool { canSave || !draft.description.allSatisfy(\.isWhitespace) }
+
+    /// Nothing on the page: a photo just taken or a voice just recorded is then a
+    /// moment by itself, and is attached otherwise. A date someone set counts,
+    /// and so does who the moment is for, or a save nobody answered.
+    func isUntouched(photoIsComing: Bool, pick: FacePick, hasUnansweredSave: Bool) -> Bool {
+        !hasSomethingEntered && !photoIsComing && !hasEditedDate && pick.level == .secret && !hasUnansweredSave
+    }
 
     func advance() {
         guard let next = step.next else { return }
@@ -116,5 +128,13 @@ final class CaptureFlowModel {
         haptic(.warning)
         isSaving = false
         saveError = message
+        say(message)
     }
+
+    func failPick(_ message: String) {
+        pickError = message
+        say(message)
+    }
+
+    func clearPickError() { pickError = nil }
 }

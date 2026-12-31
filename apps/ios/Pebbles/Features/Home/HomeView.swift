@@ -22,10 +22,12 @@ struct HomeView: View {
     @Environment(AchievementsService.self) private var achievements
     @State private var showsCamera = false
     @State private var showsCameraUnavailable = false
-    @State private var camera: CameraMomentCoordinator?
+    /// The photo just taken, until the camera has closed: two covers never race.
+    @State private var taken: TakenPhoto?
+    @State private var shot: TakenPhoto?
+    /// What was done under the camera's cover.
+    @State private var underShot = KeptUnderCover()
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "home")
-    @State private var cameraError: String?
-    @State private var naming: MomentDetail?
     @State private var completing: CompleteTarget?
     @State private var openWrap: CalendarMonth?
     @State private var taskSheet: HomeChecklist.Task?
@@ -33,6 +35,12 @@ struct HomeView: View {
     @State private var pendingTask: HomeChecklist.Task?
     @Environment(EmotionPaletteService.self) private var palettes
     @Environment(ReferenceDataService.self) private var references
+
+    private struct TakenPhoto: Identifiable {
+        let id = UUID()
+        let image: UIImage
+        let takenAt: Date
+    }
 
     private struct CompleteTarget: Identifiable, Equatable {
         let momentId: UUID
@@ -52,7 +60,6 @@ struct HomeView: View {
                 HomeContent(
                     model: model, lookups: lookups, liveMonth: liveMonth,
                     zone: SpineCalendar.current.timeZone, locale: SpineStrings.appLocale,
-                    cameraSaving: camera?.isSaving == true, cameraError: cameraError,
                     onCamera: openCamera,
                     onQuick: { showsQuick = true },
                     onPebble: { showsCapture = true },
@@ -60,8 +67,7 @@ struct HomeView: View {
                     onWeek: { nav.go(.path, intent: .focusWeek($0)) },
                     onRetryWraps: { Task { await model.loadWraps() } },
                     onTask: { taskSheet = $0 },
-                    onClaim: { Task { await model.claim() } },
-                    onDismissCameraError: { cameraError = nil }
+                    onClaim: { Task { await model.claim() } }
                 )
             }
             .onChange(of: nav.scrollToTop[.home, default: 0]) {
@@ -98,16 +104,30 @@ struct HomeView: View {
                 reloadChecklist()
             })
         }
-        .fullScreenCover(isPresented: $showsCamera) {
+        .fullScreenCover(isPresented: $showsCamera, onDismiss: {
+            shot = taken
+            taken = nil
+        }, content: {
             CameraPicker(
                 onCapture: { image, shutter in
+                    taken = TakenPhoto(image: image, takenAt: shutter)
                     showsCamera = false
-                    Task { await capture(image, at: shutter) }
                 },
                 onCancel: { showsCamera = false }
             )
             .ignoresSafeArea()
-        }
+        })
+        // Kept at once, and named on the page that follows (F5).
+        .fullScreenCover(item: $shot, onDismiss: {
+            if underShot.needsCheck { achievements.fireCheck() }
+            underShot = KeptUnderCover()
+        }, content: { photo in
+            CaptureFlowView(entry: .shot(photo.image, photo.takenAt), onMomentChanged: { id in
+                underShot.changed(id)
+                revision.bump(from: .home)
+                reloadChecklist()
+            }, onPebbleMade: { underShot.pebbleMade() })
+        })
         .alert("home.camera.unavailable", isPresented: $showsCameraUnavailable) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -125,18 +145,6 @@ struct HomeView: View {
         }) { task in
             ChecklistTaskSheet(task: task, onGo: { pendingTask = task })
         }
-        .sheet(item: $naming) { detail in
-            EditMomentSheet(detail: detail, onSaved: { revision.bump(from: .home) })
-        }
-        .safeAreaInset(edge: .bottom) {
-            if let landed = camera?.landed {
-                MomentToast(landed: landed, onName: { name(landed) }, onDismiss: { dismissToast() })
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.bottom, Spacing.sm)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.snappy, value: camera?.landed)
         .navigationDestination(for: HomeRoute.self) { route in
             switch route {
             case .guide(let slug): guideDestination(slug)
@@ -225,36 +233,6 @@ struct HomeView: View {
         if CameraPicker.isAvailable { showsCamera = true } else { showsCameraUnavailable = true }
     }
 
-    private func capture(_ image: UIImage, at shutter: Date) async {
-        cameraError = nil
-        guard let userId else {
-            logger.error("camera moment: no session")
-            cameraError = String(localized: "home.quick.error")
-            return
-        }
-        let coordinator = camera ?? CameraMomentCoordinator(client: supabase.client, userId: userId)
-        camera = coordinator
-        await coordinator.capture(image, at: shutter)
-        if coordinator.landed != nil {
-            achievements.fireCheck()
-            revision.bump(from: .home)
-            reloadChecklist()
-        }
-        cameraError = coordinator.error
-    }
-
-    private func name(_ landed: CameraMomentCoordinator.LandedMoment) {
-        dismissToast()
-        Task {
-            do {
-                naming = try await MomentsService(client: supabase.client).moment(id: landed.momentId)
-            } catch {
-                logger.error("moment(id:) failed: \(error.localizedDescription, privacy: .private)")
-                cameraError = String(localized: "home.toast.openFailed")
-            }
-        }
-    }
-
     private func reloadChecklist() {
         Task { await model.loadChecklist() }
     }
@@ -271,7 +249,7 @@ struct HomeView: View {
     }
 
     /// The pebble task completes the newest bare moment; with none (or an
-    /// unreadable Path) it records one and chains into Complete. The row is only
+    /// unreadable Path) it records one, whose page offers the pebble. The row is only
     /// undone for a user who has never completed a pebble, so the first moment of
     /// the feed is the answer and the read is bounded in practice.
     private func completeNewestBare() async {
@@ -291,8 +269,6 @@ struct HomeView: View {
         }
         showsCapture = true
     }
-
-    private func dismissToast() { camera?.clearLanded() }
 
     private var userId: UUID? { supabase.session?.user.id }
 }

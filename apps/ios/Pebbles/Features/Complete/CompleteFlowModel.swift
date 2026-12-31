@@ -10,9 +10,9 @@ struct CompletionResult: Equatable {
     /// sent, or the skin the pebble already had. A `var` with a nil default,
     /// so the memberwise initialiser keeps its three-argument form.
     var skin: String?
-    /// Who can read the moment, as read before the write; completing it changes
-    /// nothing there. Nil when it could not be read.
-    var sharing: MomentSharing?
+    /// Who can read the moment, as known before the write; completing it changes
+    /// nothing there.
+    var seen = PendingShares.Seen()
 }
 
 /// The Complete flow's state machine. Views own no flow state: a tap that

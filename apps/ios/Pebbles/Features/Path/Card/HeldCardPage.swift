@@ -46,7 +46,7 @@ struct HeldCardPage: View {
     @State private var choosingAudience: SharingModel?
     /// The moment "Who was there?" is up for (the row).
     @State private var asking: MomentDetail?
-    /// The people are in doubt and could not be read.
+    /// The people, or who sees it, are in doubt and could not be read.
     @State private var askFailed = false
     /// The moment was deleted while it was asked: the page leaves with the sheet.
     @State private var momentIsGone = false
@@ -73,7 +73,7 @@ struct HeldCardPage: View {
         self.onClose = onClose
         seededDetail = request.seed.flatMap { MomentDetail(seed: $0) }
         _model = State(initialValue: HeldCardModel(momentId: request.momentId, origin: request.origin,
-                                                   onChanged: request.onChanged))
+                                                   pendings: .shared, onChanged: request.onChanged))
     }
 
     /// Something of the page's is presented over it.
@@ -125,8 +125,11 @@ struct HeldCardPage: View {
             guard model.detail?.sharing?.level == .people else { return }
             knownConnections = await connections.refreshIgnoringFailure()
         }
-        .sheet(item: $choosingAudience) { model in
-            SharingSheet(model: model, opening: .parts) { _, _ in saved() }
+        .sheet(item: $choosingAudience, onDismiss: choseAudience) { sheet in
+            SharingSheet(model: sheet, opening: .parts, onSaved: { sharing, _ in
+                model.sharingSaved(sharing)
+                saved()
+            }, onUnsure: model.sharingUnsure)
         }
         .sheet(item: $asking, onDismiss: askedWho) { detail in
             WhoWasThereSheet(detail: detail, onSaved: peopleSaved, onUnsure: model.doubtPeople,
@@ -149,7 +152,7 @@ struct HeldCardPage: View {
         }
         .sheet(isPresented: $isPresentingEditMoment) {
             if let detail = model.detail {
-                EditMomentSheet(detail: detail, onSaved: saved)
+                EditMomentSheet(detail: detail, onSaved: saved, onUnsure: saved)
             }
         }
         // `item:` keeps the model through the dismissal, so the picker stays drawn as it slides away.
@@ -556,23 +559,41 @@ extension HeldCardPage {
 
     /// The page's row. Its tap waits for the loaded moment, and for the print to end.
     fileprivate func sharingLine(_ detail: MomentDetail) -> SharingLine? {
-        guard let sharing = detail.sharing else { return nil }
+        let onTap = isIdle ? openAudience : nil
+        if model.isAudienceInDoubt { return SharingLine(label: nil, level: nil, onTap: onTap) }
+        guard let sharing = model.sharing(of: detail) else { return nil }
         return SharingLine(label: sharing.summary(connections: knownConnections), level: sharing.level,
-                           photoStaysPrivate: photoStaysPrivate(detail), onTap: isIdle ? openAudience : nil)
+                           photoStaysPrivate: photoStaysPrivate(detail), onTap: onTap)
     }
 
     /// The page's rows answer a tap once the moment is loaded, and not while it prints.
     private var isIdle: Bool { model.detail != nil && model.completion == nil && printStart == nil }
 
     fileprivate func photoStaysPrivate(_ detail: MomentDetail) -> Bool {
-        guard let sharing = detail.sharing else { return false }
+        guard let sharing = model.sharing(of: detail) else { return false }
         return sharing.isShared && !sharing.photosShared && !detail.snaps.isEmpty
     }
 
+    /// Obeys `HeldCardModel.audienceToAsk`.
     fileprivate func openAudience() {
-        guard let detail = model.detail else { return }
-        choosingAudience = SharingModel(detail: detail,
-                                        store: SharingStore(supabase: supabase, connections: connections))
+        Task {
+            let asked = await model.audienceToAsk { try await service.moment(id: request.momentId) }
+            // The page may have closed or opened something else while it read.
+            guard host.phase == .open, isIdle, !isCovered else { return }
+            switch asked {
+            case .ask(let detail):
+                choosingAudience = SharingModel(detail: detail,
+                                                store: SharingStore(supabase: supabase, connections: connections))
+            case .unreadable: askFailed = true
+            case .busy: break
+            }
+        }
+    }
+
+    /// The sheet has closed: after a lost answer the moment is read. Finding what was
+    /// asked ends the doubt; anything else waits for a tap on the row.
+    fileprivate func choseAudience() {
+        if model.isAudienceInDoubt { saved() }
     }
 
     // MARK: - Who was there (#1914)

@@ -13,6 +13,39 @@ struct CaptureFlowModelTests {
         return (CaptureFlowModel(haptic: { recorder.taps.append($0) }), recorder)
     }
 
+    @Test("a photo or a voice is a moment by itself only when nothing at all is on the page")
+    func untouched() {
+        func isUntouched(_ change: (CaptureFlowModel) -> Void = { _ in }, photoIsComing: Bool = false,
+                         pick: FacePick = .me, hasUnansweredSave: Bool = false) -> Bool {
+            let model = CaptureFlowModel(haptic: { _ in }, startingAt: .moment)
+            change(model)
+            return model.isUntouched(photoIsComing: photoIsComing, pick: pick, hasUnansweredSave: hasUnansweredSave)
+        }
+        #expect(isUntouched() && isUntouched({ $0.setDescription("  ") }))
+        #expect(!isUntouched({ $0.setName("Swim") }) && !isUntouched({ $0.setDescription("Cold") }))
+        #expect(!isUntouched({ $0.hasSnap = true }) && !isUntouched({ $0.hasVoice = true }))
+        #expect(!isUntouched({ $0.setHappenedAt(.now) }) && !isUntouched(photoIsComing: true))
+        #expect(!isUntouched(pick: FacePick(level: .people, people: [UUID()])))
+        #expect(!isUntouched(pick: FacePick(level: .connections, people: [])))
+        #expect(!isUntouched(hasUnansweredSave: true))
+    }
+
+    @Test("each failure is said once, when it happens")
+    func says() {
+        var said: [String] = []
+        let model = CaptureFlowModel(haptic: { _ in }, say: { said.append($0) })
+        model.fail(on: .moment, "Not kept")
+        #expect(said == ["Not kept"] && model.saveError == "Not kept")
+        model.failPick("Unreadable")
+        #expect(said == ["Not kept", "Unreadable"] && model.pickError == "Unreadable")
+        model.clearPickError()
+        #expect(model.pickError == nil && said.count == 2)
+        // The same words again are another failure.
+        model.beginSaving()
+        model.fail("Not kept")
+        #expect(said.last == "Not kept" && said.count == 3)
+    }
+
     @Test("photo advances to the moment page, which is the last step")
     func advance() {
         let (model, recorder) = model()

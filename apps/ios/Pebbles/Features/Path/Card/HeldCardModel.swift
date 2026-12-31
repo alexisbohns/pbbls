@@ -44,7 +44,12 @@ final class HeldCardModel {
     /// "Your pebble" is announced once after a print, then this goes false.
     private(set) var announcing = false
 
-    var detail: MomentDetail? { loaded?.detail }
+    /// As read, but for who sees it: that is what is known now.
+    var detail: MomentDetail? {
+        guard var detail = loaded?.detail else { return nil }
+        detail.sharing = sharing(of: detail)
+        return detail
+    }
     var completion: Completion? { loaded?.completion }
     private(set) var isDeleting = false
     /// Set before the close a delete triggers, so that close never flies (E4).
@@ -54,24 +59,32 @@ final class HeldCardModel {
     private var doubtedAt: Int?
     @ObservationIgnored private var isWritingPeople = false
     @ObservationIgnored private var isReadingPeople = false
+    @ObservationIgnored private var isCheckingSharing = false
+    /// Resumed when no load is in flight any more.
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     @ObservationIgnored let momentId: UUID
     /// Only the latest load applies: a save's reload and a pebble delete's can
     /// run at once, and the slower fetch must not land last.
     @ObservationIgnored private var loadGeneration = 0
     @ObservationIgnored private let origin: AppTab
+    private let pendings: PendingShares?
     @ObservationIgnored private let onChanged: @MainActor () -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "held-card")
 
-    init(momentId: UUID, origin: AppTab, onChanged: @escaping @MainActor () -> Void) {
+    /// `pendings`: what the app knows of who sees the moment; nil when the page
+    /// around this model keeps that itself (the kept page).
+    init(momentId: UUID, origin: AppTab, pendings: PendingShares? = nil, onChanged: @escaping @MainActor () -> Void) {
         self.momentId = momentId
+        self.pendings = pendings
         self.origin = origin
         self.onChanged = onChanged
     }
 
     /// The first load and every reload in place. A failed reload keeps the page
     /// it has; a cancelled load (the page left) changes nothing.
-    func load(_ fetch: () async throws -> MomentDetail) async {
+    /// `checksSharing`: the person asked who sees it (`PendingShares.land`).
+    func load(checksSharing: Bool = false, _ fetch: () async throws -> MomentDetail) async {
         loadGeneration += 1
         let generation = loadGeneration
         // A load started under a hold is the save's reload: it ends the hold with `isLoading`.
@@ -82,10 +95,12 @@ final class HeldCardModel {
             if generation == loadGeneration {
                 isLoading = false
                 if releasesHold { printHeld = false }
+                waiting.forEach { $0.resume() }
+                waiting = []
             }
         }
         do {
-            let fresh = try await fetch()
+            let fresh = try await read(isCheck: checksSharing, fetch)
             guard !Task.isCancelled, generation == loadGeneration else { return }
             apply(fresh)
             if let doubtedAt, generation > doubtedAt, !isWritingPeople { self.doubtedAt = nil }
@@ -95,6 +110,11 @@ final class HeldCardModel {
             logger.error("held card load failed: \(error.localizedDescription, privacy: .private)")
             if detail == nil { phase = .failed }
         }
+    }
+
+    private func read(isCheck: Bool, _ fetch: () async throws -> MomentDetail) async throws -> MomentDetail {
+        guard let pendings else { return try await fetch() }
+        return try await pendings.read(momentId, isCheck: isCheck, fetch)
     }
 
     /// The Complete flow's card save started: the print waits for its reload.
@@ -144,11 +164,11 @@ final class HeldCardModel {
 
     // MARK: Who was there
 
-    /// What a tap on "Who was there?" leads to.
+    /// What a tap on "Who was there?", or on who sees it, leads to.
     enum Asking: Equatable {
-        /// The chooser opens, on this moment's people.
+        /// The chooser opens, on this moment.
         case ask(MomentDetail)
-        /// The people are in doubt and could not be read: it stays closed.
+        /// What it asks is in doubt and could not be read: it stays closed.
         case unreadable
         /// Another tap, or a newer load, is reading already.
         case busy
@@ -201,6 +221,44 @@ final class HeldCardModel {
         self.loaded = Loaded(detail: detail, completion: loaded.completion)
         isWritingPeople = false
         doubtedAt = nil
+    }
+
+    // MARK: Who sees it
+
+    /// A sharing was sent and its answer lost: nobody is named until the moment is read.
+    var isAudienceInDoubt: Bool { pendings?.isUnchecked(momentId) == true }
+
+    /// Who sees the moment, for any copy of it the page draws: the one under the
+    /// print dates from before the pebble. A seed is as old as the Path's last read:
+    /// it is not believed when something else is known, nor the reverse.
+    func sharing(of shown: MomentDetail) -> MomentSharing? {
+        guard let pendings else { return shown.sharing }
+        let now = pendings.sharing(for: momentId, otherwise: shown.sharing)
+        return loaded == nil && now != shown.sharing ? nil : now
+    }
+
+    /// The sheet saved: the page says it at once, whatever the reload does.
+    func sharingSaved(_ sharing: MomentSharing) {
+        pendings?.saved(sharing, for: momentId)
+    }
+
+    /// The sheet's save was not answered.
+    func sharingUnsure(_ asked: MomentSharing) {
+        pendings?.set(.init(sharing: asked, failure: .unchecked, names: []), for: momentId)
+    }
+
+    /// May the sheet open, and on what. In doubt, the tap is the check: a read under
+    /// way is waited for, then the moment is read again unless that was enough.
+    func audienceToAsk(_ fetch: () async throws -> MomentDetail) async -> Asking {
+        if isAudienceInDoubt {
+            guard !isCheckingSharing else { return .busy }
+            isCheckingSharing = true
+            defer { isCheckingSharing = false }
+            if isLoading { await withCheckedContinuation { waiting.append($0) } }
+            if isAudienceInDoubt { await load(checksSharing: true, fetch) }
+        }
+        guard !isAudienceInDoubt, let detail else { return isLoading ? .busy : .unreadable }
+        return .ask(detail)
     }
 
     /// A save, a delete or a completion: the opener reloads its list, and the

@@ -24,10 +24,12 @@ struct VoiceRecorderSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
-    init(onDone: @escaping (RecordedVoice) -> Void, onCancel: @escaping () -> Void) {
+    /// `keepsOnStop`: the take goes to `onDone` as it stops, without the review step.
+    init(keepsOnStop: Bool = false, onDone: @escaping (RecordedVoice) -> Void, onCancel: @escaping () -> Void) {
         _model = State(initialValue: VoiceRecorderSheetModel(
             recorder: VoiceRecorder(capture: SystemVoiceCapture()),
             player: VoicePlayer(),
+            keepsOnStop: keepsOnStop,
             onDone: onDone,
             onCancel: onCancel
         ))
@@ -40,6 +42,7 @@ struct VoiceRecorderSheet: View {
                 canKeep: model.canKeep,
                 onKeep: keep,
                 onOpenSettings: openSettings,
+                showsKeep: !model.keepsOnStop,
                 machine: { VoiceMachineHost(model: model.machine).disabled(model.isHandled) }
             )
             .onPreferenceChange(VoiceSheetContentHeightKey.self) { height in
@@ -104,6 +107,7 @@ struct VoiceRecorderContent<Machine: View>: View {
     /// The reference render cannot draw a `ScrollView`; the app always scrolls
     /// (at accessibility sizes the message and the button outgrow the detent).
     var scrolls = true
+    var showsKeep = true
     @ViewBuilder let machine: () -> Machine
 
     var body: some View {
@@ -129,7 +133,7 @@ struct VoiceRecorderContent<Machine: View>: View {
                 .accessibilityAddTraits(.isHeader)
             machineRow
             message
-            if state != .denied {
+            if showsKeep, state != .denied {
                 Button(action: onKeep) { Text("Keep") }
                     .buttonStyle(PebblesPrimaryButtonStyle())
                     .disabled(!canKeep)

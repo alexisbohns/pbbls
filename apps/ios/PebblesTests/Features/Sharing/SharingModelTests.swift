@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 @testable import Pebbles
 
@@ -11,6 +12,8 @@ struct SharingModelTests {
         var writes: [MomentSharing] = []
         var usualWrites: [Bool] = []
         var failure: String?
+        /// The server's own refusal; `failure` alone is an answer that never came.
+        var refusal: String?
         var people: [Connection] = []
     }
 
@@ -25,6 +28,7 @@ struct SharingModelTests {
                 return usual
             },
             setAudience: { _, choice in
+                if let slug = recorder.refusal { throw PostgrestError(code: "P0002", message: slug) }
                 if let failure = recorder.failure { throw Refused(errorDescription: failure) }
                 recorder.writes.append(choice)
             },
@@ -47,7 +51,7 @@ struct SharingModelTests {
         let model = try await model(recorder: recorder)
         model.choose(.connections)
         #expect(model.asksPhoto && model.photo.mustPick && model.photo.value == nil)
-        #expect(!model.canSave)
+        #expect(model.photo.setsUsual && !model.canSave)
         model.photo.pick(false)
         #expect(model.canSave)
         #expect(await model.save() == MomentSharing(level: .connections))
@@ -61,7 +65,7 @@ struct SharingModelTests {
         let model = try await model(usual: usual, recorder: recorder)
         model.choose(.connections)
         #expect(!model.photo.mustPick && model.photo.value == usual)
-        #expect(model.canSave)
+        #expect(!model.photo.setsUsual && model.canSave)
         model.photo.pick(!usual)
         #expect(await model.save()?.photosShared == !usual)
         #expect(recorder.usualWrites.isEmpty)
@@ -72,7 +76,7 @@ struct SharingModelTests {
         let recorder = Recorder()
         let model = try await model(usualFails: true, recorder: recorder)
         model.choose(.connections)
-        #expect(model.photo.mustPick)
+        #expect(model.photo.mustPick && !model.photo.setsUsual)
         model.photo.pick(true)
         #expect(await model.save()?.photosShared == true)
         #expect(recorder.usualWrites.isEmpty)
@@ -125,6 +129,42 @@ struct SharingModelTests {
         #expect(!model.showsNothing)
         model.photo.pick(false)
         #expect(model.showsNothing)
+    }
+
+    @Test("after a lost answer it never says that nothing changed, and the first choice can be saved again")
+    func lostAnswer() async throws {
+        let unsure = String(localized: "Your moment is kept, but we couldn't check who can see it.")
+        let recorder = Recorder()
+        recorder.failure = "offline"
+        let model = try await model(snaps: false, recorder: recorder)
+        model.choose(.connections)
+        #expect(await model.save() == nil)
+        #expect(model.saveError == unsure && model.unanswered?.level == .connections)
+        // Refused now, but the first one may have landed.
+        recorder.refusal = "not_authorized"
+        #expect(await model.save() == nil)
+        #expect(model.saveError == unsure)
+        // Back to only you: the server may not be there.
+        recorder.refusal = nil
+        recorder.failure = nil
+        model.choose(.secret)
+        #expect(model.canSave)
+        #expect(await model.save() == .onlyMe)
+        #expect(model.unanswered == nil && !model.canSave)
+    }
+
+    @Test("a refusal says that nothing changed; a deleted moment is gone")
+    func refused() async throws {
+        let recorder = Recorder()
+        recorder.refusal = "not_authorized"
+        let model = try await model(snaps: false, recorder: recorder)
+        model.choose(.connections)
+        #expect(await model.save() == nil)
+        #expect(model.saveError == String(localized: "Couldn't change who can see it. Nothing changed, try again."))
+        #expect(!model.isGone)
+        recorder.refusal = "moment_not_found"
+        #expect(await model.save() == nil)
+        #expect(model.isGone)
     }
 
     @Test("a failed save keeps the choice, says so, and can be tried again")

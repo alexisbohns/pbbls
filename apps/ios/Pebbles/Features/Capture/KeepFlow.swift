@@ -10,6 +10,8 @@ enum KeepOutcome: Equatable {
     case keptShareRefused(UUID, MomentSharing)
     /// Kept; nobody knows whether the sharing landed.
     case keptShareUnchecked(UUID, MomentSharing)
+    /// Kept, then deleted elsewhere before it could be shared.
+    case gone(UUID)
     /// Not kept, and why, ready to show.
     case refused(String)
     /// The save was not answered: the moment may be there.
@@ -89,7 +91,11 @@ final class KeepFlow {
             return .kept(id)
         } catch {
             logger.error("set_moment_audience failed: \(error.localizedDescription, privacy: .private)")
-            guard WriteFailure(error) != .unanswered else { return .keptShareUnchecked(id, sharing) }
+            switch WriteFailure(error) {
+            case .unanswered: return .keptShareUnchecked(id, sharing)
+            case .refused(.momentNotFound): return .gone(id)
+            case .refused: break
+            }
             guard error.localizedDescription.contains("connection_not_found") else {
                 return .keptShareRefused(id, sharing)
             }

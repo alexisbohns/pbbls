@@ -4,11 +4,20 @@ import os
 
 /// Device-local autosave for the unsaved moment page (record-flow D2): name,
 /// words, when, whether the user set the date, and the uploaded snap's
-/// reference so the page survives a process kill. One file per owner, since
-/// there is one Capture at a time; `SignedOutPurge` clears them all.
+/// reference so the page survives a process kill. Per owner, one file for the
+/// page and one for each photo or voice kept at once, so none writes over
+/// another; `SignedOutPurge` clears them all.
 @Observable
 @MainActor
 final class CaptureDraftStore {
+    /// Whose file it is: two moments never share one.
+    enum Slot: Equatable {
+        /// The page someone was writing.
+        case page
+        /// A photo or a voice kept at once.
+        case shot(UUID)
+    }
+
     private let directory: URL
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "capture-draft")
 
@@ -20,42 +29,64 @@ final class CaptureDraftStore {
 
     init(directory: URL) { self.directory = directory }
 
-    func load(ownerId: UUID) -> CaptureDraftSnapshot.Saved? {
-        guard let data = try? Data(contentsOf: fileURL(for: ownerId)) else { return nil }
+    func load(ownerId: UUID, _ slot: Slot = .page) -> CaptureDraftSnapshot.Saved? {
+        guard let data = try? Data(contentsOf: fileURL(for: ownerId, slot)) else { return nil }
         do {
             let snapshot = try JSONDecoder().decode(CaptureDraftSnapshot.self, from: data)
             guard snapshot.ownerId == ownerId, !snapshot.saved.isEmpty else {
-                clear(ownerId: ownerId)
+                clear(ownerId: ownerId, slot)
                 return nil
             }
             return snapshot.saved
         } catch {
             logger.warning("discarding unreadable capture draft: \(error.localizedDescription, privacy: .private)")
-            clear(ownerId: ownerId)
+            clear(ownerId: ownerId, slot)
             return nil
         }
     }
 
-    func save(_ saved: CaptureDraftSnapshot.Saved, ownerId: UUID) {
+    func save(_ saved: CaptureDraftSnapshot.Saved, ownerId: UUID, _ slot: Slot = .page) {
         guard !saved.isEmpty else {
-            clear(ownerId: ownerId)
+            clear(ownerId: ownerId, slot)
             return
         }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let snapshot = CaptureDraftSnapshot(ownerId: ownerId, saved: saved)
-            try JSONEncoder().encode(snapshot).write(to: fileURL(for: ownerId), options: .atomic)
+            try JSONEncoder().encode(snapshot).write(to: fileURL(for: ownerId, slot), options: .atomic)
         } catch {
             logger.error("capture draft write failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 
-    func clear(ownerId: UUID) { try? FileManager.default.removeItem(at: fileURL(for: ownerId)) }
+    /// What the next opening brings back: a photo or a voice first, the oldest
+    /// one, and the page once none waits.
+    func next(ownerId: UUID) -> (slot: Slot, saved: CaptureDraftSnapshot.Saved)? {
+        let prefix = shotPrefix(ownerId)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let shots = names
+            .filter { $0.hasPrefix(prefix) && $0.hasSuffix(".json") }
+            .compactMap { UUID(uuidString: String($0.dropFirst(prefix.count).dropLast(5))) }
+            .compactMap { id in load(ownerId: ownerId, .shot(id)).map { (slot: Slot.shot(id), saved: $0) } }
+        return shots.min { $0.saved.draft.happenedAt < $1.saved.draft.happenedAt }
+            ?? load(ownerId: ownerId).map { (.page, $0) }
+    }
+
+    func clear(ownerId: UUID, _ slot: Slot = .page) {
+        try? FileManager.default.removeItem(at: fileURL(for: ownerId, slot))
+    }
+
     func clearAll() { try? FileManager.default.removeItem(at: directory) }
 
-    private func fileURL(for ownerId: UUID) -> URL {
-        directory.appendingPathComponent("\(ownerId.uuidString.lowercased()).json")
+    private func fileURL(for ownerId: UUID, _ slot: Slot) -> URL {
+        let name = switch slot {
+        case .page: ownerId.uuidString.lowercased()
+        case .shot(let id): shotPrefix(ownerId) + id.uuidString.lowercased()
+        }
+        return directory.appendingPathComponent("\(name).json")
     }
+
+    private func shotPrefix(_ ownerId: UUID) -> String { "\(ownerId.uuidString.lowercased())-shot-" }
 }
 
 /// The file body. `happened_at` at whole seconds (the standing timestamp rule).

@@ -40,6 +40,11 @@ final class VoicePlayback {
         }
     }
 
+    /// One key for all: the first tap loads and plays, the next ones pause and go on.
+    func toggle(storagePath: String, repo: () -> any PebbleVoiceRepositoryProtocol) {
+        if player.state == .idle { play(storagePath: storagePath, repo: repo()) } else { player.toggle() }
+    }
+
     func stop() {
         generation += 1
         isStarting = false

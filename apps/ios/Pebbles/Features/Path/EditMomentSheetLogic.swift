@@ -1,5 +1,23 @@
 import Foundation
 
+/// How the saves of one edit ended, until one succeeds.
+struct EditMomentSaves: Equatable {
+    /// Why the last one did not go through, ready to show.
+    private(set) var error: String?
+    /// One was not answered: the moment may hold the edit, whatever the next ones say.
+    private(set) var isUnsure = false
+
+    mutating func begin() { error = nil }
+
+    /// Nothing was sent.
+    mutating func hold(_ reason: String) { error = reason }
+
+    mutating func fail(_ error: Error) {
+        self.error = userMessageForKeepError(error)
+        if WriteFailure(error) == .unanswered { isUnsure = true }
+    }
+}
+
 /// Pure decisions of `EditMomentSheet`, kept out of the view so they can be tested.
 enum EditMomentSheetLogic {
     /// Whether the sheet's `onDisappear` may clean up the voice (a pending

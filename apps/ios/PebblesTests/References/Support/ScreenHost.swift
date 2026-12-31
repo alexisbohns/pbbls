@@ -25,6 +25,7 @@ enum ScreenHost {
             .environment(palettes)
             .environment(AchievementsService(client: supabase.client))
             .environment(KarmaNotificationService())
+            .environment(ConnectionsService(supabase: supabase))
             // SettingsSheet's Developer section reads it in a Debug build.
             .environment(OnboardingGateModel(defaults: UserDefaults(suiteName: "screen-host-\(UUID())") ?? .standard))
             .environment(\.stoneSweeps, false)

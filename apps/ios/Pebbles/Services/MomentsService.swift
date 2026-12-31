@@ -39,6 +39,22 @@ struct MomentsService {
             .value
     }
 
+    /// The same, telling a moment deleted meanwhile from a read that failed:
+    /// the first is `moment_not_found`, as the writes say it.
+    func momentIfThere(id: UUID) async throws -> MomentDetail {
+        try await requireSession()
+        let rows: [MomentDetail] = try await client
+            .from("v_moments_full")
+            .select(Self.detailColumns)
+            .eq("id", value: id)
+            .execute()
+            .value
+        guard let moment = rows.first else {
+            throw PostgrestError(code: "P0002", message: MomentWriteError.momentNotFound.rawValue)
+        }
+        return moment
+    }
+
     /// Who the moment holds now, read just before a write of its people.
     func people(momentId: UUID) async throws -> [MomentDetail.SoulRef] {
         let rows: [MomentPeopleRow] = try await client

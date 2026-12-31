@@ -34,6 +34,8 @@ struct SignedOutPurge {
     var stonePictures: StonePictures = .shared
     /// The cloth's pictures, which bear people's names, in memory and on the device (#1934).
     var clothPictures: ClothPictures = .shared
+    /// Sharings that did not go through, with people's names, in memory (F12).
+    var pendingShares: PendingShares = .shared
 
     private static let logger = Logger(subsystem: "app.pbbls.ios", category: "signed-out-purge")
 
@@ -48,6 +50,7 @@ struct SignedOutPurge {
         wrapCache.clear()
         stonePictures.forget()
         clothPictures.forget()
+        pendingShares.removeAll()
         Self.logger.info("cleared local account state")
     }
 }

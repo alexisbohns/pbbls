@@ -11,6 +11,10 @@ struct SharingSheet: View {
     let opening: Opening
     /// The sharing saved, and how it reads on a row.
     let onSaved: (MomentSharing, String) -> Void
+    /// The moment was deleted meanwhile, and the sheet closes. Nil: the sheet says it.
+    var onGone: (() -> Void)?
+    /// A save was not answered: who sees the moment is not known. The sheet stays up.
+    var onUnsure: (MomentSharing) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Route] = []
@@ -64,7 +68,14 @@ struct SharingSheet: View {
     }
 
     private func save() async {
-        guard let saved = await model.save() else { return }
+        guard let saved = await model.save() else {
+            if let asked = model.unanswered { onUnsure(asked) }
+            if model.isGone, let onGone {
+                onGone()
+                dismiss()
+            }
+            return
+        }
         TapHaptics.play(.selection)
         onSaved(saved, saved.summary(connections: model.connections))
         dismiss()
@@ -181,7 +192,7 @@ private struct SharingNotices: View {
                      ? Text("Nothing would show: this moment has no name or description, and its photo stays private.")
                      : Text("Nothing would show: this moment has no name or description."))
             }
-            line(Text("Your emotions, voice notes and cards stay private."))
+            line(Text("Your pebble, voices and cards stay yours."))
         }
     }
 

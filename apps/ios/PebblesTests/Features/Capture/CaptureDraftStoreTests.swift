@@ -30,6 +30,32 @@ struct CaptureDraftStoreTests {
         #expect(store.load(ownerId: other) == nil)
     }
 
+    @Test("a photo or a voice kept at once comes back first, the oldest one, then the page; none touches another")
+    func slots() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), older = UUID(), newer = UUID()
+        func shot(at seconds: TimeInterval) -> CaptureDraftSnapshot.Saved {
+            var draft = CaptureDraft()
+            draft.happenedAt = Date(timeIntervalSince1970: seconds)
+            return .init(draft: draft, hasEditedDate: false, snap: .init(id: UUID(), storagePath: "u/s"))
+        }
+        let page = CaptureDraftSnapshot.Saved(draft: draft(), hasEditedDate: true)
+        let first = shot(at: 1_700_000_100), second = shot(at: 1_700_000_200)
+        store.save(page, ownerId: owner)
+        store.save(second, ownerId: owner, .shot(newer))
+        store.save(first, ownerId: owner, .shot(older))
+        #expect(store.next(ownerId: UUID()) == nil)
+
+        #expect(store.next(ownerId: owner)?.slot == .shot(older) && store.next(ownerId: owner)?.saved == first)
+        store.clear(ownerId: owner, .shot(older))
+        #expect(store.next(ownerId: owner)?.slot == .shot(newer) && store.next(ownerId: owner)?.saved == second)
+        store.clear(ownerId: owner, .shot(newer))
+        #expect(store.next(ownerId: owner)?.slot == .page && store.next(ownerId: owner)?.saved == page)
+        store.clear(ownerId: owner)
+        #expect(store.next(ownerId: owner) == nil)
+    }
+
     @Test("an empty draft is not kept")
     func empty() {
         let (store, dir) = store()

@@ -69,6 +69,21 @@ struct MomentSharingTests {
             .summary(connections: [], locale: Locale(identifier: "en")) == "Some people")
     }
 
+    @Test("people it cannot name are counted, never dropped")
+    func unnamed() {
+        let known = ["Léa", "Tom", "Ana"].map { SharingFixtures.connection(UUID(), $0) }
+        func line(_ named: Int, _ unknown: Int) -> String {
+            let ids = known.prefix(named).map(\.id) + (0..<unknown).map { _ in UUID() }
+            return MomentSharing(level: .people, connectionIds: Set(ids))
+                .summary(connections: known, locale: Locale(identifier: "en"))
+        }
+        #expect(line(1, 1) == "Léa +1")
+        #expect(line(1, 3) == "Léa +3")
+        #expect(line(2, 1) == "Léa, Tom +1")
+        #expect(line(3, 1) == "Léa, Tom +2")
+        #expect(line(0, 2) == "Some people")
+    }
+
     @Test("the four choices in French",
           arguments: zip(MomentAudience.allCases,
                          ["Pour toi seulement", "Quelques personnes", "Mes connexions", "Public"]))

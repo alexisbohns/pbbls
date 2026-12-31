@@ -104,7 +104,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     /// Who can read the moment. Nil on a payload without the columns and on an
     /// audience this build does not know: the page then says nothing rather
     /// than understate it.
-    let sharing: MomentSharing?
+    var sharing: MomentSharing?
     /// What the Path's summary knew that a seed's detail cannot hold (it has no
     /// description and no voice): set only by `init(seed:)`, nil on a loaded
     /// detail, so `MomentSummary(detail:)` gives the seed's snapshot the Path's

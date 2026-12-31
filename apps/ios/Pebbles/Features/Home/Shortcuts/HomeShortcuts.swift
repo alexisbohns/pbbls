@@ -8,7 +8,6 @@ struct HomeShortcuts: View {
     let onCamera: () -> Void
     let onQuick: () -> Void
     let onPebble: () -> Void
-    var cameraDisabled = false
 
     @AppStorage private var layout: HomeShortcutsLayout
     @AppStorage private var stones: Bool
@@ -16,11 +15,10 @@ struct HomeShortcuts: View {
 
     /// `defaults` lets the references draw each style without touching the device's.
     init(onCamera: @escaping () -> Void, onQuick: @escaping () -> Void, onPebble: @escaping () -> Void,
-         cameraDisabled: Bool = false, defaults: UserDefaults = .standard) {
+         defaults: UserDefaults = .standard) {
         self.onCamera = onCamera
         self.onQuick = onQuick
         self.onPebble = onPebble
-        self.cameraDisabled = cameraDisabled
         _layout = AppStorage(wrappedValue: .row, HomeShortcutsPreference.layoutKey, store: defaults)
         _stones = AppStorage(wrappedValue: true, HomeShortcutsPreference.stonesKey, store: defaults)
         _lastUsed = AppStorage(wrappedValue: .camera, HomeShortcutsPreference.lastUsedKey, store: defaults)
@@ -78,27 +76,21 @@ struct HomeShortcuts: View {
             let size = proxy.size
             if stones {
                 let outlines = pieces(size)
-                ForEach(Array(order.enumerated()), id: \.element) { index, shortcut in
+                ForEach(Array(order.enumerated()), id: \.element) { index, _ in
                     ShortcutStones.path(outlines[index])
                         .fill(field)
-                        .opacity(dimmed(shortcut) ? 0.6 : 1)
                 }
             } else {
                 let rects = cells(size)
-                ForEach(Array(order.enumerated()), id: \.element) { index, shortcut in
+                ForEach(Array(order.enumerated()), id: \.element) { index, _ in
                     RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
                         .fill(field)
                         .frame(width: rects[index].width, height: rects[index].height)
                         .offset(x: rects[index].minX, y: rects[index].minY)
-                        .opacity(dimmed(shortcut) ? 0.6 : 1)
                 }
             }
         }
         .accessibilityHidden(true)
-    }
-
-    private func dimmed(_ shortcut: HomeShortcut) -> Bool {
-        shortcut == .camera && cameraDisabled
     }
 
     // MARK: - Buttons
@@ -116,8 +108,6 @@ struct HomeShortcuts: View {
             content.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(dimmed(shortcut))
-        .opacity(dimmed(shortcut) ? 0.6 : 1)
         .accessibilityLabel(Text(shortcut.title))
     }
 

@@ -175,8 +175,7 @@ struct SpineLabView: View {
                         onOpenWrap: { homeLog = "open wrap \($0.month.firstDay.iso)" },
                         onRetryWraps: { homeLog = "retry wraps" },
                         onTask: { homeLog = "task \($0.slug)" },
-                        onClaim: { homeLog = "claim" },
-                        onDismissCameraError: { homeLog = "dismiss camera error" }
+                        onClaim: { homeLog = "claim" }
                     )
                 }
                 .id(homeState)

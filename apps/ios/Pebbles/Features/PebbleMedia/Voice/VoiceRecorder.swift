@@ -49,6 +49,11 @@ final class VoiceRecorder {
     /// Whole seconds left, 60 down to 0.
     private(set) var remainingSeconds: Int = VoiceRecorder.capSeconds
 
+    /// Called as a recording ends and is kept, by hand, at the cap or on an
+    /// interruption: at once, where a view would learn it at its next update, which
+    /// in the background never comes.
+    @ObservationIgnored var onFinished: (() -> Void)?
+
     @ObservationIgnored private let capture: VoiceCapturing
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private let beginSession: () throws -> Void
@@ -193,6 +198,7 @@ final class VoiceRecorder {
             return
         }
         state = .finished(RecordedVoice(fileURL: url, durationMs: min(recordedMs, VoiceLimits.maxMs)))
+        onFinished?()
     }
 
     private func deleteCurrentFile() {
