@@ -7,10 +7,13 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.recordEffects
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,19 +75,106 @@ class CaptureSeveralTest {
             effects.stop()
         }
 
+    /** Asked at the tap and again with [several]: refused both times, with [line], and nothing leaves the page. */
+    private fun TestScope.assertRefused(
+        h: Harness,
+        line: Int,
+    ) {
+        val effects = recordEffects(h.viewModel.effects)
+        settle()
+        assertNull(h.ui.startLineRes)
+        assertFalse(h.viewModel.onSeveralRequested())
+        settle()
+        assertEquals(line, h.ui.startLineRes)
+        val sent = h.snapRepo.uploaded.size
+        for (picked in listOf(several, several.take(1))) {
+            h.viewModel.onSeveralPicked(picked)
+            settle()
+            assertEquals(line, h.ui.startLineRes)
+        }
+        assertEquals(sent, h.snapRepo.uploaded.size)
+        assertTrue(effects.values.none { it is CaptureFlowEffect.Several })
+        assertTrue(h.handOver.take().isEmpty())
+        effects.stop()
+    }
+
+    private fun assertAllowed(h: Harness) {
+        assertNull(h.ui.startLineRes)
+        assertTrue(h.viewModel.onSeveralRequested())
+    }
+
     @Test
-    fun `a photo on its way comes first`() =
+    fun `a photo being read comes first`() =
         runTest {
             val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
+            h.media.loadGate = CompletableDeferred()
+            pickPhoto(h.viewModel)
+            assertRefused(h, R.string.pebble_save_error_photo_uploading)
+            h.viewModel.onRemovePhoto()
+            settle()
+            assertAllowed(h)
+        }
+
+    @Test
+    fun `a photo being sent comes first, and the line goes once it is there`() =
+        runTest {
+            val h = Harness()
             h.snapRepo.uploadGate = CompletableDeferred()
             pickPhoto(h.viewModel)
-            runCurrent()
-            h.viewModel.onSeveralPicked(several)
-            runCurrent()
-            assertEquals(R.string.pebble_save_error_photo_uploading, h.ui.photoErrorRes)
-            assertTrue(effects.values.none { it is CaptureFlowEffect.Several })
-            assertTrue(h.handOver.take().isEmpty())
-            effects.stop()
+            assertRefused(h, R.string.pebble_save_error_photo_uploading)
+            h.snapRepo.uploadGate?.complete(Unit)
+            settle()
+            assertAllowed(h)
+        }
+
+    @Test
+    fun `a photo that failed comes first`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.failUploads = IllegalStateException("refused")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            h.viewModel.machine().goTo(CaptureStep.PHOTO)
+            assertRefused(h, R.string.pebble_save_error_photo_failed)
+        }
+
+    @Test
+    fun `a voice being sent comes first`() =
+        runTest {
+            val h = Harness()
+            val gate = CompletableDeferred<Unit>()
+            h.voices.repo.onUpload = { gate.await() }
+            recordAndKeep(h)
+            h.viewModel.machine().goTo(CaptureStep.PHOTO)
+            assertRefused(h, R.string.voice_save_error_uploading)
+            gate.complete(Unit)
+            settle()
+            assertAllowed(h)
+        }
+
+    @Test
+    fun `a voice that failed comes first`() =
+        runTest {
+            val h = Harness()
+            repeat(9) { h.voices.repo.uploadResults += IllegalStateException("refused") }
+            recordAndKeep(h)
+            advanceTimeBy(60_000)
+            h.viewModel.machine().goTo(CaptureStep.PHOTO)
+            assertRefused(h, R.string.voice_save_error_failed)
+        }
+
+    /** What was refused is said where it was asked: the moment page has its own line. */
+    @Test
+    fun `the line does not come back with another wait`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.uploadGate = CompletableDeferred()
+            pickPhoto(h.viewModel)
+            h.viewModel.onSeveralRequested()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            settle()
+            h.viewModel.machine().goTo(CaptureStep.PHOTO)
+            settle()
+            assertNull(h.ui.startLineRes)
         }
 }

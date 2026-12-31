@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -184,7 +185,11 @@ fun CaptureFlowScreen(
             media =
                 MomentMediaActions(
                     onPick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    onSeveral = { severalPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onSeveral = {
+                        if (viewModel.onSeveralRequested()) {
+                            severalPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    },
                     onTake =
                         {
                             viewModel.onCameraRequested()?.let { uri ->
@@ -356,8 +361,7 @@ private fun StartPage(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             StartTitle(
-                // One on its way comes first: it may be this moment's.
-                canPickSeveral = !flow.isFrozen && !uiState.isPicking && !uiState.isUploading,
+                canPickSeveral = !flow.isFrozen,
                 onSeveral = media.onSeveral,
             )
             RecordPhotoStep(
@@ -367,11 +371,11 @@ private fun StartPage(
                 onPick = media.onPick,
                 modifier = Modifier.weight(1f),
             )
-            uiState.photoErrorRes?.let {
+            uiState.startLineRes?.let {
                 Text(
                     text = stringResource(it),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    color = if (isOnItsWay(it)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -533,16 +537,20 @@ private fun MomentPage(
     }
 }
 
+/** A wait, and not a failure. */
+private fun isOnItsWay(
+    @StringRes line: Int,
+) = line == R.string.pebble_save_error_photo_uploading || line == R.string.voice_save_error_uploading
+
 /** What the page itself has to say over the button, the last save's answer first. */
 @Composable
 private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
     val flow = uiState.flow
     val blocked = uiState.snapBlockedMessageRes ?: uiState.voiceBlockedMessageRes
-    val isOnItsWay = blocked == R.string.pebble_save_error_photo_uploading || blocked == R.string.voice_save_error_uploading
     val onlyWords = !flow.isFrozen && !flow.canSave && flow.hasInput
     return when {
         flow.errorRes != null -> KeepNote(stringResource(flow.errorRes))
-        blocked != null -> KeepNote(stringResource(blocked), isProblem = !isOnItsWay)
+        blocked != null -> KeepNote(stringResource(blocked), isProblem = !isOnItsWay(blocked))
         onlyWords -> KeepNote(stringResource(R.string.moment_error_empty))
         else -> null
     }

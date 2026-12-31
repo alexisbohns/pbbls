@@ -147,6 +147,8 @@ data class CaptureFlowUiState(
     val canCrop: Boolean = false,
     /** Why the last pick is not here. Apart from the save's own error, which it must not hide. */
     @StringRes val photoErrorRes: Int? = null,
+    /** "Several" was asked for while a photo or a voice was on its way, or had failed. */
+    val isSeveralRefused: Boolean = false,
     /** Who the moment is for. */
     val choice: SharingChoiceState = SharingChoiceState(),
     /** Restored from before its save was answered: the moment is kept, and this screen is only on its way out. */
@@ -169,7 +171,10 @@ data class CaptureFlowUiState(
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
 
-    val isUploading: Boolean get() = (snap as? FormSnap.Pending)?.snap?.state == AttachedSnap.UploadState.UPLOADING
+    /** The start page's line: why "Several" was refused, while it still holds, else why the last pick is not here. */
+    @get:StringRes
+    val startLineRes: Int?
+        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused } ?: photoErrorRes
 
     /** Why [atOnce] is not kept yet; null while it is on its way. */
     @get:StringRes
@@ -442,6 +447,7 @@ class CaptureFlowViewModel
                     tellChoice(flow)
                     // Leaving the photo step by any road (Just write, back, a discard) cancels a pending advance.
                     if (flow.step != CaptureStep.PHOTO || flow.isFrozen) advanceJob?.cancel()
+                    if (flow.step != CaptureStep.PHOTO) _uiState.update { it.copy(isSeveralRefused = false) }
                     if (persistsDraft) {
                         savedState[KEY_STEP] = flow.step.name
                         savedState[KEY_NAME] = flow.draft.name
@@ -545,11 +551,32 @@ class CaptureFlowViewModel
             bringPhoto { media.cropSource(uri) }
         }
 
+        /**
+         * What the page waits for: a photo or a voice being read or sent, or one that failed. A batch over it would leave it
+         * behind, and only what is already in Storage outlives the process.
+         */
+        private val waitingFor: Int? get() = blockedBySnap() ?: voiceForm.block?.messageRes
+
+        /** The "Several" button (F6): whether to open the picker. Refused, the page says why. */
+        fun onSeveralRequested(): Boolean {
+            if (model.isFrozen) return false
+            val isRefused = waitingFor != null
+            // What it waits for too, now: the collectors may be a beat behind.
+            _uiState.update {
+                it.copy(
+                    isSeveralRefused = isRefused,
+                    snapBlockedMessageRes = blockedBySnap(),
+                    voiceBlockedMessageRes = voiceForm.block?.messageRes,
+                )
+            }
+            return !isRefused
+        }
+
         /** What "Several" brought back: a batch of its own (F6), or an ordinary moment when it is one photo. */
         fun onSeveralPicked(photos: List<Uri>) {
             when {
-                photos.isEmpty() || model.isFrozen -> Unit
-                isPhotoOnItsWay -> showPhotoError(R.string.pebble_save_error_photo_uploading)
+                // Asked again: the picker was in front for a while.
+                photos.isEmpty() || !onSeveralRequested() -> Unit
                 photos.size == 1 -> onPhotoPicked(photos.single())
                 else -> {
                     batches.give(photos)
@@ -639,6 +666,7 @@ class CaptureFlowViewModel
                 return
             }
             showPhotoError(null)
+            _uiState.update { it.copy(isSeveralRefused = false) }
             val token = cropGate.begin()
             publishPick()
             // A later pick supersedes this one's read: its result would be dropped anyway.
@@ -843,7 +871,7 @@ class CaptureFlowViewModel
                 model.fail(R.string.record_signed_out_error)
                 return
             }
-            (blockedBySnap() ?: voiceForm.block?.messageRes)?.let {
+            waitingFor?.let {
                 model.fail(it)
                 return
             }
