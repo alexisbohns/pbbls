@@ -520,7 +520,8 @@ private fun rememberSources(): SentenceSources {
                     try {
                         // One press for both: they fail together, offline.
                         coroutineScope {
-                            if (noEmotions) launch { palettes.load() }
+                            // Another page's load may be under way: its answer is this press's. One that brought no row is asked again.
+                            if (noEmotions) launch { if (palettes.hasLoaded) palettes.load() else palettes.loadIfMissing() }
                             if (noDomains) launch { refs.load() }
                         }
                         failures += 1

@@ -74,6 +74,9 @@ import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.figure
 import app.pbbls.android.testing.liveTexts
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -656,6 +659,27 @@ class SentenceTest {
         compose.waitForIdle()
         text(R.string.sentence_emotions_failed).assertDoesNotExist()
         assertEquals(domains, refs.domains)
+    }
+
+    /** The Path loads them too: a press meanwhile waits for that, and nothing has failed yet. */
+    @Test
+    fun `a retry during another page's load waits for its answer`() {
+        emotionRows.isUp = false
+        open(answered)
+        compose.announced()
+        compose.afterAnnouncement()
+        val gate = CompletableDeferred<Boolean>()
+        emotionRows.gate = gate
+        val before = emotionRows.requests
+        val path = CoroutineScope(Dispatchers.Default).launch { palettes.load() }
+        compose.waitUntil(5_000) { emotionRows.requests > before }
+        text(R.string.action_retry).performClick()
+        assertEquals("nothing has failed yet", emptyList<String>(), compose.announced())
+        gate.complete(true)
+        compose.waitUntil(5_000) { palettes.byEmotionId.isNotEmpty() }
+        assertEquals(emptyList<String>(), compose.announced())
+        assertEquals("one load for both", before + 1, emotionRows.requests)
+        runBlocking { path.join() }
     }
 
     @Test
