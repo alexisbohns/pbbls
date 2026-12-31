@@ -6,9 +6,9 @@ import os
 /// button that saves it and shows it to whom it says. The unsaved page is
 /// autosaved on the device so a kill brings it back, without who it was for.
 ///
-/// "Save & make it a pebble" is a bridge until the kept page exists: it saves,
-/// then swaps this same cover to the Complete flow, so there is never a second
-/// presentation.
+/// "Save & make it a pebble" is a bridge until the kept page exists: it saves
+/// for Me alone, as it names nobody, then swaps this same cover to the Complete
+/// flow, so there is never a second presentation.
 struct CaptureFlowView: View {
     /// Where the flow starts, and where "Record another" starts again.
     let entry: RecordEntry
@@ -451,7 +451,7 @@ extension CaptureFlowView {
             failSave(blocked)
             return
         }
-        guard audience.isReady else { return }
+        guard audience.isReady, let sharing = audience.sharing(makingPebble: thenComplete) else { return }
         savingThenComplete = thenComplete
         pickError = nil
         model.beginSaving()
@@ -468,7 +468,6 @@ extension CaptureFlowView {
             photoPath: SaveMomentPayload.snaps(for: snaps?.formSnap, userId: userId).first?.storagePath,
             hasVoice: model.hasVoice,
             people: [])
-        let sharing = audience.sharing
         // The page as it is sent: the keep writes it to disk before the save leaves.
         scheduleAutosave()
         let outcome = await keepFlow(userId: userId).keep(payload, sharing: sharing) { markKept(userId: userId) }

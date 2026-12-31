@@ -83,6 +83,16 @@ final class AudienceChoice {
                       photosShared: asksPhoto && photo.value == true)
     }
 
+    /// "Save & make it a pebble" names nobody: it is for Me alone.
+    var offersPebble: Bool { pick == .me }
+
+    /// What a save sends, from the pick as it stands at the tap. Nil when the
+    /// button pressed could not say who would see it.
+    func sharing(makingPebble: Bool) -> MomentSharing? {
+        guard makingPebble else { return sharing }
+        return offersPebble ? .onlyMe : nil
+    }
+
     /// The words of a sharing that did not go through, in the order picked.
     func words(for sharing: MomentSharing) -> ShareWords {
         words(for: FacePick(level: sharing.level, people: pick.people.filter(sharing.connectionIds.contains)))

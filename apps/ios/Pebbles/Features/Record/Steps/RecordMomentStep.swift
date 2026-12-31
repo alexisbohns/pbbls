@@ -115,7 +115,7 @@ struct RecordMomentStep: View {
                 } else {
                     if !typeSize.isAccessibilitySize { WhoSeesIt(choice: choice) }
                     keepButton
-                    makePebbleButton
+                    if choice.offersPebble { makePebbleButton }
                     if choice.pick.level != .secret { staysYours }
                 }
             }

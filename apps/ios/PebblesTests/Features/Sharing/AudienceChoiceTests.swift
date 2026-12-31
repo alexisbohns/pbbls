@@ -182,4 +182,45 @@ struct AudienceChoiceTests {
         choice.tap(lea.id)
         #expect(choice.words == .two("Tom", "Léa"))
     }
+
+    // MARK: The button says who
+
+    @Test("the button that names nobody is there for Me alone, and sends nothing else")
+    func pebbleButton() async {
+        let choice = await choice(server(), photo: true, name: "Swim")
+        #expect(choice.offersPebble)
+        #expect(choice.sharing(makingPebble: true) == .onlyMe)
+        choice.photo.pick(true)
+        choice.tap(lea.id)
+        #expect(!choice.offersPebble)
+        #expect(choice.sharing(makingPebble: true) == nil)
+        #expect(choice.sharing(makingPebble: false) == choice.sharing)
+        for level in [MomentAudience.connections, .public] {
+            choice.choose(level)
+            #expect(!choice.offersPebble)
+            #expect(choice.sharing(makingPebble: true) == nil)
+        }
+        choice.choose(.secret)
+        #expect(choice.offersPebble && choice.sharing(makingPebble: true) == .onlyMe)
+    }
+
+    @Test("what the keep button and the question on leaving say is what is sent")
+    func labelAndSending() async {
+        let choice = await choice(server(), name: "Swim")
+        func sends(_ words: ShareWords, _ level: MomentAudience, _ people: [UUID]) -> Bool {
+            choice.words == words && choice.sharing(makingPebble: false)
+                == MomentSharing(level: level, connectionIds: Set(people), photosShared: false)
+        }
+        #expect(sends(.me, .secret, []))
+        choice.tap(lea.id)
+        #expect(sends(.one("Léa"), .people, [lea.id]))
+        choice.tap(tom.id)
+        #expect(sends(.two("Léa", "Tom"), .people, [lea.id, tom.id]))
+        choice.tap(ines.id)
+        #expect(sends(.many(3), .people, [lea.id, tom.id, ines.id]))
+        choice.choose(.connections)
+        #expect(sends(.connections, .connections, []))
+        choice.choose(.public)
+        #expect(sends(.everyone, .public, []))
+    }
 }
