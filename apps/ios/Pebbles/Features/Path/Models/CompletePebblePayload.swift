@@ -2,8 +2,8 @@ import Foundation
 
 /// The `payload` of `complete_pebble(payload jsonb)` (spec §3): the caller's
 /// one pebble on `momentId`, inserted or updated. Keys other than
-/// `moment_id` are omitted when nil (absent means "keep"; Edit pebble omits
-/// the sets the user left as prefilled, #1099). iOS never sends
+/// `moment_id` are omitted when nil (absent means "keep"; Edit pebble sends
+/// only what changed, #1099, F24). iOS never sends
 /// `soul_ids` or `new_souls`: people belong to the moment and go through
 /// `set_moment_souls` (#1871). Nor `new_collections` or `cards` (A2), nor `visibility`: who sees
 /// the moment is `set_moment_audience`'s (#1849), and a stale edit must never
@@ -46,33 +46,40 @@ struct CompletePebblePayload: Encodable, Equatable {
 }
 
 extension CompletePebblePayload {
-    /// A full completion from the flow or Edit pebble (A2). Nil until the
-    /// draft is complete, so a caller cannot send a half pebble.
-    init?(momentId: UUID, draft: CompleteDraft) {
-        let domainIds = draft.domainIds
-        guard draft.isComplete, let valence = draft.valence,
-              !draft.emotionIds.isEmpty, !domainIds.isEmpty else { return nil }
+    /// The whole pebble from the flow, or from Edit pebble only what changed (A2, F24): `complete_pebble`
+    /// keeps what has no key, so what the edit did not touch survives, even changed on another device.
+    /// `again`: sent already in a save nobody answered, so the server may hold it, changed here or not.
+    /// Nil until the draft is complete, so a caller cannot send a half pebble.
+    init?(momentId: UUID, draft: CompleteDraft, again: Set<CompleteDraft.Answer> = []) {
+        guard draft.isComplete, let valence = draft.valence else { return nil }
+        let sent = draft.prefill == nil ? Set(CompleteDraft.Answer.allCases) : draft.changed.union(again)
         self.init(momentId: momentId)
-        self.emotionIds = draft.emotionIds
-        self.intensity = valence.intensity
-        self.positiveness = valence.positiveness
-        // #1099 D8: a set Edit pebble left as prefilled is omitted, and absent
-        // means keep: `complete_pebble` replaces a set only when its key is
-        // present. A pre-split pebble keeps every domain and collection through
-        // an edit of its emotion; touching the field replaces it with the picks.
-        // The explicit unwrap matters: a fresh draft has no prefill, and
-        // `nil == nil` would read as "untouched".
-        if let prefill = draft.prefill, prefill.domainIds == domainIds {
-            self.domainIds = nil
+        if sent.contains(.intensity) { intensity = valence.intensity }
+        if sent.contains(.positiveness) { positiveness = valence.positiveness }
+        if sent.contains(.emotions) { emotionIds = draft.emotionIds }
+        if sent.contains(.domains) { domainIds = draft.domainIds }
+        guard sent.contains(.collection) else { return }
+        let picked = draft.collectionId.map { [$0] }
+        if let prefill = draft.prefill {
+            // Put back, it is the whole set again. None left clears it.
+            collectionIds = draft.collectionId == prefill.collectionIds.first ? prefill.collectionIds : picked ?? []
         } else {
-            self.domainIds = domainIds
+            // Without a prefill nothing was cleared here, so no collection is no key: the pebble may
+            // have been made, and filed, on another device meanwhile.
+            collectionIds = picked
         }
-        // Without a prefill nothing was cleared here, so no collection is no key: the pebble may
-        // have been made, and filed, on another device meanwhile.
-        if (draft.prefill?.collectionId ?? nil) == draft.collectionId {
-            self.collectionIds = nil
-        } else {
-            self.collectionIds = draft.collectionId.map { [$0] } ?? []
-        }
+    }
+
+    /// The answers it carries.
+    var answers: Set<CompleteDraft.Answer> {
+        Set(CompleteDraft.Answer.allCases.filter { answer in
+            switch answer {
+            case .intensity: intensity != nil
+            case .positiveness: positiveness != nil
+            case .emotions: emotionIds != nil
+            case .domains: domainIds != nil
+            case .collection: collectionIds != nil
+            }
+        })
     }
 }

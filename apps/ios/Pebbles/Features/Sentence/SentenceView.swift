@@ -1,27 +1,5 @@
 import SwiftUI
 
-/// The button after the last question.
-struct SentenceEnd {
-    let label: LocalizedStringResource
-    var isBusy = false
-    /// Stays shown until a press succeeds.
-    var failure: SentenceFailure?
-    let press: () -> Void
-
-    /// Not while a press is under way, nor once there is nothing left to try.
-    var takesPress: Bool { !isBusy && failure?.canRetry != false }
-}
-
-struct SentenceActions {
-    /// An answer to one of the first two questions: seen, then the question leaves.
-    let answer: (SentenceState.Action) -> Void
-    let send: (SentenceState.Action) -> Void
-    /// The list's sheet was pulled down.
-    let closeAll: () -> Void
-    let back: () -> Void
-    let close: () -> Void
-}
-
 /// Four questions, one at a time (spec F17 to F22), and the full list behind the last two. Holds no
 /// answer: the rules are `SentenceState`'s, the clock and the draft its owner's. Nothing here shows
 /// the stone.
@@ -40,8 +18,12 @@ struct SentenceView: View {
     let withPeople: Bool
     /// The moment's name.
     let name: String?
+    /// See `SentenceBar`.
+    var untitled: LocalizedStringResource = "Make it a pebble, one question at a time"
     /// Who was there, beside the name.
     var people: [UUID] = []
+    /// The first question here: nothing is shown before it, and Back from it leaves.
+    var opensAt = SentenceQuestion.duration
     let end: SentenceEnd
     let actions: SentenceActions
 
@@ -62,14 +44,18 @@ struct SentenceView: View {
     @AccessibilityFocusState private var focus: Focus?
 
     private var emotions: [EmotionWithPalette] { Array(palettes.byEmotionId.values) }
+    private var previousQuestion: SentenceQuestion? {
+        state.question == opensAt ? nil : state.question.previous
+    }
     private var lines: SentenceLines {
         SentenceLines(draft: state.draft, emotions: emotions, domains: refs.domains, isDark: scheme == .dark)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            SentenceBar(name: name, souls: people.compactMap { id in refs.souls.first { $0.id == id } },
-                        onBack: actions.back, onClose: state.question.previous == nil ? nil : actions.close)
+            SentenceBar(name: name, untitled: untitled,
+                        souls: people.compactMap { id in refs.souls.first { $0.id == id } },
+                        onBack: actions.back, onClose: previousQuestion == nil ? nil : actions.close)
             ZStack {
                 page
                     .id(state.question)
@@ -83,7 +69,7 @@ struct SentenceView: View {
         .sheet(item: list, onDismiss: focusAfterList) { question in
             Group {
                 if question == .emotion {
-                    AllEmotionsSheet(lines: lines, name: name, rows: emotions, send: actions.send)
+                    AllEmotionsSheet(lines: lines, name: name, untitled: untitled, rows: emotions, send: actions.send)
                 } else {
                     AllDomainsSheet(lines: lines, rows: refs.domains, withPeople: withPeople, send: actions.send)
                 }
@@ -178,7 +164,7 @@ struct SentenceView: View {
 
     @ViewBuilder
     private var previous: some View {
-        if let previous = state.question.previous {
+        if let previous = previousQuestion {
             Button(action: actions.back) {
                 lines.line(previous, size: 24, isPast: true)
                     .frame(minHeight: 44)
@@ -358,7 +344,7 @@ struct SentenceView: View {
         DragGesture(minimumDistance: 20).onEnded { drag in
             switch SentenceSwipe(drag.translation) {
             case .up: if !isMissing { actions.send(.accept) }
-            case .down: if state.question.previous != nil { actions.back() }
+            case .down: if previousQuestion != nil { actions.back() }
             case nil: break
             }
         }

@@ -53,6 +53,8 @@ struct EditMomentSheet: View {
     @State private var didSave = false
     @State private var isSaving = false
     @State private var saves = EditMomentSaves()
+    /// "Discard changes?" is up.
+    @State private var asksToLeave = false
     /// "The photo too?", asked for a new photo on a moment shared with
     /// people: a changed photo is private until they confirm (#1849).
     @State private var photoAnswer = PhotoAnswer()
@@ -77,14 +79,9 @@ struct EditMomentSheet: View {
 
     private var currentUserId: UUID? { supabase.session?.user.id }
     private var hasSnap: Bool { snaps?.formSnap != nil }
-    /// A newly picked photo, not yet saved: swipe-dismiss would skip its cleanup.
+    /// A newly picked photo, not yet saved.
     private var hasPendingSnap: Bool {
         if case .pending = snaps?.formSnap { return true }
-        return false
-    }
-    /// A newly recorded voice, not yet saved: swipe-dismiss would skip its cleanup.
-    private var hasPendingVoice: Bool {
-        if case .pending = voices?.formVoice { return true }
         return false
     }
     /// The new photo needs an answer: someone else sees this moment.
@@ -107,6 +104,15 @@ struct EditMomentSheet: View {
         if voices?.isUploading == true { return String(localized: "Voice is still uploading.") }
         if voices?.hasFailed == true { return String(localized: "Voice upload failed. Retry or remove it.") }
         return nil
+    }
+
+    private var leaving: EditMomentLeaving {
+        // A coordinator that is not there yet holds nothing of its own.
+        let hasOtherPhoto = snaps.map { detail.hasAnotherPhoto($0.formSnap) || $0.isProcessingPick } ?? false
+        let hasOtherVoice = voices.map { detail.hasAnotherVoice($0.formVoice) } ?? false
+        return EditMomentLeaving(
+            isSaving: isSaving, isUnsure: saves.isUnsure,
+            hasChanges: draft.differs(from: detail) || hasOtherPhoto || hasOtherVoice || pickGate.isActive)
     }
 
     /// The question is up again, and waits for its answer.
@@ -144,7 +150,7 @@ struct EditMomentSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     // Saved already: the question's own answers leave.
                     if !didSave {
-                        PebbleToolbarButton("Cancel") { Task { await cancel() } }
+                        PebbleToolbarButton("Cancel", action: leave)
                             .disabled(isSaving)
                     }
                 }
@@ -161,10 +167,13 @@ struct EditMomentSheet: View {
             }
             .pebblesScreen()
         }
-        .interactiveDismissDisabled(
-            isSaving || saves.isUnsure || hasPendingSnap || hasPendingVoice
-                || snaps?.isProcessingPick == true || pickGate.isActive
-        )
+        .holdsSheet(leaving.holdsSheet, onPull: leave)
+        .alert("Discard changes?", isPresented: $asksToLeave) {
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive) { Task { await cancel() } }
+        } message: {
+            if leaving.savesNothing { Text("Your edits won't be saved.") }
+        }
         .onDisappear {
             // Leaving the sheet ends playback, whatever the state.
             voicePlayer.stop()
@@ -372,6 +381,15 @@ struct EditMomentSheet: View {
         Task {
             await snaps.ingest(cropped: image, captureDate: captureDate, userId: userId)
             pickGate.release(session.token)
+        }
+    }
+
+    /// Cancel, or the sheet pulled down.
+    private func leave() {
+        switch leaving.way {
+        case .stay: break
+        case .ask: asksToLeave = true
+        case .leave: Task { await cancel() }
         }
     }
 

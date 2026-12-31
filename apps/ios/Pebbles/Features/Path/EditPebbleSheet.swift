@@ -1,102 +1,133 @@
 import SwiftUI
-import os
 
-/// Edit pebble (R5): the caller's pebble on a moment — emotion, domain,
-/// valence, collection — saved through `complete_pebble`
-/// only. The moment's fields edit in `EditMomentSheet`, and who was
-/// there on the opened page (`WhoWasThereSheet`).
+/// Edit pebble (R5, spec F24): the sentence written out, each answer opening it at its question, and
+/// the collection, saved through `complete_pebble` only. The moment's fields edit in `EditMomentSheet`,
+/// and who was there on the opened page (`WhoWasThereSheet`).
 ///
-/// On success it shows what the edit earned (A4: karma after − before, capsule
-/// with `pebbleEnriched`), then runs `check_achievements` once.
+/// A save says what the edit earned (A4: karma after − before, capsule with `pebbleEnriched`), then runs
+/// `check_achievements` once. No stone is born again. Orchestration only: the rules live in
+/// `EditPebbleModel`.
 struct EditPebbleSheet: View {
-    let momentId: UUID
-    let pebble: MomentDetail.Pebble
-    let onSaved: () -> Void
+    @Bindable var model: EditPebbleModel
+    /// Saved, or the page behind may show an old pebble: it reads the moment again.
+    let onChanged: () -> Void
+    /// The moment was deleted meanwhile. The sheet stays, and says so.
+    let onGone: () -> Void
 
-    @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
     @Environment(KarmaNotificationService.self) private var karma
     @Environment(AchievementsService.self) private var achievements
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draft: CompleteDraft
-    @State private var isSaving = false
-    @State private var saveError: String?
-
-    private let logger = Logger(subsystem: "app.pbbls.ios", category: "edit-pebble")
-
-    init(momentId: UUID, pebble: MomentDetail.Pebble, onSaved: @escaping () -> Void) {
-        self.momentId = momentId
-        self.pebble = pebble
-        self.onSaved = onSaved
-        self._draft = State(initialValue: CompleteDraft(from: pebble))
-    }
+    @AccessibilityFocusState private var focus: SentenceQuestion?
 
     var body: some View {
         NavigationStack {
-            PebbleFormView(
-                draft: $draft,
-                domains: refs.domains,
-                collections: refs.collections,
-                saveError: saveError
-            )
-            .disabled(isSaving)
-            .pebblesToolbarTitle("Edit pebble")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PebbleToolbarButton("Cancel") { dismiss() }
-                        .disabled(isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
-                        ProgressView()
-                    } else {
-                        PebbleToolbarButton("Save") { Task { await save() } }
-                            .disabled(!draft.isComplete)
+            PebbleFormView(draft: model.draft, collections: refs.collections, failure: model.failure, focus: $focus,
+                           onOpen: model.open, onFile: model.file, onRetry: save)
+                .disabled(model.isSaving)
+                .navigationTitle("Edit pebble")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // `pebblesToolbarTitle` on two lines: in French the buttons leave no room for one.
+                    ToolbarItem(placement: .principal) {
+                        Text("Edit pebble")
+                            .pebblesFont(.meta)
+                            .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            // Larger, "MODIFIER" would break between the larger buttons.
+                            .dynamicTypeSize(...DynamicTypeSize.large)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ToolbarItem(placement: .cancellationAction) {
+                        PebbleToolbarButton("Cancel", action: leave)
+                            .disabled(model.isSaving)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if model.isSaving {
+                            ProgressView().accessibilityLabel(Text("Save"))
+                        } else {
+                            PebbleToolbarButton("Save", action: save)
+                                .disabled(!model.canSave)
+                        }
                     }
                 }
-            }
-            .pebblesScreen()
+                .pebblesScreen()
         }
-        .interactiveDismissDisabled(isSaving)
+        .holdsSheet(model.holdsSheet, onPull: leave)
+        .alert("Discard changes?", isPresented: $model.asksToLeave) {
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive, action: discard)
+        } message: {
+            if model.leavingSavesNothing { Text("Your edits won't be saved.") }
+        }
+        .fullScreenCover(isPresented: isOpen, onDismiss: { focus = model.openedAt }, content: {
+            EditPebbleSentence(model: model, onSave: save)
+        })
+        .onChange(of: model.failure) { _, failure in
+            // Over the page, the sentence says it itself.
+            if let failure, !model.isOpen { AccessibilityNotification.Announcement(failure.message).post() }
+        }
+        .onChange(of: model.gone) { _, gone in
+            switch gone {
+            case .moment: onGone()
+            case .pebble: onChanged()
+            case nil: break
+            }
+        }
     }
 
-    private func save() async {
-        guard !isSaving else { return }
-        guard let payload = CompletePebblePayload(momentId: momentId, draft: draft) else {
-            logger.fault("edit pebble saved with an incomplete draft")
-            return
-        }
-        isSaving = true
-        saveError = nil
-        let service = MomentsService(client: supabase.client)
-        // A4 / R13: what this edit earned = total after − total before. An
-        // unreadable total shows nothing rather than a wrong number.
-        let before = await karmaTotal(service, refId: pebble.id)
-        do {
-            let completedId = try await service.completePebble(payload)
-            let after = await karmaTotal(service, refId: completedId)
-            if let before, let after {
-                karma.notifyEarned(amount: after - before, reason: .pebbleEnriched)
+    private var isOpen: Binding<Bool> {
+        Binding(get: { model.isOpen }, set: { if !$0 { model.closeSentence() } })
+    }
+
+    private func leave() {
+        if model.leave() { dismiss() }
+    }
+
+    private func discard() {
+        // A save nobody answered may have landed since.
+        if model.isBehind { onChanged() }
+        dismiss()
+    }
+
+    private func save() {
+        Task {
+            guard let outcome = await model.save() else { return }
+            if case .written(let earned) = outcome {
+                if let earned { karma.notifyEarned(amount: earned, reason: .pebbleEnriched) }
+                // After the karma read (A4): an edit can change the emotion, newly qualifying an
+                // emotion badge.
+                achievements.fireCheck()
+                onChanged()
             }
-            // After the karma read (A4): an edit can change the emotion,
-            // newly qualifying an emotion badge.
-            achievements.fireCheck()
-            onSaved()
             dismiss()
-        } catch {
-            logger.error("complete_pebble (edit) failed: \(error.localizedDescription, privacy: .private)")
-            saveError = userMessageForMomentWriteError(error)
-            isSaving = false
         }
     }
+}
 
-    private func karmaTotal(_ service: MomentsService, refId: UUID) async -> Int? {
-        do {
-            return try await service.karmaTotal(refId: refId)
-        } catch {
-            logger.warning("karma read failed: \(error.localizedDescription, privacy: .private)")
-            return nil
-        }
+/// The sentence over Edit pebble: a whole screen, opened at one question, ending on Save.
+struct EditPebbleSentence: View {
+    let model: EditPebbleModel
+    let onSave: () -> Void
+
+    var body: some View {
+        SentenceView(
+            state: model.sentence,
+            withPeople: !model.people.isEmpty,
+            name: model.name,
+            untitled: "Edit pebble",
+            people: model.people,
+            opensAt: model.openedAt,
+            end: SentenceEnd(label: "Save", isBusy: model.isSaving, failure: model.failure, press: onSave),
+            actions: SentenceActions(
+                answer: { answer in Task { await model.answer(answer) } },
+                send: model.send,
+                closeAll: model.closeAll,
+                back: model.goBack,
+                close: model.closeSentence))
+            .background(Color.pebbles.surface)
+            .pebblesScreen()
     }
 }

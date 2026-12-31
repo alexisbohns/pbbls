@@ -16,11 +16,14 @@ struct SentenceLine: View {
     /// The answer has two lines from the start, given or not: over a list, picking moves nothing at the
     /// ordinary text sizes.
     var keepsRoom = false
+    /// A press on the line opens its question.
+    var isLink = false
 
     var body: some View {
         VStack(spacing: 0) {
             Text(stem)
                 .spineType(style(500))
+                .underline(underlinesStem, color: Color.pebbles.outline)
                 .foregroundStyle(isPast ? Color.pebbles.onSurfaceVariant : Color.pebbles.onSurface)
             switch answer {
             case .pale(let words):
@@ -28,6 +31,7 @@ struct SentenceLine: View {
             case .given(let words):
                 Text(words)
                     .spineType(style(600))
+                    .underline(isLink, color: Color.pebbles.outline)
                     .lineLimit(answerLines)
                     .foregroundStyle(isPast ? Color.pebbles.onSurfaceVariant : Color.pebbles.onSurface)
             case nil:
@@ -40,6 +44,9 @@ struct SentenceLine: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
+
+    /// With no answer to underline, the question shows that it can be pressed.
+    var underlinesStem: Bool { isLink && answer == nil }
 
     private var answerLines: PartialRangeFrom<Int> { keepsRoom ? 2... : 1... }
 
@@ -69,6 +76,12 @@ struct SentenceLines {
         let answer = answer(question)
         return SentenceLine(stem: SentenceCopy.stem(question, isAnswered: answer != nil), answer: answer,
                             size: size, isPast: isPast, keepsRoom: keepsRoom)
+    }
+
+    func link(_ question: SentenceQuestion, size: CGFloat) -> SentenceLine {
+        var line = line(question, size: size)
+        line.isLink = true
+        return line
     }
 
     private func answer(_ question: SentenceQuestion) -> SentenceLine.Answer? {

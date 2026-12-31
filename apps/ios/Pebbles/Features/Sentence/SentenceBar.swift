@@ -2,7 +2,12 @@ import SwiftUI
 
 /// Back, what is being written, and ✕ where Back alone would take several presses.
 struct SentenceBar: View {
+    /// Over a list, the sentence stops growing where the longest French word still fits a 375 pt phone.
+    static let lineCeiling = DynamicTypeSize.accessibility1
+
     var name: String?
+    /// What VoiceOver says in place of the name, for a moment without one.
+    var untitled: LocalizedStringResource = "Make it a pebble, one question at a time"
     var souls: [SoulWithGlyph] = []
     /// The sentence itself, over a full list, in place of the name.
     var line: SentenceLine?
@@ -39,7 +44,7 @@ struct SentenceBar: View {
     @ViewBuilder
     private var middle: some View {
         if let line {
-            line.accessibilityAddTraits(.isHeader)
+            line.dynamicTypeSize(...Self.lineCeiling).accessibilityAddTraits(.isHeader)
         } else if let name {
             HStack(spacing: Spacing.sm) {
                 if !souls.isEmpty { faces }
@@ -52,7 +57,7 @@ struct SentenceBar: View {
                     .accessibilityLabel(Text(verbatim: name))
             }
         } else {
-            Color.clear.accessibilityElement().accessibilityLabel(Text("Make it a pebble, one question at a time"))
+            Color.clear.accessibilityElement().accessibilityLabel(Text(untitled))
         }
     }
 

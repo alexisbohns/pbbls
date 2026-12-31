@@ -34,7 +34,8 @@ struct HeldCardPage: View {
     @State private var model: HeldCardModel
     @State private var pageWidth: CGFloat = ReferencePhone.width
     @State private var isPresentingEditMoment = false
-    @State private var isPresentingEditPebble = false
+    /// Edit pebble's model while it is up (the ⋯ menu).
+    @State private var editing: EditPebbleModel?
     @State private var isPresentingComplete = false
     /// "Change card" (moment objects Decision 12): the picker's model while its sheet is up.
     @State private var cardChoice: CardChoiceModel?
@@ -78,7 +79,7 @@ struct HeldCardPage: View {
 
     /// Something of the page's is presented over it.
     private var isCovered: Bool {
-        isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
+        isPresentingEditMoment || editing != nil || isPresentingComplete
             || cardChoice != nil || pendingDeletion != nil || sharing != nil || choosingAudience != nil
             || asking != nil
     }
@@ -145,10 +146,8 @@ struct HeldCardPage: View {
         .environment(\.stoneLightAllowed,
                      host.phase == .open && printStart == nil && !isCovered && deleteError == nil)
         .interactiveDismissDisabled(model.isDeleting)
-        .sheet(isPresented: $isPresentingEditPebble) {
-            if let detail = model.detail, let pebble = detail.pebble {
-                EditPebbleSheet(momentId: detail.id, pebble: pebble, onSaved: saved)
-            }
+        .sheet(item: $editing, onDismiss: askedWho) { sheet in
+            EditPebbleSheet(model: sheet, onChanged: saved, onGone: { momentIsGone = true })
         }
         .sheet(isPresented: $isPresentingEditMoment) {
             if let detail = model.detail {
@@ -363,7 +362,7 @@ struct HeldCardPage: View {
                            shareURL: shareURL, share: { sharing = SharedLink(url: $0) },
                            whoCanSee: openAudience,
                            editMoment: { isPresentingEditMoment = true },
-                           editPebble: { isPresentingEditPebble = true },
+                           editPebble: openPebble,
                            changeCard: openCardChoice,
                            delete: {
                                if let detail = model.detail { pendingDeletion = MomentDeleteTarget(detail: detail) }
@@ -604,14 +603,29 @@ extension HeldCardPage {
         return WhoWasThereLine(people: detail.people, onTap: isIdle ? askWho : nil)
     }
 
-    /// Obeys `HeldCardModel.peopleToAsk`.
     private func askWho() {
+        withPeople { asking = $0 }
+    }
+
+    /// Edit pebble names who was there, and orders its domains by it.
+    fileprivate func openPebble() {
+        withPeople { detail in
+            let service = service
+            editing = EditPebbleModel(detail: detail, server: EditPebbleServer(
+                moment: { try await service.momentIfThere(id: detail.id) },
+                complete: { try await service.completePebble($0) },
+                karma: { try await service.karmaTotal(refId: $0) }))
+        }
+    }
+
+    /// Obeys `HeldCardModel.peopleToAsk`.
+    private func withPeople(_ open: @escaping (MomentDetail) -> Void) {
         Task {
             let asked = await model.peopleToAsk { try await service.moment(id: request.momentId) }
             // The page may have closed or opened something else while it read.
             guard host.phase == .open, isIdle, !isCovered else { return }
             switch asked {
-            case .ask(let detail): asking = detail
+            case .ask(let detail): open(detail)
             case .unreadable: askFailed = true
             case .busy: break
             }

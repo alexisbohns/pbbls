@@ -58,6 +58,7 @@ struct CompletePebblePayloadTests {
         draft.emotionId = UUID()
         let payload = try #require(CompletePebblePayload(momentId: moment, draft: draft))
         #expect(payload.domainIds == nil && payload.collectionIds == nil)
+        #expect(payload.intensity == nil && payload.positiveness == nil)
         let text = try json(payload)
         #expect(!text.contains("domain_ids"))
         #expect(!text.contains("collection_ids"))

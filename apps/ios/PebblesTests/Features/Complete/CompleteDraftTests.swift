@@ -6,21 +6,24 @@ import Testing
 /// an untouched field from a changed one. The Complete flow never sets it.
 @Suite("CompleteDraft prefill")
 struct CompleteDraftTests {
-    @Test("init(from:) records the domains and the first collection it prefilled")
+    @Test("init(from:) records the pebble whole")
     func prefilled() throws {
         let detail = try JSONDecoder().decode(MomentDetail.self, from: MomentFixtures.completedMoment)
         let draft = CompleteDraft(from: try #require(detail.pebble))
         #expect(draft.prefill == CompleteDraft.Prefill(
+            intensity: 2, positiveness: 1, emotionIds: [MomentFixtures.uuid(MomentFixtures.joyId)],
             domainIds: [MomentFixtures.uuid(MomentFixtures.domainId)],
-            collectionId: MomentFixtures.uuid(MomentFixtures.collectionId)
+            collectionIds: [MomentFixtures.uuid(MomentFixtures.collectionId),
+                            MomentFixtures.uuid("99999999-9999-4999-8999-999999999999")]
         ))
     }
 
-    @Test("a legacy pebble with no domain and no collection prefills nils, not nothing")
+    @Test("a legacy pebble with no domain and no collection prefills none, not nothing")
     func legacy() throws {
         let detail = try JSONDecoder().decode(MomentDetail.self, from: MomentFixtures.legacyMoment)
         let draft = CompleteDraft(from: try #require(detail.pebble))
-        #expect(draft.prefill == CompleteDraft.Prefill(domainIds: [], collectionId: nil))
+        let prefill = try #require(draft.prefill)
+        #expect(prefill.domainIds.isEmpty && prefill.collectionIds.isEmpty)
     }
 
     @Test("a fresh draft, the Complete flow's, has no prefill")
@@ -31,7 +34,8 @@ struct CompleteDraftTests {
     @Test("isEmpty ignores the prefill")
     func emptiness() {
         var draft = CompleteDraft()
-        draft.prefill = CompleteDraft.Prefill(domainIds: [UUID()], collectionId: UUID())
+        draft.prefill = CompleteDraft.Prefill(intensity: 1, positiveness: 0, emotionIds: [UUID()],
+                                              domainIds: [UUID()], collectionIds: [UUID()])
         #expect(draft.isEmpty)
     }
 

@@ -8,12 +8,17 @@ struct CompleteDraft: Equatable {
     /// The main one, and one more (F18).
     static let emotionCap = 2
 
-    /// What Edit pebble prefilled (#1099 D8): the pebble's domains and its
-    /// first collection. `CompletePebblePayload` omits a set the user left as
-    /// prefilled, so `complete_pebble` keeps the pebble's whole set.
+    /// One key of `complete_pebble`: an edit sends those that changed.
+    enum Answer: CaseIterable { case intensity, positiveness, emotions, domains, collection }
+
+    /// The pebble Edit pebble opened on, whole: it may hold more domains than `domainCap`, and
+    /// several collections (#1099 D8).
     struct Prefill: Equatable {
+        let intensity: Int
+        let positiveness: Int
+        let emotionIds: [UUID]
         let domainIds: [UUID]
-        let collectionId: UUID?
+        let collectionIds: [UUID]
     }
 
     /// How long the moment marked (1 to 3), and how (-1 to 1). Apart: each is
@@ -22,7 +27,7 @@ struct CompleteDraft: Equatable {
     var positiveness: Int?
     /// The main one first, `emotionCap` at most.
     var emotionIds: [UUID] = []
-    /// In tap order, `domainCap` at most.
+    /// In tap order, `domainCap` at most, unless an older pebble came with more.
     var domainIds: [UUID] = []
     /// People chosen in a flow of the previous version, and not on the moment yet. Who
     /// was there is the moment's: nobody is chosen here, and `complete_pebble` never
@@ -30,7 +35,7 @@ struct CompleteDraft: Equatable {
     var pendingSoulIds: [UUID] = []
     var collectionId: UUID?
     /// Set only by `init(from:)`; nil in the Complete flow, so a first
-    /// completion sends both sets. Never counts toward `isEmpty`. Not carried
+    /// completion sends everything. Never counts toward `isEmpty`. Not carried
     /// by `CompleteDraftSnapshot`: Edit pebble never persists its draft.
     var prefill: Prefill?
 
@@ -50,6 +55,21 @@ struct CompleteDraft: Equatable {
     var emotionId: UUID? {
         get { emotionIds.first }
         set { emotionIds = [newValue].compactMap { $0 } + emotionIds.dropFirst().filter { $0 != newValue } }
+    }
+
+    /// What an edit changed; empty for a pebble being made. The order of the emotions counts, the
+    /// main one is first; the domains have none.
+    var changed: Set<Answer> {
+        guard let prefill else { return [] }
+        return Set(Answer.allCases.filter { answer in
+            switch answer {
+            case .intensity: intensity != prefill.intensity
+            case .positiveness: positiveness != prefill.positiveness
+            case .emotions: emotionIds != prefill.emotionIds
+            case .domains: Set(domainIds) != Set(prefill.domainIds)
+            case .collection: collectionId != prefill.collectionIds.first
+            }
+        })
     }
 
     var isComplete: Bool { valence != nil && emotionId != nil && !domainIds.isEmpty }
@@ -72,14 +92,16 @@ struct CompleteDraft: Equatable {
 }
 
 extension CompleteDraft {
-    /// Prefill Edit pebble from the caller's pebble (R5). Keeps the domains
-    /// up to the cap and the first collection, as the pre-split edit did (A6).
+    /// Edit pebble's (R5): the caller's pebble as it is, with every domain it holds and, of its
+    /// collections, the first.
     init(from pebble: MomentDetail.Pebble) {
         self.init()
-        valence = pebble.valence
+        intensity = pebble.intensity
+        positiveness = pebble.positiveness
         emotionIds = [pebble.emotion.id, pebble.secondaryEmotion?.id].compactMap { $0 }
-        domainIds = Array(pebble.domains.map(\.id).prefix(Self.domainCap))
+        domainIds = pebble.domains.map(\.id)
         collectionId = pebble.collections.first?.id
-        prefill = Prefill(domainIds: domainIds, collectionId: collectionId)
+        prefill = Prefill(intensity: pebble.intensity, positiveness: pebble.positiveness, emotionIds: emotionIds,
+                          domainIds: domainIds, collectionIds: pebble.collections.map(\.id))
     }
 }

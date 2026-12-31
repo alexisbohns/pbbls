@@ -224,6 +224,25 @@ struct SentenceOverAListTests {
         }
     }
 
+    /// On a 375 pt phone no French word breaks, and the next text size up would break one.
+    @Test func theLineGrowsAsFarAsItsLongestWord() throws {
+        let path = try #require(Bundle.main.path(forResource: "fr", ofType: "lproj"))
+        let french = try #require(Bundle(path: path))
+        let words = (SentenceFixtures.emotions.map { SentenceCopy.emotion($0.slug, name: "", in: french) }
+            + SentenceFixtures.domains.map { SentenceCopy.domain($0.slug, name: "", in: french) })
+            .flatMap { $0.split(separator: " ") }
+        let room = 375 - 2 * (Spacing.lg + 44 + Spacing.sm)
+        func widest(_ type: DynamicTypeSize) -> CGFloat {
+            let style = SpineType.Style(size: 23, weight: 600, scaling: .text(SpineType.textStyle(forSize: 23)))
+            let font = SpineType.resolve(style, dynamicTypeSize: type, legibilityWeight: nil).uiFont
+            return words.map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        }
+        let cap = SentenceBar.lineCeiling
+        let next = try #require(DynamicTypeSize.allCases.first { $0 > cap })
+        #expect(widest(cap) <= room, "\(widest(cap)) in \(room)")
+        #expect(widest(next) > room, "\(widest(next)) in \(room)")
+    }
+
     private func height(_ question: SentenceQuestion, _ slugs: [String], type: DynamicTypeSize = .large,
                         page: CGFloat = 647) throws -> CGFloat {
         var draft = CompleteDraft()
@@ -270,5 +289,18 @@ struct SentencePageTests {
 
     private func end(failure: SentenceFailure?, isBusy: Bool = false) -> SentenceEnd {
         SentenceEnd(label: "See my pebble", isBusy: isBusy, failure: failure) {}
+    }
+}
+
+@Suite("Written sentence") @MainActor
+struct WrittenSentenceTests {
+    @Test("every line shows it can be pressed, one with no answer too")
+    func underlined() {
+        var draft = CompleteDraft()
+        draft.intensity = 2
+        let lines = SentenceLines(draft: draft, emotions: [], domains: [], isDark: false)
+        #expect(lines.link(.domain, size: 24).underlinesStem)
+        #expect(!lines.link(.duration, size: 24).underlinesStem, "its answer is")
+        #expect(!lines.line(.domain, size: 24).underlinesStem, "nothing to press")
     }
 }
