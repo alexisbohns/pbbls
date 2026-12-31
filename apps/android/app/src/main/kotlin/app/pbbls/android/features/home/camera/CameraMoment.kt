@@ -148,9 +148,9 @@ class CameraMoment(
         }
     }
 
-    /** The held photo again: its upload if that is what failed, then its save. */
+    /** The held photo again: its upload if that is what failed, then its save. Not while a new shot is out: it may replace it. */
     fun retry() {
-        if (_state.value.isSaving) return
+        if (_state.value.isSaving || pendingShot != null) return
         val shot = held ?: return
         work { send(shot) }
     }
@@ -233,7 +233,7 @@ class CameraMoment(
             onSuccess = { momentId ->
                 // The files are the moment's now: forget them without deleting.
                 snaps.reset()
-                held = null
+                if (held === shot) held = null
                 achievements.fireCheck()
                 onLanded(momentId, shot.shutter)
                 null

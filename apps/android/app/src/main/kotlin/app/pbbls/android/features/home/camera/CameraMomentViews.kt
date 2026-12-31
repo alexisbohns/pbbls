@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +62,7 @@ fun CameraMomentStatus(
             }
             if (state.canRetry) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Button(onClick = onRetry) { Text(text = stringResource(R.string.record_photo_retry)) }
+                    TextButton(onClick = onRetry) { Text(text = stringResource(R.string.record_photo_retry)) }
                     TextButton(onClick = onDiscard) { Text(text = stringResource(R.string.record_close_discard)) }
                 }
             }

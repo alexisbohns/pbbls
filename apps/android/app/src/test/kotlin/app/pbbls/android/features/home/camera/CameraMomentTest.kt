@@ -273,6 +273,27 @@ class CameraMomentTest {
         }
 
     @Test
+    fun `a retry waits while a new shot is out, and works again once it is cancelled`() =
+        runTest {
+            writes.failNext = postgrestException("boom")
+            val camera = camera()
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+
+            camera.start()
+            camera.retry()
+            advanceUntilIdle()
+            assertTrue(writes.saved.isEmpty())
+            assertTrue(camera.state.value.canRetry)
+
+            camera.onResult(taken = false)
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(1, writes.saved.size)
+        }
+
+    @Test
     fun `no session saves nothing and deletes the shot`() =
         runTest {
             user = null
