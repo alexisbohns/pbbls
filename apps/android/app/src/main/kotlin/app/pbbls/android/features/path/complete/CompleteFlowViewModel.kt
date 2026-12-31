@@ -504,6 +504,10 @@ class CompleteFlowViewModel
             // The entry's key is the same each time, so a flow reopened while it slides away is this very ViewModel:
             // it left once, and the person who came back must be able to leave again.
             isLeaving = false
+            readAgain()
+        }
+
+        private fun readAgain() {
             val id = momentId ?: return
             viewModelScope.launch {
                 runCatchingCancellable { reads.loadMoment(id) }
@@ -523,6 +527,12 @@ class CompleteFlowViewModel
 
         /** The sharing sheet saved. */
         fun onAudienceSaved(sharing: MomentSharing) = _uiState.update { it.copy(sharing = sharing, editErrorRes = null) }
+
+        /** The sheet's save had no answer: the row says nobody until the moment is read again. */
+        fun onAudienceUnknown() {
+            _uiState.update { it.copy(sharing = null) }
+            readAgain()
+        }
 
         /** The sheet had no moment to open on: the offline copy, under the rows. */
         fun onSharingUnavailable() = _uiState.update { it.copy(editErrorRes = R.string.sharing_unavailable) }

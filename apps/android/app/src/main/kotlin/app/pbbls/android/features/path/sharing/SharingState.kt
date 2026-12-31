@@ -24,6 +24,7 @@ data class SharingState(
     val hasPhoto: Boolean,
     /** The moment has a name or a description: something to show without its photo. */
     val hasText: Boolean,
+    /** Who saw the moment when the sheet opened: not to be relied on while [isUnchecked]. */
     val saved: MomentSharing,
     val root: SharingPage,
     val page: SharingPage = root,
@@ -34,6 +35,8 @@ data class SharingState(
     val people: PeoplePhase = PeoplePhase.LOADING,
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    /** A save's answer was lost: the server may hold another choice than [saved], so any choice can be saved again. */
+    val isUnchecked: Boolean = false,
 ) {
     /** The photo question applies: the moment has one, and someone else can see it. */
     val asksPhoto: Boolean get() = hasPhoto && level.canCarryPhoto
@@ -44,7 +47,7 @@ data class SharingState(
     val choice: MomentSharing get() = MomentSharing.of(level, selectedIds, photosShared = asksPhoto && photo.value == true)
 
     val canSave: Boolean
-        get() = !isSaving && !needsPeople && (!asksPhoto || photo.value != null) && choice != saved
+        get() = !isSaving && !needsPeople && (!asksPhoto || photo.value != null) && (choice != saved || isUnchecked)
 
     /** Shared, but with nothing in it for anyone else to see. Not said while the photo question is still open. */
     val showsNothing: Boolean

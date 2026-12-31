@@ -8,10 +8,10 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionsServicing
-import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
+import app.pbbls.android.core.data.isConnectionGone
 import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentAudience
@@ -37,6 +37,11 @@ sealed interface SharingEffect {
     data class Saved(
         val momentId: String,
         val sharing: MomentSharing,
+    ) : SharingEffect
+
+    /** A save's answer was lost: who sees [momentId] is not known until it is read again. */
+    data class Unchecked(
+        val momentId: String,
     ) : SharingEffect
 
     /** The moment could not be read, so there is no sheet to show. */
@@ -166,31 +171,35 @@ class SharingViewModel
             }
         }
 
-        /**
-         * The server raises "that connection is gone" and "that moment is gone" under one code, which reaches here as
-         * [DataError.NotFound]: the people read again tell which.
-         */
+        /** Someone gone leaves the list and the choice: the server says it of someone, and the people read again tell who. */
         private suspend fun onSaveFailed(
             state: SharingState,
             failure: Throwable,
         ) {
             Log.e(TAG, "set_moment_audience failed", failure)
-            val error = failure.toDataError()
-            if (error == DataError.NotFound && state.level == MomentAudience.PEOPLE) loadPeople(state.momentId)
+            val someoneIsGone = failure.isConnectionGone()
+            if (someoneIsGone) {
+                // The only one picked is the one gone, whatever the read below answers.
+                state.selectedIds.singleOrNull()?.let { gone -> edit(state.momentId) { it.without(gone) } }
+                loadPeople(state.momentId)
+            }
+            val isLost = !failure.isRefusal()
             edit(state.momentId) {
-                val lostSomeone = it.selectedIds != state.selectedIds
+                val isUnchecked = it.isUnchecked || isLost
                 it.copy(
                     isSaving = false,
+                    isUnchecked = isUnchecked,
                     errorRes =
-                        if (lostSomeone) {
-                            R.string.sharing_error_person_gone
-                        } else {
-                            // Without an answer the change may have landed: only a refusal may say that nothing changed.
-                            momentWriteKnownErrorRes(error)
-                                ?: if (failure.isRefusal()) R.string.sharing_error else R.string.sharing_unchecked
+                        when {
+                            someoneIsGone -> R.string.sharing_error_person_gone
+                            // Without an answer the change may have landed: "nothing changed" is only for a refusal.
+                            else ->
+                                momentWriteKnownErrorRes(failure.toDataError())
+                                    ?: if (isUnchecked) R.string.sharing_unchecked else R.string.sharing_error
                         },
                 )
             }
+            if (isLost) effectsOut.emit(SharingEffect.Unchecked(state.momentId))
         }
 
         private suspend fun loadPeople(momentId: String) {
@@ -204,8 +213,17 @@ class SharingViewModel
                     }
                 }.onFailure { failure ->
                     Log.e(TAG, "connections for sharing failed", failure)
-                    edit(momentId) { it.copy(people = PeoplePhase.FAILED) }
+                    // A list already read stands.
+                    edit(
+                        momentId,
+                    ) { if (it.connections.isEmpty()) it.copy(people = PeoplePhase.FAILED) else it.copy(people = PeoplePhase.LOADED) }
                 }
+        }
+
+        private fun SharingState.without(connectionId: String): SharingState {
+            val left = connections.filter { it.connectionId != connectionId }
+            _connections.value = left
+            return copy(connections = left, selectedIds = selectedIds - connectionId)
         }
 
         /** What a tap changes: nothing while the save is on its way. */

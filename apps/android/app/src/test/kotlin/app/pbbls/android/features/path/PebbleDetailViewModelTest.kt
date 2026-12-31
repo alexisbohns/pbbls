@@ -9,8 +9,10 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.model.CompleteSnapshot
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
@@ -162,6 +164,43 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
+
+    @Test
+    fun `after a sharing without an answer the page says nothing until the moment is read, and a save then still counts`() =
+        runTest {
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail()))
+            val changes = PathChanges()
+            val viewModel =
+                PebbleDetailViewModel(
+                    service,
+                    FakeMomentWriteService(),
+                    FakeCompleteSnapshotStore(),
+                    FakeSupabaseService(session = testSession("user-1")),
+                    snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
+                    changes,
+                    PathSeeds(),
+                    FakeReferenceDataService(),
+                    mainDispatcherRule.dispatcher,
+                )
+            viewModel.start("moment-1")
+            advanceUntilIdle()
+
+            service.failMoment = IOException("offline")
+            viewModel.onAudienceUnknown()
+            assertEquals(PebbleDetailUiState.Loading, viewModel.uiState.value)
+            advanceUntilIdle()
+            assertEquals(PebbleDetailUiState.Error, viewModel.uiState.value)
+
+            // The sheet is still up over the page, and its next save lands.
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            service.failMoment = null
+            service.moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = public))
+            viewModel.onAudienceSaved(public)
+            advanceUntilIdle()
+            assertEquals(public, (viewModel.uiState.value as PebbleDetailUiState.Content).detail.sharing)
         }
 
     /** Rotation, as far as a JVM test carries it: re-running `start` with the same id does not refetch. */

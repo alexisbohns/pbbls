@@ -265,11 +265,24 @@ class SharingChoice internal constructor(
         return ShareOutcome.Shared
     }
 
-    /** The server does not say who is gone, only that someone is: the list read again tells, or nobody is dropped. */
+    /** The server does not say who is gone, only that someone is: the list read again tells, or nobody else is dropped. */
     private suspend fun outcomeOf(failure: Exception): ShareOutcome {
         if (!failure.isRefusal()) return ShareOutcome.Unchecked
-        if (failure.isConnectionGone()) readConnections()
+        if (failure.isConnectionGone()) {
+            // The only one picked is the one gone, whatever the read below answers.
+            asked?.people?.singleOrNull()?.let(::drop)
+            readConnections()
+        }
         return if (state.value.pick != asked) ShareOutcome.PersonGone else ShareOutcome.Refused
+    }
+
+    private fun drop(gone: String) {
+        // A list on its way is older than what the server just said.
+        listShown = listsAsked + 1
+        mutableState.update { now ->
+            val left = now.connections?.filter { it.connectionId != gone }
+            now.copy(connections = left, pick = if (left == null) Pick.ME else now.pick.among(left))
+        }
     }
 
     // ---- Reads ----

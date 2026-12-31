@@ -205,6 +205,7 @@ fun CompleteFlowScreen(
         viewModel = sharing,
         haptics = haptic,
         onSaved = viewModel::onAudienceSaved,
+        onUnchecked = viewModel::onAudienceUnknown,
         onUnavailable = viewModel::onSharingUnavailable,
     )
 }

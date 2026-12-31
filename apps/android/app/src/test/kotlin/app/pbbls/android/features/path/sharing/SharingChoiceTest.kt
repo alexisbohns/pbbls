@@ -352,6 +352,19 @@ class SharingChoiceTest {
         }
 
     @Test
+    fun `the only person picked, refused as gone, leaves the row and the pick even when the list cannot be read`() =
+        runTest {
+            val choice = loaded()
+            choice.tapPerson("lea")
+            writes.failOnAudience = personGone
+            connections.failNext = IOException("offline")
+            assertEquals(ShareOutcome.PersonGone, choice.share("m-1"))
+            assertEquals(Pick.ME, choice.now.pick)
+            assertEquals(listOf(tom, ines), choice.now.connections)
+            assertTrue(choice.now.faces.none { it is Face.Person && it.id == "lea" })
+        }
+
+    @Test
     fun `a moment that is gone is not taken for a person who is`() =
         runTest {
             val choice = loaded()

@@ -61,6 +61,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 class CompleteFlowViewModelTest {
     @get:Rule
@@ -646,6 +647,25 @@ class CompleteFlowViewModelTest {
             assertEquals(MomentSharing.ONLY_ME, h.viewModel.uiState.value.sharing)
             // The sheet did the writing.
             assertTrue(h.write.completed.isEmpty())
+        }
+
+    @Test
+    fun `after a sharing without an answer the row says nobody until the moment is read`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = MomentSharing.ONLY_ME))
+            finished(h)
+            h.read.failMoment = IOException("offline")
+            h.viewModel.onAudienceUnknown()
+            advanceUntilIdle()
+            assertNull(h.viewModel.uiState.value.sharing)
+
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            h.read.failMoment = null
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = public))
+            h.viewModel.onAudienceUnknown()
+            advanceUntilIdle()
+            assertEquals(public, h.viewModel.uiState.value.sharing)
         }
 
     @Test

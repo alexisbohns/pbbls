@@ -510,11 +510,20 @@ class PebbleDetailViewModel
 
         /** The sharing sheet saved: the row says it at once, then the page re-reads. */
         fun onAudienceSaved(sharing: MomentSharing) {
-            val current = detail ?: return
-            detail = current.withSharing(sharing)
+            val id = momentId ?: return
+            // Null while the page loads afresh after a lost answer.
+            detail = detail?.withSharing(sharing)
             publish()
-            pathChanges.send(PathChange.Audience(current.id))
+            pathChanges.send(PathChange.Audience(id))
             reload()
+        }
+
+        /** The sharing sheet's save had no answer: the page loads afresh rather than say who sees the moment. */
+        fun onAudienceUnknown() {
+            val id = momentId ?: return
+            detail = null
+            pathChanges.send(PathChange.Audience(id))
+            load()
         }
 
         /** The people "Who was there?" saved or read again: the row and the card say them at once, then the page re-reads. */

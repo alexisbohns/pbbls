@@ -430,7 +430,12 @@ fun PebbleDetailScreen(
         onClose = viewModel::closeCardChoice,
     )
 
-    SharingSheet(viewModel = sharing, haptics = haptics, onSaved = viewModel::onAudienceSaved)
+    SharingSheet(
+        viewModel = sharing,
+        haptics = haptics,
+        onSaved = viewModel::onAudienceSaved,
+        onUnchecked = viewModel::onAudienceUnknown,
+    )
 
     WhoWasThereSheet(
         viewModel = people,
