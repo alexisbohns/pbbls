@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentDetail
-import app.pbbls.android.core.ui.Announced
 import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.failure
@@ -22,7 +21,7 @@ import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.sharing.ShowToQuestion
 import app.pbbls.android.features.path.sharing.ShowToState
-import app.pbbls.android.features.path.sharing.showToQuestion
+import app.pbbls.android.features.path.sharing.showToNews
 
 /** What the person answers; every default is a no-op, for previews. */
 @Immutable
@@ -37,6 +36,8 @@ internal class ShowToActions(
 internal data class ShowToLine(
     val moment: MomentDetail? = null,
     val question: ShowProposal? = null,
+    /** A sheet or the keyboard is over the page: the question waits. */
+    val isQuestionHidden: Boolean = false,
     val refused: String? = null,
     val gone: String? = null,
     val problem: String? = null,
@@ -49,16 +50,17 @@ internal fun showToLine(
     content: PebbleDetailUiState.Content,
     isCovered: Boolean,
 ): ShowToLine {
-    val question = state.question(content.detail)?.takeUnless { isCovered || (content.isAudienceUnsure && !state.isRunning) }
+    val question = state.question(content.detail)?.takeUnless { content.isAudienceUnsure && !state.isRunning }
     return ShowToLine(
         moment = content.detail,
         question = question,
+        isQuestionHidden = isCovered,
         refused =
             state.owed?.takeUnless { state.isOwedUnsure }?.let {
                 stringResource(R.string.kept_not_added, it.name ?: stringResource(R.string.connections_unnamed_peer))
             },
         gone = if (state.isSomeoneGone) stringResource(R.string.sharing_someone_gone) else null,
-        problem = if (question != null && state.hasProblem) stringResource(R.string.connections_error_generic) else null,
+        problem = if (question != null && !isCovered && state.hasProblem) stringResource(R.string.connections_error_generic) else null,
     )
 }
 
@@ -76,8 +78,8 @@ internal fun ShowToAnnounced(
         line.refused?.let { Failure(it, failures) },
         line.gone?.let { Failure(it, failures) },
         line.problem?.let { Failure(it, failures) },
+        showToNews(line.question, line.isQuestionHidden),
     )
-    Announced(line.question?.let { showToQuestion(it) })
 }
 
 @Composable
@@ -86,7 +88,8 @@ internal fun ShowToBlock(
     state: ShowToState,
     actions: ShowToActions,
 ) {
-    if (line.refused == null && line.gone == null && line.question == null) return
+    val question = line.question.takeUnless { line.isQuestionHidden }
+    if (line.refused == null && line.gone == null && question == null) return
     Column(
         modifier =
             Modifier
@@ -104,7 +107,7 @@ internal fun ShowToBlock(
             )
         }
         line.gone?.let { FailedLine(it) }
-        line.question?.let { asked ->
+        question?.let { asked ->
             ShowToQuestion(
                 proposal = asked,
                 isSending = state.isRunning,

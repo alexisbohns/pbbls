@@ -37,12 +37,17 @@ internal fun Announced(text: String?) {
     )
 }
 
-/** What did not go through, as the page writes it. [times] moves when the same thing fails again, which is said again. */
+/**
+ * What did not go through, as the page writes it, or a question it asks. [times] moves when the same thing fails again, which
+ * is said again.
+ */
 internal data class Failure(
     val text: String,
     val times: Int = 0,
     /** Something over the page says it as it comes: it is never said here. */
     val isSaidOver: Boolean = false,
+    /** It stands, and does not show for now: said when it does, unless it was already. */
+    val isHidden: Boolean = false,
 ) {
     /** What is remembered of one that was said. */
     val mark: String get() = "$times $text"
@@ -83,8 +88,8 @@ internal fun AnnouncedFailures(
             heard = now.mapIndexed { place, it -> if (it == null || it.isSaidOver) it?.mark else before.getOrNull(place) }
             return@LaunchedEffect
         }
-        val marks = now.map { it?.mark }
-        val fresh = now.filterIndexed { place, it -> it != null && !it.isSaidOver && it.mark != before.getOrNull(place) }
+        val marks = now.mapIndexed { place, it -> if (it?.isHidden == true) before.getOrNull(place) else it?.mark }
+        val fresh = now.filterIndexed { place, it -> it != null && !it.isSaidOver && marks[place] != before.getOrNull(place) }
         if (fresh.isEmpty() || isCovered) {
             heard = marks
             return@LaunchedEffect

@@ -58,6 +58,7 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheetContent
 import app.pbbls.android.features.path.sharing.SharingState
+import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.sharing.ShowToState
 import app.pbbls.android.features.path.voice.VoiceListeningSheetContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
@@ -66,6 +67,7 @@ import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.afterAnnouncement
 import app.pbbls.android.testing.announced
+import app.pbbls.android.testing.connection
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -586,7 +588,7 @@ class SpokenFailuresTest {
                 showBack = true,
                 onBack = {},
                 showTo = it.showTo,
-                isCovered = it.hasSheet || it.isKeyboardUp,
+                isCovered = it.isKeyboardUp,
                 saidBySheet = it.saidBySheet,
                 drawing = { null },
             )
@@ -606,4 +608,49 @@ class SpokenFailuresTest {
             Opened(isUnsure = true) to listOf(str(R.string.sharing_unchecked)),
         )
     }
+
+    // ---- "Show this moment to Tom too?" ----
+
+    private fun showTo(soulId: String) = ShowProposal(soulId, connection("c-$soulId", "Tom"))
+
+    /** The keyboard, or a sheet, is over the question; [Opened.hasSheet] alone is a sheet still sliding away. */
+    private val keptAsking: @Composable (Opened) -> Unit = {
+        PageWindow(isFocused = !it.hasSheet) {
+            KeptContent(
+                uiState = kept.copy(question = it.showTo.sending),
+                keptAtOnce = true,
+                actions = KeptActions(),
+                isCovered = it.isKeyboardUp,
+                drawing = { null },
+            )
+        }
+    }
+
+    private fun assertAskedOnceHeard(page: @Composable (Opened) -> Unit) {
+        val tom = Opened(showTo = ShowToState(sending = showTo("tom")))
+        val otherTom = Opened(showTo = ShowToState(sending = showTo("other")))
+        val line = listOf(str(R.string.show_too_ask, "Tom"))
+        assertSaid(
+            page,
+            Opened() to emptyList(),
+            // The sheet is still sliding away: TalkBack hears the page only once it is gone.
+            tom.copy(hasSheet = true) to emptyList(),
+            tom to line,
+            tom.copy(isKeyboardUp = true) to emptyList(),
+            tom to emptyList(),
+            otherTom to line,
+            otherTom.copy(isKeyboardUp = true) to emptyList(),
+            // Another came while it was hidden.
+            tom.copy(isKeyboardUp = true) to emptyList(),
+            tom to line,
+            Opened() to emptyList(),
+            tom to line,
+        )
+    }
+
+    @Test
+    fun `the kept page asks aloud once it is heard, and once`() = assertAskedOnceHeard(keptAsking)
+
+    @Test
+    fun `the opened page asks aloud once it is heard, and once`() = assertAskedOnceHeard(openedPage)
 }

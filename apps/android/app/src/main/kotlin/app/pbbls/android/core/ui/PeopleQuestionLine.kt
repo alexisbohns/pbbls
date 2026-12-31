@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
@@ -40,7 +41,8 @@ internal val QUESTION_DRAWING = 46.dp
  * One question about one person, answered in place: "Is Inès also your connection?", "Show this moment to Tom too?".
  *
  * Under a [androidx.compose.runtime.key] of what it asks, so that the next question is a new one: its taps wait
- * [QUESTION_SETTLES_MS], or the second tap on Yes would answer it. Whoever draws it announces it and its [error].
+ * [QUESTION_SETTLES_MS], or the second tap on Yes would answer it. They are counted from when it can be pressed: not under
+ * a sheet still sliding away. Whoever draws it announces it and its [error].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,9 +60,13 @@ internal fun PeopleQuestionLine(
     drawing: @Composable () -> Unit,
 ) {
     var isSettled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(QUESTION_SETTLES_MS)
-        isSettled = true
+    val isInFront = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isInFront) {
+        isSettled = false
+        if (isInFront) {
+            delay(QUESTION_SETTLES_MS)
+            isSettled = true
+        }
     }
     val space = PebblesTheme.spacing
     val colors = MaterialTheme.colorScheme

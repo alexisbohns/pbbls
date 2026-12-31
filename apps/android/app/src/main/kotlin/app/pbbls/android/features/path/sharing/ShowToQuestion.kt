@@ -5,6 +5,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.pbbls.android.R
+import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.PeopleQuestionLine
 import app.pbbls.android.core.ui.QUESTION_DRAWING
 
@@ -15,6 +16,13 @@ internal fun showToQuestion(proposal: ShowProposal): String =
         R.string.show_too_ask,
         proposal.connection.peer.displayName ?: stringResource(R.string.connections_unnamed_peer),
     )
+
+/** The question for the page to say, once for each person; [isHidden] while a sheet or the keyboard is over it. */
+@Composable
+internal fun showToNews(
+    proposal: ShowProposal?,
+    isHidden: Boolean,
+): Failure? = proposal?.let { Failure(showToQuestion(it), times = it.soulId.hashCode(), isHidden = isHidden) }
 
 /** The question about one person, under who was there (F15), on the kept page and the opened one. The page says it. */
 @Composable

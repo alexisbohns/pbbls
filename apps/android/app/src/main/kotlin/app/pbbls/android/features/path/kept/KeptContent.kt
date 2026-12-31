@@ -68,7 +68,6 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
-import app.pbbls.android.core.ui.Announced
 import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.failure
@@ -90,13 +89,14 @@ import app.pbbls.android.features.path.sharing.KeepNote
 import app.pbbls.android.features.path.sharing.LARGE_TEXT
 import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
+import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.sharing.ShowToQuestion
 import app.pbbls.android.features.path.sharing.WhoSeesIt
 import app.pbbls.android.features.path.sharing.glyph
 import app.pbbls.android.features.path.sharing.notYetText
 import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.sharingSummary
-import app.pbbls.android.features.path.sharing.showToQuestion
+import app.pbbls.android.features.path.sharing.showToNews
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
@@ -141,7 +141,7 @@ internal fun KeptContent(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KeptAnnounced(content, wayOut, saidBySheet)
+        KeptAnnounced(content, wayOut, saidBySheet, asked = (uiState as? KeptUiState.Content)?.question)
         PebblesTopBar(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
@@ -189,6 +189,8 @@ private fun KeptAnnounced(
     content: KeptUiState.Content?,
     wayOut: KeptWayOut,
     @StringRes saidBySheet: Int?,
+    /** The question, hidden or not. */
+    asked: ShowProposal?,
 ) {
     val failures = content?.failures ?: KeptFailures()
     AnnouncedFailures(
@@ -202,9 +204,9 @@ private fun KeptAnnounced(
         },
         failure(content?.peopleErrorRes, failures.reads),
         failure(R.string.connections_error_generic.takeIf { content?.question != null && content.hasQuestionProblem }, failures.share),
+        showToNews(asked, isHidden = content?.question == null),
         isCovered = wayOut == KeptWayOut.ASKS,
     )
-    Announced(content?.question?.let { showToQuestion(it) })
 }
 
 /** What was typed will not save, and leaving gives it up, and nothing else: the moment stays kept. */
