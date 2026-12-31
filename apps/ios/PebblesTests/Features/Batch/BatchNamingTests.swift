@@ -41,6 +41,20 @@ struct BatchNamingTests {
         #expect(world.texts.isEmpty && model.phase == .summary && model.unnamed.count == 3)
     }
 
+    @Test("a text that comes late, from the photo before, never lands on the next one")
+    func late() async {
+        let world = BatchWorld(), model = await world.kept(2)
+        let first = model.items[0].id
+        model.edit(name: "Un")
+        model.next()
+        model.edit(name: "Un", of: first)
+        model.edit(words: "Au bord du canal", of: first)
+        #expect(model.draft == BatchModel.Texts())
+        model.next()
+        await world.settle()
+        #expect(world.texts.map(\.name) == ["Un"] && model.name(of: model.items[1].id) == nil)
+    }
+
     @Test("a name keeps to its limit")
     func limit() async {
         let world = BatchWorld(), model = await world.kept(1)

@@ -232,13 +232,14 @@ extension BatchModel {
     /// The end of a double tap on the page before.
     private var isResting: Bool { pageCame.map { ContinuousClock.now - $0 < rest } ?? false }
 
-    func edit(name: String) {
-        guard naming != nil else { return }
+    /// Each text says which photo it was typed on: one that comes late is not the next one's.
+    func edit(name: String, of id: UUID) {
+        guard naming?.id == id else { return }
         draft.name = String(name.prefix(CaptureFlowModel.nameLimit))
     }
 
-    func edit(words: String) {
-        guard naming != nil else { return }
+    func edit(words: String, of id: UUID) {
+        guard naming?.id == id else { return }
         draft.words = String(words.prefix(CaptureFlowModel.descriptionLimit))
     }
 

@@ -39,6 +39,7 @@ struct BatchNamingPage: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     content
+                        .frame(minHeight: room, alignment: .top)
                         .id(Self.top)
                         .contentShape(Rectangle())
                         // A touch beside the field, or a pull down, leads back to the words.
@@ -105,6 +106,20 @@ struct BatchNamingPage: View {
         nameTurn = naming.at % 2
     }
 
+    /// The Return of a real keyboard ends the text and lets the keyboard go: it is
+    /// called back, on the next photo.
+    private func submit(_ field: Int) {
+        // The text may have brought that Return already, and the photo moved on.
+        if let at = model.naming?.at, at % 2 == field { next() }
+        if let at = model.naming?.at, at % 2 == field {
+            // Refused, too soon after the last one: the same field takes the keyboard again.
+            nameTurn = nil
+            Task { nameTheNext() }
+        } else {
+            nameTheNext()
+        }
+    }
+
     private func closeKeyboard() {
         nameTurn = nil
         focus = nil
@@ -121,7 +136,7 @@ struct BatchNamingPage: View {
             if typing == nil { nameBox }
             if typing != .name {
                 MomentWordsField(text: model.draft.words, focus: MomentFieldFocus(binding: $focus),
-                                 placeholder: "Optional") { model.edit(words: $0) }
+                                 placeholder: "Optional") { [id = naming.id] in model.edit(words: $0, of: id) }
                     .id(naming.id)
             }
         }
@@ -215,13 +230,10 @@ struct BatchNamingPage: View {
         ZStack(alignment: .leading) {
             ForEach(0..<2, id: \.self) { field in
                 BatchNameField(photo: field == turn ? naming.id : nil, text: model.draft.name,
-                               onEdit: { model.edit(name: $0) }, onReturn: next)
+                               onEdit: { model.edit(name: $0, of: $1) },
+                               onReturn: { if model.naming?.id == $0 { next() } },
+                               onSubmit: { submit(field) })
                     .focused($nameTurn, equals: field)
-                    .onSubmit {
-                        // The Return of a real keyboard ends the text and lets the keyboard go.
-                        next()
-                        nameTheNext()
-                    }
                     .opacity(field == turn ? 1 : 0)
                     .allowsHitTesting(field == turn)
                     .accessibilityHidden(field != turn)
@@ -282,8 +294,9 @@ private struct BatchNameField: View {
     /// Nil while it is the other field's turn.
     let photo: UUID?
     let text: String
-    let onEdit: (String) -> Void
-    let onReturn: () -> Void
+    let onEdit: (String, UUID) -> Void
+    let onReturn: (UUID) -> Void
+    let onSubmit: () -> Void
 
     private struct Typed: Equatable {
         var photo: UUID?
@@ -292,45 +305,42 @@ private struct BatchNameField: View {
 
     @State private var typed: Typed
 
-    init(photo: UUID?, text: String, onEdit: @escaping (String) -> Void, onReturn: @escaping () -> Void) {
+    init(photo: UUID?, text: String, onEdit: @escaping (String, UUID) -> Void,
+         onReturn: @escaping (UUID) -> Void, onSubmit: @escaping () -> Void) {
         self.photo = photo
         self.text = text
         self.onEdit = onEdit
         self.onReturn = onReturn
+        self.onSubmit = onSubmit
         _typed = State(initialValue: Typed(photo: photo, text: photo == nil ? "" : text))
     }
 
     var body: some View {
         // Vertical: Return comes as a new line and does not close the keyboard.
-        TextField(String(localized: "What do you call it?"), text: Binding(get: { typed.text }, set: take),
-                  axis: .vertical)
+        TextField(String(localized: "What do you call it?"), text: $typed.text, axis: .vertical)
             .lineLimit(1...2)
             .spineType(.batchNameInput)
             .foregroundStyle(Color.pebbles.onSurface)
             .tint(Color.pebbles.primary)
             .submitLabel(.next)
             .accessibilityLabel(Text("Name"))
+            .onSubmit {
+                // The Return of a real keyboard can come before the last letters were passed on.
+                if let photo = typed.photo { onEdit(Self.line(typed.text), photo) }
+                onSubmit()
+            }
             .onChange(of: typed) { _, new in
+                guard let photo = new.photo else { return }
                 let line = Self.line(new.text)
                 if line != new.text { typed.text = line }
+                onEdit(line, photo)
+                // Return ends the text; a line pasted in the middle of one does not.
+                if new.text.last?.isNewline == true { onReturn(photo) }
             }
             .onChange(of: photo) { typed = Typed(photo: photo, text: photo == nil ? "" : text) }
-            .onChange(of: text) {
-                if photo != nil, typed.photo == photo, typed.text != text { typed.text = text }
-            }
     }
 
     private static func line(_ text: String) -> String {
         String(text.filter { !$0.isNewline }.prefix(CaptureFlowModel.nameLimit))
-    }
-
-    /// At once, not on the next pass: Return can come with the last letters, and saves what is there.
-    private func take(_ new: String) {
-        typed.text = new
-        guard photo != nil, typed.photo == photo else { return }
-        let line = Self.line(new)
-        if line != text { onEdit(line) }
-        // Return ends the text; a line pasted in the middle of one does not.
-        if new.last?.isNewline == true { onReturn() }
     }
 }

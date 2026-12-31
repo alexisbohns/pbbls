@@ -116,3 +116,14 @@ final class BatchWorld {
         return output as Data
     }
 }
+
+extension BatchModel {
+    /// Typed on the photo on screen.
+    func edit(name: String) {
+        if let naming { edit(name: name, of: naming.id) }
+    }
+
+    func edit(words: String) {
+        if let naming { edit(words: words, of: naming.id) }
+    }
+}
