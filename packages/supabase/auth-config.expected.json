@@ -1,0 +1,23 @@
+{
+  "auth.site_url": "https://www.pbbls.app/auth/callback",
+  "auth.additional_redirect_urls": ["pebbles://auth-callback"],
+  "auth.enable_signup": true,
+  "auth.enable_anonymous_sign_ins": false,
+  "auth.enable_manual_linking": false,
+  "auth.minimum_password_length": 10,
+  "auth.password_requirements": "lower_upper_letters_digits_symbols",
+  "auth.email.enable_signup": true,
+  "auth.email.enable_confirmations": false,
+  "auth.email.double_confirm_changes": true,
+  "auth.email.secure_password_change": true,
+  "auth.email.otp_length": 6,
+  "auth.email.otp_expiry": 3600,
+  "auth.email.notification.password_changed.enabled": true,
+  "auth.external.apple.enabled": true,
+  "auth.external.google.enabled": true,
+  "auth.external.google.client_id": "250156831521-4iqfn3573f3oqn6iki9qpl3l3s9l1om5.apps.googleusercontent.com,250156831521-gge1cv47cc083eule3s1devd2r4h4vlb.apps.googleusercontent.com",
+  "auth.sms.enable_signup": false,
+  "auth.mfa.totp.enroll_enabled": true,
+  "auth.mfa.totp.verify_enabled": true,
+  "api.max_rows": 1000
+}

@@ -32,7 +32,7 @@ export function TopBar({ email }: { email: string }) {
           <ChevronDown className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => formRef.current?.requestSubmit()}>
+          <DropdownMenuItem onClick={() => formRef.current?.requestSubmit()}>
             Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
