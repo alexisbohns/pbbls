@@ -466,3 +466,20 @@ Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cd
 - **Home's camera** shows a failed upload on Home, with Retry and Discard, and opens the kept page once the moment exists.
 - **Process death** is common on Android: the unanswered save is kept in saved state, so its retry still finds the moment afterwards. iOS remembers it in memory.
 - **Person's page:** Part 7 also builds the link iOS has since #1935, with its strings.
+
+## Lessons learned
+
+- **The words of a button and what it sends come from one value, fixed when it is drawn.** The kept page's bar said "Show to Léa" and could retry a refused share to Tom, because one function served two buttons. Give each action its own function and hand it the person its words name.
+- **A saved text needs the text it replaced beside it.** Android restores a page after a kill. Without the old value, an old draft wins silently over newer words from another device.
+- **TalkBack does not hear a page behind a sheet.** A sheet and a dialog are windows of their own. One announcer per page, which waits for the window's focus, says each failure once. A line that appears together with its text is not read at all.
+- **Robolectric gives no window the focus.** A test of what is spoken needs the focus set by the harness (`testing/TopWindowFocus`), or it proves nothing.
+- **Never log a throwable from supabase-kt as it is.** Its message holds the whole URL, and a filter in the URL can hold a person's words.
+- **A page asks for the lists it needs.** On a real phone, one cold launch lost the load that everything relied on, without a trace. Only the phone showed it.
+- **When a contract grows during the work, audit the parts already built.** Its later sentences were missing from five finished parts. One corrective part at the top was cheaper than reopening five, at the price of a stack that merges whole.
+- **Review the whole stack once more at the end, by angle:** data and privacy, then journeys. Both found faults that eight part reviews had passed.
+
+## Owed
+
+- Two real accounts: a person linked, a moment shown, and what the other one sees.
+- TalkBack by hand, on a phone.
+- `apps/android/CLAUDE.md`, at the next grooming: "Capture and Complete", the valence fan, `ValenceRoll` and `ValenceGlyph` describe screens that are gone.
