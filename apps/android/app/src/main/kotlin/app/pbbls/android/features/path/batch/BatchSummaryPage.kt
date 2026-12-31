@@ -96,7 +96,7 @@ internal fun ColumnScope.BatchSummaryPage(
         if (unnamed > 0) {
             Text(
                 text = pluralStringResource(R.plurals.batch_unnamed, unnamed, unnamed),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurfaceVariant,
             )
         }

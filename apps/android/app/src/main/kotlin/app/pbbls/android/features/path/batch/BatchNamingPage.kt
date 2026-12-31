@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -180,6 +181,7 @@ private fun Header(
         Text(
             text = position,
             style = MaterialTheme.typography.titleMediumEmphasized,
+            fontWeight = FontWeight.Bold,
             color = colors.onSurface,
             // The next photo is news: the page around it stays.
             modifier =

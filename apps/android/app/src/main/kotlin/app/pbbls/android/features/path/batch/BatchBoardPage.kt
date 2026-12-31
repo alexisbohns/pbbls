@@ -12,12 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -27,6 +29,8 @@ import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import java.time.ZoneId
+
+private const val COUNTING_ALPHA = 0.8f
 
 /** The photos picked, by day, and one button that keeps them all for their owner (canvas L2). They stay in place while they go. */
 @Composable
@@ -91,17 +95,17 @@ internal fun ColumnScope.BatchBoardPage(
         PebblesPrimaryButton(
             text = if (isKeeping) progress else keep,
             onClick = actions.onKeepAll,
-            // While the photos go it only says how many are kept.
-            enabled = !isKeeping,
             isLoading = !uiState.isRead,
             modifier =
-                if (uiState.isRead) {
-                    Modifier
-                } else {
-                    Modifier.semantics {
-                        contentDescription = keep
-                        stateDescription = reading
-                    }
+                when {
+                    !uiState.isRead ->
+                        Modifier.semantics {
+                            contentDescription = keep
+                            stateDescription = reading
+                        }
+                    // Only a count by then: it does nothing, but it must stay readable.
+                    isKeeping -> Modifier.alpha(COUNTING_ALPHA).semantics { disabled() }
+                    else -> Modifier
                 },
         )
     }
