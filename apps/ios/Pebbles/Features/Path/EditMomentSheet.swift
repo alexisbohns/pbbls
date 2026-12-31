@@ -366,8 +366,9 @@ struct EditMomentSheet: View {
         isSaving = true
         saveError = nil
         // From here until the save settles, no pick or Remove can change the
-        // photo the payload sends.
+        // photo or the voice the payload sends, nor can the sheet going away.
         snaps.beginCommit()
+        voices.beginCommit()
         // `removeVoice` only when a saved note was detached and nothing replaced
         // it; the draft never sends both keys.
         let payload = SaveMomentPayload(
@@ -410,6 +411,7 @@ struct EditMomentSheet: View {
             // R6: a failed save keeps every file so a retry can use them.
             logger.error("save_moment (edit) failed: \(error.localizedDescription, privacy: .private)")
             snaps.abortCommit()
+            voices.abortCommit()
             saveError = userMessageForMomentWriteError(error)
             isSaving = false
         }

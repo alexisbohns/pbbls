@@ -58,6 +58,56 @@ struct MomentsService {
         return row.souls
     }
 
+    /// The moment that holds this photo, nil when none does. Throws when the read fails.
+    func momentOfSnap(_ snapId: UUID) async throws -> UUID? {
+        try await momentHolding(snapId, in: "snaps")
+    }
+
+    /// The moment that holds this voice note, nil when none does. Throws when the read fails.
+    func momentOfVoice(_ voiceId: UUID) async throws -> UUID? {
+        try await momentHolding(voiceId, in: "voice_notes")
+    }
+
+    private func momentHolding(_ mediaId: UUID, in table: String) async throws -> UUID? {
+        try await requireSession()
+        // RLS returns the caller's own rows.
+        let links: [MomentLink] = try await client
+            .from(table)
+            .select("moment_id")
+            .eq("id", value: mediaId)
+            .execute()
+            .value
+        return links.first?.momentId
+    }
+
+    /// Without a valid token the client sends its request as nobody, and row
+    /// security answers "no rows": a photo in use would read as unused. An empty
+    /// answer means something only when someone asked.
+    private func requireSession() async throws {
+        _ = try await client.auth.session
+    }
+
+    /// This user's own moments with this name at this second, still at Me, with
+    /// neither voice nor pebble, newest first. Filtered by owner here, whatever
+    /// the view lets the caller read. The rest is the server's to check:
+    /// `MomentDetail` reads `people` with nobody left as Only me, a voice it does
+    /// not understand as none, and one pebble it cannot read fails the whole list.
+    func moments(named name: String, at happenedAt: Date, ownedBy userId: UUID) async throws -> [MomentDetail] {
+        try await requireSession()
+        return try await client
+            .from("v_moments_full")
+            .select(Self.detailColumns)
+            .eq("user_id", value: userId)
+            .eq("name", value: name)
+            .eq("happened_at", value: ISO8601Flexible.string(from: happenedAt))
+            .eq("audience", value: MomentAudience.secret.rawValue)
+            .is("voice", value: nil)
+            .is("pebble", value: nil)
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+    }
+
     /// Moments this soul was at, with or without a pebble (F14). Two reads, no
     /// write: the link ids, intersected with the Path the caller already reads.
     func moments(taggedWithSoul soulId: UUID) async throws -> [MomentSummary] {

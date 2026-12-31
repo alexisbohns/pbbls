@@ -31,6 +31,9 @@ struct CaptureFlowView: View {
 
     @State private var model: CaptureFlowModel
     @State private var snaps: SnapUploadCoordinator?
+    /// Keeps this page's moment once across retries (F5). Built by its first
+    /// save, and let go with the page: "Record another" is another moment.
+    @State private var keep: KeepOnce?
     /// The moment's voice note (#1728): its upload state and every transition,
     /// built in `.task` like `snaps`. The full flow only; the quick sheet has no voice.
     @State private var voices: VoiceUploadCoordinator?
@@ -397,9 +400,9 @@ struct CaptureFlowView: View {
         }
     }
 
-    /// The only path that deletes the uploaded photo's files (A2), a restored
-    /// one included: it is re-seeded as a pending upload, so the coordinator
-    /// deletes it by id like a fresh pick.
+    /// Lets go of the uploaded photo and voice, restored ones included: they are
+    /// re-seeded as pending uploads. The coordinators delete the files only once
+    /// a read shows no moment uses them (F5).
     private func discard() async {
         autosaver?.clear()
         // A photo still loading, or waiting for a free screen, must open
@@ -434,8 +437,9 @@ struct CaptureFlowView: View {
         savingThenComplete = thenComplete
         model.beginSaving()
         // From here until the save settles, no pick or Remove can change the
-        // photo the payload sends.
+        // photo or the voice the payload sends.
         snaps?.beginCommit()
+        voices?.beginCommit()
         var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
         // Capture never removes a voice: `removeVoice` stays unset.
         payload.voice = voices?.payloadVoice(userId: userId)
@@ -446,7 +450,7 @@ struct CaptureFlowView: View {
             hasVoice: model.hasVoice,
             people: [])
         do {
-            let momentId = try await MomentsService(client: supabase.client).saveMoment(payload)
+            let momentId = try await keepOnce(userId: userId).save(payload)
             // The photo is the saved moment's now; a late pick must not touch it.
             snaps?.markCommitted()
             await finishVoiceAfterSave(userId: userId)
@@ -462,11 +466,19 @@ struct CaptureFlowView: View {
                 if startsAtMomentPage { showOnPath(momentId) }
             }
         } catch {
-            // A2: the uploaded photo stays so a retry can use it.
+            // A2: the uploaded photo and voice stay so a retry can use them.
             logger.error("save_moment failed: \(error.localizedDescription, privacy: .private)")
             snaps?.abortCommit()
-            failSave(userMessageForMomentWriteError(error))
+            voices?.abortCommit()
+            failSave(userMessageForKeepError(error))
         }
+    }
+
+    private func keepOnce(userId: UUID) -> KeepOnce {
+        if let keep { return keep }
+        let made = KeepOnce(store: KeepStore(client: supabase.client, userId: userId))
+        keep = made
+        return made
     }
 
     /// The quick moment's Save (D13): the Path opens the saved moment's held
@@ -662,6 +674,7 @@ extension CaptureFlowView {
         pendingCrop = nil
         pickGate.clear()
         snaps = SnapUploadCoordinator(repo: PebbleSnapRepository(client: supabase.client))
+        keep = nil
         voices = VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))
         resetVoicePlayer()
         showsVoiceRecorder = false

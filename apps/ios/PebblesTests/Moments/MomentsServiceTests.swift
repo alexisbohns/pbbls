@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 @testable import Pebbles
 
@@ -45,4 +46,88 @@ struct MomentsServiceTests {
         let none = Data(#"{"storage_paths": []}"#.utf8)
         #expect(try JSONDecoder().decode(DeleteMomentResult.self, from: none).storagePaths.isEmpty)
     }
+
+    /// Nobody is signed in: row security would answer "no rows", which must
+    /// never read as "no moment uses this photo" (F5).
+    @Test("without a session, looking for a kept moment fails instead of finding none")
+    func lookupsNeedASession() async throws {
+        let client = SupabaseClient(
+            supabaseURL: try #require(URL(string: "http://127.0.0.1:9")), supabaseKey: "none",
+            options: .init(auth: .init(storage: NoSession())))
+        let service = MomentsService(client: client)
+        await #expect(throws: AuthError.self) { try await service.momentOfSnap(UUID()) }
+        await #expect(throws: AuthError.self) { try await service.momentOfVoice(UUID()) }
+        await #expect(throws: AuthError.self) {
+            try await service.moments(named: "Coffee", at: .now, ownedBy: UUID())
+        }
+    }
+
+    @Test("a kept moment is looked for among the caller's own, untouched ones, and the server does the sorting out")
+    func lookupByNameRequest() async throws {
+        let userId = UUID()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [EmptyAnswers.self]
+        let client = SupabaseClient(
+            supabaseURL: try #require(URL(string: "http://kept-lookup.test")), supabaseKey: "none",
+            options: .init(auth: .init(storage: SignedIn(userId: userId), autoRefreshToken: false),
+                           global: .init(session: URLSession(configuration: config))))
+
+        let rows = try await MomentsService(client: client).moments(
+            named: "Swim + run", at: Date(timeIntervalSince1970: 1_798_704_000.7), ownedBy: userId)
+
+        #expect(rows.isEmpty)
+        let url = try #require(EmptyAnswers.urls.first { $0.path().hasSuffix("/v_moments_full") })
+        let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        let filters = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $0 + "|" + $1 })
+        #expect(filters["user_id"]?.lowercased() == "eq.\(userId.uuidString.lowercased())")
+        #expect(filters["name"] == "eq.Swim + run")
+        #expect(filters["happened_at"] == "eq.2026-12-31T08:00:00Z")
+        #expect(filters["audience"] == "eq.secret")
+        #expect(filters["voice"] == "is.NULL")
+        #expect(filters["pebble"] == "is.NULL")
+        #expect(filters["order"]?.hasPrefix("created_at.desc") == true)
+    }
+}
+
+private struct NoSession: AuthLocalStorage {
+    func store(key: String, value: Data) throws {}
+    func retrieve(key: String) throws -> Data? { nil }
+    func remove(key: String) throws {}
+}
+
+/// A session that is good for an hour.
+private struct SignedIn: AuthLocalStorage {
+    let userId: UUID
+    func store(key: String, value: Data) throws {}
+    func retrieve(key: String) throws -> Data? {
+        let user = User(id: userId, appMetadata: [:], userMetadata: [:], aud: "authenticated",
+                        createdAt: .now, updatedAt: .now)
+        return try JSONEncoder().encode(Session(
+            accessToken: "token", tokenType: "bearer", expiresIn: 3_600,
+            expiresAt: Date.now.addingTimeInterval(3_600).timeIntervalSince1970, refreshToken: "refresh", user: user))
+    }
+    func remove(key: String) throws {}
+}
+
+/// Answers every request with no rows, and remembers what was asked.
+private final class EmptyAnswers: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var asked: [URL] = []
+
+    static var urls: [URL] { lock.withLock { asked } }
+
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, let response = HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]
+        ) else { return }
+        Self.lock.withLock { Self.asked.append(url) }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("[]".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import UIKit
 import Testing
 @testable import Pebbles
@@ -46,5 +47,25 @@ struct CameraMomentCoordinatorTests {
         #expect(coordinator.error == String(localized: "home.camera.uploadFailed"))
         #expect(saved == 0)
         #expect(!coordinator.isSaving)
+    }
+
+    @Test func cameraKeepsTheFilesOfAFailedSave() async {
+        // Refused or unanswered: only a discard may take the files, and the camera has none.
+        for failure: Error in [URLError(.networkConnectionLost), PostgrestError(code: "P0001", message: "no")] {
+            let repo = SnapUploadCoordinatorTests.FakeRepo()
+            let coordinator = CameraMomentCoordinator(
+                userId: UUID(),
+                makeSnaps: { SnapUploadCoordinator(repo: repo, retryDelay: .milliseconds(1)) },
+                save: { _ in throw failure })
+
+            await coordinator.capture(image(), at: .now)
+
+            #expect(coordinator.landed == nil)
+            #expect(coordinator.error == String(localized: "home.quick.error"))
+            #expect(repo.calls.count == 1)
+            guard case .upload = repo.calls.first else {
+                Issue.record("expected the upload alone, got \(repo.calls)"); return
+            }
+        }
     }
 }

@@ -80,8 +80,8 @@ final class CameraMomentCoordinator {
             landed = LandedMoment(momentId: id, shutter: shutter, thumbnail: UIImage(data: snap.localThumb))
         } catch {
             logger.error("camera save_moment failed: \(error.localizedDescription, privacy: .private)")
+            // The files stay: the save may have landed, and nothing here discards.
             snaps.abortCommit()
-            await snaps.cancelAndCleanup(userId: userId)
             self.error = String(localized: "home.quick.error")
         }
     }

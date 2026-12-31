@@ -10,7 +10,8 @@ import os
 ///
 /// `CaptureFlowView` and `EditMomentSheet` each hold one of these and
 /// delegate. All Storage side-effects are explicitly awaited — there is no
-/// sleep-based race in `cancelAndCleanup`.
+/// sleep-based race in `cancelAndCleanup`. A pending photo's files go through
+/// `discardUnused` only: its save may have landed without an answer (F5).
 @MainActor
 @Observable
 final class SnapUploadCoordinator {
@@ -196,7 +197,7 @@ final class SnapUploadCoordinator {
         // own pick deletes the files once they land.
         if case .pending(let replaced) = formSnap {
             Self.logger.notice("replacing pending snap \(replaced.id.uuidString, privacy: .public)")
-            Task { await self.repo.deleteFiles(snapId: replaced.id, userId: userId) }
+            Task { await self.repo.discardUnused(snapId: replaced.id, userId: userId) }
         }
 
         let snapId = UUID()
@@ -212,7 +213,7 @@ final class SnapUploadCoordinator {
         // never touched.
         if pendingSnapId != snapId, snapId != committedSnapId {
             Self.logger.notice("late upload: deleting orphaned \(snapId.uuidString, privacy: .public)")
-            await deleteFilesUncancelled(snapId: snapId, userId: userId)
+            await discardUncancelled(snapId: snapId, userId: userId)
         }
     }
 
@@ -247,8 +248,8 @@ final class SnapUploadCoordinator {
     /// cancelled: the unstructured task keeps the main actor but not the
     /// cancellation, which would make the Storage request throw before it is
     /// ever sent and orphan the files.
-    private func deleteFilesUncancelled(snapId: UUID, userId: UUID) async {
-        await Task { await self.repo.deleteFiles(snapId: snapId, userId: userId) }.value
+    private func discardUncancelled(snapId: UUID, userId: UUID) async {
+        _ = await Task { await self.repo.discardUnused(snapId: snapId, userId: userId) }.value
     }
 
     /// Re-run the upload after a user tap on the chip's retry button. Only
@@ -271,7 +272,7 @@ final class SnapUploadCoordinator {
         processedForRetry = nil
         pickedCaptureDate = nil
         guard snapId != committedSnapId else { return }
-        await repo.deleteFiles(snapId: snapId, userId: userId)
+        await repo.discardUnused(snapId: snapId, userId: userId)
     }
 
     /// Storage prefixes of saved photos the user removed or replaced in this
@@ -326,7 +327,7 @@ final class SnapUploadCoordinator {
         processedForRetry = nil
         pickedCaptureDate = nil
         guard snapId != committedSnapId else { return }
-        await repo.deleteFiles(snapId: snapId, userId: userId)
+        await repo.discardUnused(snapId: snapId, userId: userId)
     }
 
     /// Called by the form right before its save RPC. Until `markCommitted`

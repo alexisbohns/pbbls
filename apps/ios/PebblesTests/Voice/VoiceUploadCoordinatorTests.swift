@@ -314,8 +314,8 @@ struct VoiceUploadCoordinatorTests {
 
         coordinator.attach(try makeRecording(), userId: userId)
         await coordinator.settleUploads()
-        await Task.yield()
 
+        #expect(await repo.settles(first.id))
         #expect(repo.deletedPaths == [VoicePath.make(userId: userId, voiceId: first.id)])
         #expect(!exists(firstRecording.fileURL))
     }
@@ -623,5 +623,87 @@ struct VoiceUploadCoordinatorTests {
         coordinator.restoreUploaded(id: UUID(), durationMs: 1_000)
 
         #expect(coordinator.formVoice == .existing(note))
+    }
+
+    // MARK: - Kept once (F5)
+
+    @Test("a voice whose save landed keeps its file, removed, replaced or cancelled")
+    func aUsedVoiceKeepsItsFile() async throws {
+        let remove: (VoiceUploadCoordinator) async throws -> Void = { await $0.removePending(userId: userId) }
+        let cancel: (VoiceUploadCoordinator) async throws -> Void = { await $0.cancelAndCleanup(userId: userId) }
+        let replace: (VoiceUploadCoordinator) async throws -> Void = {
+            $0.attach(try makeRecording(), userId: userId)
+            await $0.settleUploads()
+        }
+        for letGo in [remove, cancel, replace] {
+            let repo = FakeVoiceRepository()
+            let (coordinator, voice) = try await savedCoordinator(repo, recording: try makeRecording())
+            repo.usedVoiceIds = [voice.id]
+
+            try await letGo(coordinator)
+
+            // The read ran, and found it used.
+            #expect(await repo.settles(voice.id))
+            #expect(repo.deletedPaths.isEmpty)
+        }
+    }
+
+    @Test("a voice being saved keeps its file and its place, whatever closes meanwhile")
+    func aVoiceBeingSavedIsLocked() async throws {
+        // No row yet: a read would find the voice unused.
+        let repo = FakeVoiceRepository()
+        let recording = try makeRecording()
+        let (coordinator, voice) = try await savedCoordinator(repo, recording: recording)
+        let late = try makeRecording()
+
+        coordinator.beginCommit()
+        await coordinator.cancelAndCleanup(userId: userId)
+        await coordinator.removePending(userId: userId)
+        coordinator.attach(late, userId: userId)
+        await coordinator.settleUploads()
+
+        #expect(repo.deletedPaths.isEmpty)
+        #expect(pendingVoice(coordinator)?.id == voice.id)
+        #expect(exists(recording.fileURL))
+        // Turned away: its recording has no other owner.
+        #expect(!exists(late.fileURL))
+
+        // Saved: the note is the moment's, and the form is open again.
+        coordinator.markSaved(userId: userId)
+        coordinator.detachExisting()
+        #expect(coordinator.removedExisting)
+    }
+
+    @Test("a saved note cannot be detached under a save, and what was detached before is still purged")
+    func detachIsLockedWhileSaving() async throws {
+        let repo = FakeVoiceRepository()
+        let note = makeNote()
+        let kept = makeCoordinator(repo, initialVoice: note)
+        kept.beginCommit()
+        kept.detachExisting()
+        #expect(kept.formVoice == .existing(note))
+
+        let removed = makeCoordinator(repo, initialVoice: note)
+        removed.detachExisting()
+        removed.beginCommit()
+        await removed.cancelAndCleanup(userId: userId)
+        await removed.purgeDetached()
+        #expect(repo.deletedPaths == [note.storagePath])
+    }
+
+    @Test("a save that fails lets the voice go again, once a read shows nobody uses it", arguments: [true, false])
+    func aFailedSaveUnlocks(_ landed: Bool) async throws {
+        let repo = FakeVoiceRepository()
+        let (coordinator, voice) = try await savedCoordinator(repo, recording: try makeRecording())
+        coordinator.beginCommit()
+        await coordinator.cancelAndCleanup(userId: userId)
+        if landed { repo.usedVoiceIds = [voice.id] }
+        coordinator.abortCommit()
+        #expect(coordinator.payloadVoice(userId: userId)?.id == voice.id)
+
+        await coordinator.cancelAndCleanup(userId: userId)
+
+        #expect(coordinator.formVoice == nil)
+        #expect(repo.deletedPaths == (landed ? [] : [VoicePath.make(userId: userId, voiceId: voice.id)]))
     }
 }

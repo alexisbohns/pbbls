@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 import UIKit
 @testable import Pebbles
@@ -7,7 +8,7 @@ import UIKit
 /// depth 1 (avoids swiftlint's nesting violation).
 enum FakeRepoCall: Equatable {
     case upload(snapId: UUID, userId: UUID)
-    case deleteFilesBySnapId(snapId: UUID, userId: UUID)
+    case discardUnused(snapId: UUID, userId: UUID)
     case deleteFilesByPrefix(prefix: String)
 }
 
@@ -18,7 +19,7 @@ struct SnapUploadCoordinatorTests {
     // MARK: - Fake repo
 
     /// Records every call and lets each method be stubbed. The live
-    /// `deleteFiles(...)` methods don't throw (errors are logged internally),
+    /// delete methods don't throw (errors are logged internally),
     /// so the fake matches that contract — we assert call recording, not
     /// thrown errors, for those paths.
     @MainActor
@@ -47,9 +48,10 @@ struct SnapUploadCoordinatorTests {
         /// recorded here would have deleted nothing.
         var deletesInCancelledTask: [UUID] = []
 
-        func deleteFiles(snapId: UUID, userId: UUID) async {
-            calls.append(.deleteFilesBySnapId(snapId: snapId, userId: userId))
+        func discardUnused(snapId: UUID, userId: UUID) async -> DiscardOutcome {
+            calls.append(.discardUnused(snapId: snapId, userId: userId))
             if Task.isCancelled { deletesInCancelledTask.append(snapId) }
+            return .removed
         }
 
         func deleteFiles(storagePrefix: String) async {
@@ -165,7 +167,7 @@ struct SnapUploadCoordinatorTests {
 
         #expect(coordinator.formSnap == nil)
         #expect(coordinator.processedForRetry == nil)
-        #expect(repo.calls == [.deleteFilesBySnapId(snapId: snapId, userId: userId)])
+        #expect(repo.calls == [.discardUnused(snapId: snapId, userId: userId)])
     }
 
     @Test("cancelAndCleanup awaits the Storage delete before returning")
@@ -178,7 +180,7 @@ struct SnapUploadCoordinatorTests {
         await coordinator.cancelAndCleanup(userId: userId)
 
         #expect(coordinator.formSnap == nil)
-        #expect(repo.calls == [.deleteFilesBySnapId(snapId: snapId, userId: userId)])
+        #expect(repo.calls == [.discardUnused(snapId: snapId, userId: userId)])
     }
 
     @Test("cancelAndCleanup never deletes a committed snap")
@@ -207,7 +209,7 @@ struct SnapUploadCoordinatorTests {
 
     // Note: the spec lists "cancelAndCleanup with delete failure → returns, state
     // cleared" as a case. That property is enforced at the type level — the
-    // protocol's `deleteFiles(snapId:userId:)` returns `async` (not `async throws`),
+    // protocol's `discardUnused(snapId:userId:)` returns `async` (not `async throws`),
     // so the coordinator structurally cannot fail-fast on a Storage error. The
     // live repo logs internally; the fake records the call. No additional test
     // needed beyond `cancelAndCleanupAwaitsDelete`.
@@ -331,5 +333,58 @@ struct SnapUploadCoordinatorTests {
 
         #expect(repo.calls == [.deleteFilesByPrefix(prefix: "uid/sid")])
         #expect(coordinator.detachedStoragePaths.isEmpty)
+    }
+
+    // MARK: - Kept once (F5)
+
+    /// The two paths a store was asked to upload to.
+    private actor UploadLog {
+        private(set) var paths: [String] = []
+        func add(_ path: String) { paths.append(path) }
+    }
+
+    @Test(arguments: [["original.jpg"], ["thumb.jpg"], ["original.jpg", "thumb.jpg"]])
+    func alreadyExistsIsUploaded(_ there: [String]) async throws {
+        let log = UploadLog()
+        try await PebbleSnapRepository.store(makeProcessed(), under: "u/s") { path, _ in
+            if there.contains(where: path.hasSuffix) {
+                throw StorageError(statusCode: "409", message: "The resource already exists", error: "Duplicate")
+            }
+            // The other file is slower than the duplicate's answer.
+            try await Task.sleep(for: .milliseconds(20))
+            await log.add(path)
+        }
+        #expect(await log.paths.count == 2 - there.count)
+    }
+
+    @Test("a file neither uploaded nor already there fails the photo", arguments: ["original.jpg", "thumb.jpg"])
+    func oneFileMissingFails(_ missing: String) async {
+        await #expect(throws: URLError.self) {
+            try await PebbleSnapRepository.store(makeProcessed(), under: "u/s") { path, _ in
+                if path.hasSuffix(missing) { throw URLError(.networkConnectionLost) }
+                throw StorageError(statusCode: "409", message: "The resource already exists", error: "Duplicate")
+            }
+        }
+    }
+
+    @Test func discardKeepsAUsedFile() async {
+        var removed = 0
+        #expect(await DiscardOutcome.discard(isUsed: { true }, remove: { removed += 1 }) == .inUse)
+        #expect(removed == 0)
+        #expect(await DiscardOutcome.discard(isUsed: { false }, remove: { removed += 1 }) == .removed)
+        #expect(removed == 1)
+    }
+
+    @Test func discardKeepsFilesWhenTheReadFails() async {
+        var removed = 0
+        let outcome = await DiscardOutcome.discard(
+            isUsed: { throw URLError(.notConnectedToInternet) }, remove: { removed += 1 })
+        #expect(outcome == .unknown)
+        #expect(removed == 0)
+    }
+
+    @Test("a removal that fails is not a removal")
+    func failedRemovalIsUnknown() async {
+        #expect(await DiscardOutcome.discard(isUsed: { false }, remove: { throw StubError(tag: "x") }) == .unknown)
     }
 }
