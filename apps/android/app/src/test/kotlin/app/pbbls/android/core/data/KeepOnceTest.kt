@@ -19,8 +19,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -84,9 +86,9 @@ class KeepOnceTest {
         runTest {
             lose(payload(snap = "p-1", words = "Cold"))
             assertEquals("moment-1", keep.save(payload("Swim at dawn", snap = "p-1")))
-            // "" clears the words; the photo it was found by is not sent again.
+            // "" clears the words; the photo and the date did not change here, so they are not sent.
             assertEquals(
-                MomentSavePayload(id = "moment-1", name = "Swim at dawn", description = "", happenedAt = eight),
+                MomentSavePayload(id = "moment-1", name = "Swim at dawn", description = ""),
                 server.saves.last(),
             )
             val kept = server.moments.single()
@@ -314,13 +316,41 @@ class KeepOnceTest {
             assertEquals("the photo did not lead there, so it is sent", listOf(photo("p-3")), server.saves.last().snaps)
         }
 
-    /** What the moment found by its voice shows is unknown, so a form without a photo says so. */
+    /** Nothing says what the save that made it sent, so what it holds is left alone, and only what is typed here goes. */
     @Test
-    fun duplicateVoiceWithoutAPhotoSendsAnEmptySet() =
+    fun aDuplicateWithNoMemoryClearsAndReplacesNothing() =
         runTest {
-            server.add(row().copy(voice = VoiceNote("v-1", "u/v-1/voice.m4a", 4_000)))
+            server.add(
+                row(words = "Cold").copy(snaps = listOf(otherPhoto), voice = VoiceNote("v-1", "u/v-1/voice.m4a", 4_000)),
+            )
             keep.save(payload(name = null, voice = "v-1"))
-            assertEquals(payload(name = "", words = "", voice = "v-1").copy(id = "moment-1", snaps = emptyList()), server.saves.last())
+            assertEquals(MomentSavePayload(id = "moment-1", happenedAt = eight), server.saves.last())
+            keep.save(payload(name = "Run", snap = "p-2", voice = "v-1"))
+            val kept = server.moments.single()
+            assertEquals(listOf(otherPhoto), kept.snaps)
+            assertEquals("Run", kept.name)
+            assertEquals("Cold", kept.description)
+        }
+
+    /** Its first save was looked for in vain, then landed: that attempt is still the one to compare with. */
+    @Test
+    fun aDuplicateOfARememberedSaveSendsOnlyWhatChangedHere() =
+        runTest {
+            server.faults += Fault.NeverArrived
+            failure(payload(snap = "p-1"))
+            val late =
+                object : MomentReadServicing by server {
+                    override suspend fun momentIdOfSnap(snapId: String): String? =
+                        server.momentIdOfSnap(snapId).also {
+                            if (server.moments.isEmpty()) {
+                                server.add(row(words = "Written elsewhere").copy(snaps = listOf(MomentSnap("p-1", "u/p-1", 0))))
+                            }
+                        }
+                }
+            KeepOnce(server, late, remembered.last()).save(payload("Swim at dawn", snap = "p-1"))
+            val kept = server.moments.single()
+            assertEquals("Swim at dawn", kept.name)
+            assertEquals("Written elsewhere", kept.description)
         }
 
     @Test
@@ -456,20 +486,20 @@ class KeepOnceTest {
             assertEquals(1, server.moments.size)
         }
 
-    /** A kill before the answer must leave the memory behind; a name alone is left out on purpose (see [KeepOnce]). */
+    /** A kill before the answer must leave the memory behind, a name alone included. */
     @Test
-    fun aSaveWithAPhotoOrAVoiceIsRememberedBeforeItIsSent() =
+    fun everySaveIsRememberedBeforeItIsSent() =
         runTest {
-            for ((payload, told) in listOf(payload(snap = "p-1") to true, payload(voice = "v-1") to true, payload("Bare") to false)) {
-                remembered.clear()
+            for (payload in listOf(payload(snap = "p-1"), payload(voice = "v-1"), payload("Bare"))) {
                 val gate = CompletableDeferred<Unit>()
                 server.gate = gate
+                remembered.clear()
                 val save = async { keep.save(payload) }
                 runCurrent()
-                assertEquals("$payload", told, remembered.singleOrNull() != null)
+                assertEquals(payload.name, remembered.single()?.name)
                 gate.complete(Unit)
                 save.await()
-                assertNull(remembered.lastOrNull())
+                assertNull(remembered.last())
             }
         }
 
@@ -520,6 +550,302 @@ class KeepOnceTest {
             val kept = server.moments.single()
             assertTrue(kept.snaps.isEmpty())
             assertNull(kept.voice)
+        }
+
+    /** Two answers lost, so its id is remembered; then the process dies, and another device adds to the moment. */
+    private suspend fun restoredAfter(
+        first: MomentSavePayload,
+        second: MomentSavePayload,
+        elsewhere: (MomentDetail) -> MomentDetail,
+        fault: Fault = Fault.LostAnswer,
+    ): KeepOnce {
+        val keep = keeper()
+        server.faults += listOf(Fault.LostAnswer, fault)
+        failure(first, keep)
+        failure(second, keep)
+        assertEquals("moment-1", remembered.last()?.momentId)
+        server.moments[0] = elsewhere(server.moments[0])
+        return keeper(unanswered = remembered.last())
+    }
+
+    private val otherPhoto = MomentSnap("p-9", "u/p-9", 0)
+    private val otherVoice = VoiceNote("v-9", "u/v-9/voice.m4a", 4_000)
+
+    @Test
+    fun aPhotoAddedElsewhereOutlivesARestoredFormThatSentNone() =
+        runTest {
+            val keep = restoredAfter(payload(voice = "v-1"), payload(voice = "v-1"), { it.copy(snaps = listOf(otherPhoto)) })
+            keep.save(payload())
+            assertNull(server.saves.last().snaps)
+            val kept = server.moments.single()
+            assertEquals(listOf(otherPhoto), kept.snaps)
+            assertNull("the voice this form sent and dropped", kept.voice)
+        }
+
+    @Test
+    fun aVoiceAddedElsewhereOutlivesARestoredFormThatSentNone() =
+        runTest {
+            val keep = restoredAfter(payload(snap = "p-1"), payload(snap = "p-1"), { it.copy(voice = otherVoice) })
+            keep.save(payload())
+            assertNull(server.saves.last().removeVoice)
+            val kept = server.moments.single()
+            assertEquals(otherVoice, kept.voice)
+            assertTrue("the photo this form sent and dropped", kept.snaps.isEmpty())
+        }
+
+    /** The first save was a name alone: what the second one sent is this form's to take back. */
+    @Test
+    fun whatOnlyTheSecondSaveSentIsStillCleared() =
+        runTest {
+            val keep = restoredAfter(payload("Bare"), payload("Bare", snap = "p-1", voice = "v-1"), { it })
+            keep.save(payload("Bare"))
+            val kept = server.moments.single()
+            assertTrue(kept.snaps.isEmpty())
+            assertNull(kept.voice)
+        }
+
+    /** A refused save wrote nothing, so there is nothing of it to clear. */
+    @Test
+    fun whatARefusedSaveSentIsNotCleared() =
+        runTest {
+            val keep =
+                restoredAfter(
+                    payload("Bare"),
+                    payload("Bare", snap = "p-1", voice = "v-1"),
+                    { it.copy(snaps = listOf(otherPhoto), voice = otherVoice) },
+                    fault = Fault.Refused("media_quota_exceeded"),
+                )
+            keep.save(payload("Bare"))
+            val kept = server.moments.single()
+            assertEquals(listOf(otherPhoto), kept.snaps)
+            assertEquals(otherVoice, kept.voice)
+        }
+
+    // ---- Only what was changed here is sent ----
+
+    /** A kill while [payload] is on its way, which lands or not; then the restored form, and the same form without the kill. */
+    private suspend fun TestScope.afterALostAttempt(
+        payload: MomentSavePayload,
+        elsewhere: (MomentDetail) -> MomentDetail,
+        check: suspend (KeepOnce) -> Unit,
+    ) {
+        for (killed in listOf(true, false)) {
+            server.moments.clear()
+            val keep = keeper()
+            val gate = CompletableDeferred<Unit>()
+            server.gate = gate
+            server.faults += Fault.LostAnswer
+            val save = async { runCatching { keep.save(payload) } }
+            runCurrent()
+            val copy = remembered.last()
+            gate.complete(Unit)
+            save.await()
+            server.gate = null
+            server.moments[0] = elsewhere(server.moments[0])
+            check(if (killed) keeper(unanswered = copy) else keep)
+        }
+    }
+
+    @Test
+    fun aPhotoAddedElsewhereToAVoiceStays() =
+        runTest {
+            afterALostAttempt(payload(name = null, voice = "v-1"), { it.copy(snaps = listOf(otherPhoto)) }) { keep ->
+                keep.save(payload(name = null, voice = "v-1"))
+                assertEquals(listOf(otherPhoto), server.moments.single().snaps)
+            }
+        }
+
+    @Test
+    fun aPhotoChangedElsewhereIsNotPutBack() =
+        runTest {
+            afterALostAttempt(payload(snap = "p-1", voice = "v-1"), { it.copy(snaps = listOf(otherPhoto)) }) { keep ->
+                keep.save(payload(snap = "p-1", voice = "v-1"))
+                assertEquals(listOf(otherPhoto), server.moments.single().snaps)
+            }
+        }
+
+    @Test
+    fun aNameGivenElsewhereIsNotErased() =
+        runTest {
+            afterALostAttempt(payload(name = null, snap = "p-1"), { it.copy(name = "Theirs") }) { keep ->
+                keep.save(payload(name = null, snap = "p-1"))
+                assertEquals("Theirs", server.moments.single().name)
+            }
+        }
+
+    @Test
+    fun wordsWrittenElsewhereAreNotErased() =
+        runTest {
+            afterALostAttempt(payload(snap = "p-1"), { it.copy(description = "Theirs") }) { keep ->
+                keep.save(payload(snap = "p-1"))
+                assertEquals("Theirs", server.moments.single().description)
+            }
+        }
+
+    @Test
+    fun aDateChangedElsewhereIsNotPutBack() =
+        runTest {
+            afterALostAttempt(payload(snap = "p-1"), { it.copy(happenedAt = eight.minusDays(1)) }) { keep ->
+                keep.save(payload(snap = "p-1"))
+                assertEquals(eight.minusDays(1), server.moments.single().happenedAt)
+            }
+        }
+
+    @Test
+    fun aVoiceChangedElsewhereIsNotPutBack() =
+        runTest {
+            afterALostAttempt(payload(snap = "p-1", voice = "v-1"), { it.copy(voice = otherVoice) }) { keep ->
+                keep.save(payload(snap = "p-1", voice = "v-1"))
+                assertEquals(otherVoice, server.moments.single().voice)
+            }
+        }
+
+    /** The one change made here goes, over whatever was done elsewhere; nothing else does. */
+    @Test
+    fun aChangeMadeHereWinsAlone() =
+        runTest {
+            val sent = payload(words = "Cold", snap = "p-1", voice = "v-1")
+            val theirs =
+                { row: MomentDetail ->
+                    row.copy(name = "Theirs", description = "Theirs", happenedAt = eight.minusDays(1), voice = otherVoice)
+                }
+            val changes =
+                mapOf(
+                    sent.copy(name = "Mine") to MomentSavePayload(name = "Mine"),
+                    sent.copy(name = null) to MomentSavePayload(name = ""),
+                    sent.copy(description = null) to MomentSavePayload(description = ""),
+                    sent.copy(happenedAt = eight.plusDays(1)) to MomentSavePayload(happenedAt = eight.plusDays(1)),
+                    sent.copy(snaps = null) to MomentSavePayload(snaps = emptyList()),
+                    sent.copy(snaps = listOf(photo("p-2"))) to MomentSavePayload(snaps = listOf(photo("p-2"))),
+                    sent.copy(voice = null) to MomentSavePayload(removeVoice = true),
+                    sent to MomentSavePayload(),
+                )
+            for ((form, expected) in changes) {
+                afterALostAttempt(sent, theirs) { keep ->
+                    keep.save(form)
+                    assertEquals(
+                        expected.copy(id = "moment-1").toString(),
+                        server.saves
+                            .last()
+                            .copy(id = "moment-1")
+                            .toString(),
+                    )
+                    assertEquals(1, server.moments.size)
+                }
+            }
+        }
+
+    /** What may be there is any of the attempts: the second one's edit never arrived, and must still go. */
+    @Test
+    fun anEditOnlyASecondLostAttemptCarriedIsStillSent() =
+        runTest {
+            for (killed in listOf(true, false)) {
+                server.moments.clear()
+                val keep = keeper()
+                val edited = payload("Swim at dawn", words = "Cold", snap = "p-2", voice = "v-1").copy(happenedAt = eight.plusHours(1))
+                server.faults += listOf(Fault.LostAnswer, Fault.NeverArrived)
+                failure(payload(snap = "p-1"), keep)
+                failure(edited, keep)
+                (if (killed) keeper(unanswered = remembered.last()) else keep).save(edited)
+                val kept = server.moments.single()
+                assertEquals("Swim at dawn", kept.name)
+                assertEquals("Cold", kept.description)
+                assertEquals(eight.plusHours(1), kept.happenedAt)
+                assertEquals(listOf("p-2"), kept.snaps.map { it.id })
+                assertEquals("v-1", kept.voice?.id)
+            }
+        }
+
+    /** An edit taken back after a second lost attempt: that attempt may be what is there. */
+    @Test
+    fun anEditTakenBackAfterASecondLostAttemptIsSentToo() =
+        runTest {
+            lose(payload("Swim", snap = "p-1"))
+            lose(payload("Swim at dawn", snap = "p-1"))
+            keeper(unanswered = remembered.last()).save(payload("Swim", snap = "p-1"))
+            assertEquals("Swim", server.moments.single().name)
+        }
+
+    /** Its name went elsewhere and its photo goes here: the server refuses an empty moment, and the form has a name for it. */
+    @Test
+    fun aMomentThatWouldBeEmptyGetsTheNameShownHere() =
+        runTest {
+            afterALostAttempt(payload("Swim", snap = "p-1"), { it.copy(name = null) }) { keep ->
+                keep.save(payload("Swim"))
+                val kept = server.moments.single()
+                assertEquals("Swim", kept.name)
+                assertTrue(kept.snaps.isEmpty())
+            }
+        }
+
+    @Test
+    fun aMomentWithOnlyANameIsOneAfterAKillLandedOrNot() =
+        runTest {
+            for (fault in listOf(null, Fault.LostAnswer, Fault.NeverArrived)) {
+                server.moments.clear()
+                val keep = keeper()
+                val gate = CompletableDeferred<Unit>()
+                server.gate = gate
+                server.faults += fault
+                val save = async { runCatching { keep.save(payload("Bare")) } }
+                runCurrent()
+                val copy = remembered.last()
+                gate.complete(Unit)
+                save.await()
+                keeper(unanswered = copy).save(payload("Bare at dawn"))
+                assertEquals("$fault", "Bare at dawn", server.moments.single().name)
+            }
+        }
+
+    /** Once found by its name its id is remembered, and what is added elsewhere no longer hides it. */
+    @Test
+    fun aMomentFoundByItsNameKeepsWhatIsAddedElsewhere() =
+        runTest {
+            val keep = restoredAfter(payload("Bare"), payload("Bare"), { it.copy(snaps = listOf(otherPhoto), description = "Theirs") })
+            keep.save(payload("Bare"))
+            val kept = server.moments.single()
+            assertEquals(listOf(otherPhoto), kept.snaps)
+            assertEquals("Theirs", kept.description)
+        }
+
+    /** The match by name proves what is there: an attempt before that one, which never landed, says nothing more about it. */
+    @Test
+    fun aMatchByNameForgetsTheAttemptsThatNeverLanded() =
+        runTest {
+            val keep = keeper()
+            server.faults += listOf(Fault.NeverArrived, Fault.LostAnswer, Fault.LostAnswer)
+            failure(payload("Swim", snap = "p-1"), keep)
+            failure(payload("Bare"), keep)
+            failure(payload("Bare"), keep)
+            server.moments[0] = server.moments[0].copy(name = "Theirs", snaps = listOf(otherPhoto))
+            keeper(unanswered = remembered.last()).save(payload("Bare"))
+            assertEquals("Theirs", server.moments.single().name)
+            assertEquals(listOf(otherPhoto), server.moments.single().snaps)
+        }
+
+    /** The attempt remembered had neither this photo nor this voice, so it did not make the moment that holds them. */
+    @Test
+    fun aDuplicateHeldByAnotherAttemptClearsNothing() =
+        runTest {
+            server.faults += Fault.NeverArrived
+            failure(payload("Swim", words = "Cold"))
+            server.add(row(words = "Theirs").copy(snaps = listOf(MomentSnap("p-1", "u/p-1", 0))))
+            keep.save(payload("Swim", snap = "p-1"))
+            assertEquals("Theirs", server.moments.single().description)
+        }
+
+    /** A slot written before the changes were kept in it: nothing says what later attempts sent, so nothing of theirs is cleared. */
+    @Test
+    fun anOlderSlotStillDecodesAndClearsNothing() =
+        runTest {
+            server.add(row().copy(snaps = listOf(otherPhoto), voice = otherVoice))
+            val slot =
+                """{"snapId":null,"voiceId":null,"name":"Swim","description":null,""" +
+                    """"happenedAt":"2026-12-31T08:00:00Z","momentId":"moment-1"}"""
+            keeper(unanswered = Json.decodeFromString<UnansweredSave>(slot)).save(payload("Swim at dawn", snap = "p-1"))
+            val kept = server.moments.single()
+            assertEquals("Swim at dawn", kept.name)
+            assertEquals(otherVoice, kept.voice)
         }
 
     /** A payload that carries an id is the same moment however often it is sent. */

@@ -2,6 +2,7 @@ package app.pbbls.android.core.data
 
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.UnansweredSave.Part
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
@@ -12,10 +13,17 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "keep-once"
 
+private val MOMENT_EMPTY = DataError.Conflict("moment_empty")
+
 /**
- * What a save that got no answer sent, as much of it as finds the moment it may have made. [happenedAt] is as it was
- * sent: whole seconds, UTC. [momentId] is that moment once a look-up has found it, and then the only thing that counts:
- * a later save may have changed all the rest. Serializable, so a form can hold it through a process death.
+ * What a save that got no answer sent, as much of it as finds the moment it may have made and tells what was changed on
+ * this phone since. [happenedAt] is as it was sent: whole seconds, UTC. Serializable, so a form can hold it through a
+ * process death.
+ *
+ * [momentId] is that moment once a look-up has found it, and then the only thing that finds it. [changed] is what the
+ * attempts since sent otherwise than this one: any of them may be what is there, so those parts are always sent again.
+ * [isKnown] is false when an attempt nothing remembers made the moment: then nothing here says what it holds. A slot
+ * that names a moment without saying so is one written before [changed] was kept, and counts as that.
  */
 @Serializable
 data class UnansweredSave(
@@ -25,7 +33,23 @@ data class UnansweredSave(
     val description: String?,
     val happenedAt: String,
     val momentId: String? = null,
-)
+    val changed: Set<Part> = emptySet(),
+    val isKnown: Boolean = momentId == null,
+) {
+    @Serializable
+    enum class Part { PHOTO, VOICE, NAME, WORDS, DATE }
+
+    /** The parts [other] says otherwise. */
+    fun differences(other: UnansweredSave): Set<Part> =
+        buildSet {
+            if (snapId != other.snapId) add(Part.PHOTO)
+            if (voiceId != other.voiceId) add(Part.VOICE)
+            // The server trims the name, and stores a blank as none.
+            if (name.orEmpty().trim() != other.name.orEmpty().trim()) add(Part.NAME)
+            if (description.orEmpty() != other.description.orEmpty()) add(Part.WORDS)
+            if (happenedAt != other.happenedAt) add(Part.DATE)
+        }
+}
 
 /** Nobody could tell whether the moment is there, so nothing more was sent. Never a refusal, whatever [cause] says. */
 class SaveUnchecked(
@@ -38,9 +62,13 @@ class StillSaving : Exception("another save of this moment is running")
 /**
  * Keeps one new moment once, whatever the network does (F5, iOS `KeepOnce`). `save_moment` takes no new id from the
  * phone, so a save whose answer was lost is remembered, and the next one first looks for the moment it may have made:
- * by its photo's id, else its voice's, else by exactly what it wrote ([lostMoment]). Found, that moment is updated with
- * what the form says now; not found, the save is an ordinary one; if the look-up fails, nothing is sent
- * ([SaveUnchecked]). A photo or voice id that is taken ([DataError.Duplicate]) leads to its moment the same way.
+ * by its photo's id, else its voice's, else by exactly what it wrote ([lostMoment]). Not found, the save is an ordinary
+ * one; if the look-up fails, nothing is sent ([SaveUnchecked]). A photo or voice id that is taken
+ * ([DataError.Duplicate]) leads to its moment the same way.
+ *
+ * A save onto the moment found sends only what was changed on this phone since the attempt, a clear included. What was
+ * added or changed on another device is neither removed nor overwritten, unless the same thing was changed here too.
+ * When nothing remembers the attempt, what this form shows is sent, and nothing is removed or cleared.
  *
  * One instance per moment being written: what it remembers belongs to that moment, and would send the next one's photo
  * and words over it. A payload that carries an id is the same moment however often it is sent, and goes straight through.
@@ -48,19 +76,21 @@ class StillSaving : Exception("another save of this moment is running")
  * Never two saves at once. While one is running, the same payload again (a second tap) sends nothing and gets its
  * answer; any other one throws [StillSaving].
  *
- * [unanswered] is what an earlier process remembered, and [onUnanswered] is told each time it changes: before a save
- * with a photo or a voice is sent ([isToldBeforeSending]), once its moment is found, and null when a save is answered.
- * A form that writes it down at once can be killed at any point of such a save, and still finds the moment. A retry
- * under way never drops what is remembered: it replaces it only when a look-up has found no moment for it.
+ * [unanswered] is what an earlier process remembered, and [onUnanswered] is told each time it changes: before a save is
+ * sent, once its moment is found, and null when a save is answered. A form that writes it down at once can be killed at
+ * any point of a save, and still finds the moment.
  *
- * **Limits, the first and the last kept on purpose, as on iOS:**
+ * **Limits, the same on iOS:**
  * - If a save never reached the server, and a bare moment with the same name, the same second and the same words exists
  *   already (nothing added, nobody noted, still at Me), the retry reuses that moment instead of making its twin. Nothing
- *   the server answers tells the two apart.
- * - A lost save that lands after the look-up said "not found" makes two moments. The same race exists for a discarded
- *   file: read as unused and deleted, then named by a save that lands late ([discardUnused]).
- * - A save with a name and no photo or voice, killed before its answer, or answered while the app is in the background
- *   and then killed: the restored draft does not know it was sent, and Keep makes a second moment.
+ *   the server answers tells the two apart. Kept on purpose.
+ * - A lost save that lands after the look-up said "not found" makes two moments, unless its photo or its voice gives it
+ *   away. The same race exists for a discarded file: read as unused and deleted, then named by a save that lands late
+ *   ([discardUnused]).
+ * - Until its id is known, a moment is known only by what the attempt sent. If its photo or voice was replaced on another
+ *   device, or the moment deleted, nothing is found and Keep makes a new one. So does a moment sent with a name alone
+ *   that was changed elsewhere in any way [lostMoment] compares: its name, words or date, a photo, a voice, a pebble,
+ *   people, or who sees it. A looser match could take another, older moment for it.
  *
  * Main thread only.
  */
@@ -70,15 +100,6 @@ class KeepOnce(
     unanswered: UnansweredSave? = null,
     private val onUnanswered: (UnansweredSave?) -> Unit = {},
 ) {
-    /** The moment an earlier save made. */
-    private data class Kept(
-        val id: String,
-        /** The photos it holds; null when unsure, and the next save then says. */
-        val snapIds: List<String>?,
-        /** Whether it holds a voice, or may. */
-        val hasVoice: Boolean,
-    )
-
     private class InFlight(
         val payload: MomentSavePayload,
         val answer: CompletableDeferred<Result<String>> = CompletableDeferred(),
@@ -86,9 +107,6 @@ class KeepOnce(
 
     /** The save to look for before the next one: sent with no answer yet, or none that came. */
     private var lost: UnansweredSave? = unanswered
-
-    /** The moment of [lost], once found. */
-    private var kept: Kept? = null
     private var inFlight: InFlight? = null
 
     /** `save_moment`, once per moment; the moment's id. Throws what the write threw, [SaveUnchecked] or [StillSaving]. */
@@ -110,75 +128,104 @@ class KeepOnce(
     }
 
     private suspend fun saveNew(payload: MomentSavePayload): String {
-        val earlier = kept ?: lost?.let { save -> checked { find(save) } }
-        if (earlier != null) return saveOnto(payload, earlier)
-        val mine = payload.unanswered()
-        // An older save looked for in vain is replaced here, or stays until this one is answered.
-        if (isToldBeforeSending(mine)) remember(mine)
+        val before = lost
+        before?.let { if (it.momentId != null) it else checked { find(it) } }?.let { return saveOnto(it, payload) }
+        val mine = payload.attempt()
+        // The older attempt was looked for in vain, but may still land: what this one says otherwise is not forgotten.
+        val attempt = before?.let { mine.copy(changed = it.changed + it.differences(mine), isKnown = it.isKnown) } ?: mine
+        remember(attempt)
         return try {
-            writes.saveMoment(payload).also { settled() }
+            writes.saveMoment(payload).also { remember(null) }
         } catch (e: Throwable) {
             when {
-                e is CancellationException -> remember(mine)
-                e.toDataError() == DataError.Duplicate -> return saveOnto(payload, taken(mine) ?: throw e)
-                e.isRefusal() -> settled()
-                else -> remember(mine)
+                // Refused, so another attempt holds the photo or the voice: the one before, or one nothing remembers.
+                e !is CancellationException && e.toDataError() == DataError.Duplicate -> {
+                    val holder = if (before?.sharesMediaWith(mine) == true) attempt else mine.copy(isKnown = false)
+                    remember(holder)
+                    checked { findByMedia(holder) }?.let { return saveOnto(it, payload) }
+                    remember(null)
+                }
+                e.isRefusal() -> remember(null)
+            }
+            throw e
+        }
+    }
+
+    /** Sends [payload] onto the moment [found] names, as much of it as was changed here since that attempt. */
+    private suspend fun saveOnto(
+        found: UnansweredSave,
+        payload: MomentSavePayload,
+    ): String {
+        val momentId = requireNotNull(found.momentId)
+        // Before it is sent, as for any save: after a kill, this attempt may be what is there.
+        val sent = found.copy(changed = found.changed + found.differences(payload.attempt()))
+        remember(sent)
+        val update = if (sent.isKnown) payload.only(sent.changed, momentId) else payload.unremembered(sent.changed, momentId)
+        return try {
+            send(update, payload).also { remember(null) }
+        } catch (e: Throwable) {
+            when {
+                e is CancellationException || !e.isRefusal() -> Unit
+                // Deleted meanwhile: nothing left to double.
+                e.toDataError() == DataError.NotFound -> remember(null)
+                // Refused: it put nothing there.
+                else -> remember(found)
             }
             throw e
         }
     }
 
     /**
-     * The moment that holds the photo or the voice of a refused [save]; null when none does. Remembered until the
-     * look-up answers, or the photo could change before then.
+     * A moment needs a name, a photo or a voice. Its name taken off elsewhere and its photo here would leave none, and a
+     * refusal at every try, though the form shows a name. There is no name left to overwrite, so that one is sent.
      */
-    private suspend fun taken(save: UnansweredSave): Kept? {
-        val hasMedia = save.snapId != null || save.voiceId != null
-        if (hasMedia) remember(save)
-        val found = if (hasMedia) checked { findByMedia(save) } else null
-        if (found == null) settled()
-        // Not by its photo: what that moment shows is unknown.
-        return if (found?.snapIds?.isEmpty() == true) found.copy(snapIds = null) else found
-    }
-
-    /** The words may have changed since the lost answer, and so may the photo and the voice: the moment ends as [payload] says. */
-    private suspend fun saveOnto(
-        payload: MomentSavePayload,
-        moment: Kept,
-    ): String {
-        kept = moment
-        lost?.let { remember(it.copy(momentId = moment.id)) }
-        val snaps = payload.snaps.orEmpty()
-        val update =
-            payload.copy(
-                id = moment.id,
-                // "" clears; an absent key would keep the old words.
-                name = payload.name.orEmpty(),
-                description = payload.description.orEmpty(),
-                // The photo that moment is known to hold is not sent again.
-                snaps = snaps.takeUnless { sent -> sent.map { it.id } == moment.snapIds },
-                removeVoice = if (payload.voice == null && moment.hasVoice) true else payload.removeVoice,
-            )
-        return try {
-            writes.saveMoment(update).also { settled() }
-        } catch (e: Throwable) {
-            when {
-                e is CancellationException || !e.isRefusal() ->
-                    kept =
-                        moment.copy(
-                            snapIds = if (update.snaps == null) moment.snapIds else null,
-                            hasVoice = moment.hasVoice || payload.voice != null,
-                        )
-                // Deleted meanwhile: nothing left to double.
-                e.toDataError() == DataError.NotFound -> settled()
-            }
+    private suspend fun send(
+        update: MomentSavePayload,
+        form: MomentSavePayload,
+    ): String =
+        try {
+            writes.saveMoment(update)
+        } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            if (e.toDataError() != MOMENT_EMPTY || update.name != null || form.name.isNullOrBlank()) throw e
+            Log.i(TAG, "nothing would be left on the moment; its name is sent again")
+            writes.saveMoment(update.copy(name = form.name))
         }
-    }
 
-    private fun settled() {
-        kept = null
-        remember(null)
+    /** [parts] of the form and nothing else: `save_moment` leaves alone every key it is not sent, and `""` or `[]` clears. */
+    private fun MomentSavePayload.only(
+        parts: Set<Part>,
+        momentId: String,
+    ) = MomentSavePayload(
+        id = momentId,
+        name = name.orEmpty().takeIf { Part.NAME in parts },
+        description = description.orEmpty().takeIf { Part.WORDS in parts },
+        happenedAt = happenedAt.takeIf { Part.DATE in parts },
+        snaps = snaps.orEmpty().takeIf { Part.PHOTO in parts },
+        voice = voice.takeIf { Part.VOICE in parts },
+        removeVoice = true.takeIf { Part.VOICE in parts && voice == null },
+    )
+
+    /**
+     * What the form shows, over an attempt nothing remembers, and the clears made since. A photo replaces the whole set and
+     * a voice the other one, so each goes only where there is none, unless it was [changed] here since.
+     */
+    private suspend fun MomentSavePayload.unremembered(
+        changed: Set<Part>,
+        momentId: String,
+    ): MomentSavePayload {
+        val asks = (Part.PHOTO !in changed && !snaps.isNullOrEmpty()) || (Part.VOICE !in changed && voice != null)
+        val there = if (asks) checked { reads.loadMoment(momentId) } else null
+        val shown =
+            buildSet {
+                if (!name.isNullOrBlank()) add(Part.NAME)
+                if (!description.isNullOrBlank()) add(Part.WORDS)
+                if (happenedAt != null) add(Part.DATE)
+                if (!snaps.isNullOrEmpty() && there?.snaps?.isEmpty() == true) add(Part.PHOTO)
+                if (voice != null && there != null && there.voice == null) add(Part.VOICE)
+            }
+        return only(changed + shown, momentId)
     }
 
     private fun remember(save: UnansweredSave?) {
@@ -187,41 +234,32 @@ class KeepOnce(
         onUnanswered(save)
     }
 
-    /**
-     * Whether a save is remembered before it is sent, so that a kill before its answer leaves the memory behind. A name
-     * alone is not, on both phones, until the maintainer settles it: return true to lift that limit.
-     */
-    private fun isToldBeforeSending(save: UnansweredSave): Boolean = save.snapId != null || save.voiceId != null
-
     // ---- Finding it ----
 
-    private suspend fun checked(find: suspend () -> Kept?): Kept? =
-        runCatchingCancellable { find() }.getOrElse {
+    private suspend fun <T> checked(read: suspend () -> T): T =
+        runCatchingCancellable { read() }.getOrElse {
             Log.e(TAG, "looking for a kept moment failed; nothing sent", it)
             throw SaveUnchecked(it)
         }
 
-    private suspend fun find(save: UnansweredSave): Kept? {
-        // What it holds by now is unknown, so the save says all of it.
-        save.momentId?.let { return Kept(it, snapIds = null, hasVoice = true) }
+    /** [save] with the id of its moment, or null when it made none. */
+    private suspend fun find(save: UnansweredSave): UnansweredSave? {
         if (save.snapId != null || save.voiceId != null) return findByMedia(save)
         val name = save.name?.trim()?.ifEmpty { null } ?: return null
         if (save.happenedAt.isEmpty()) return null
         val rows = reads.momentsNamed(name, WholeSecondTimestampSerializer.parse(save.happenedAt))
-        return lostMoment(save, rows)?.let { Kept(it, snapIds = emptyList(), hasVoice = false) }
+        // The row is this attempt to the letter, whatever the ones before it said.
+        return lostMoment(save, rows)?.let { save.copy(momentId = it, changed = emptySet(), isKnown = true) }
     }
 
-    private suspend fun findByMedia(save: UnansweredSave): Kept? {
-        val hasVoice = save.voiceId != null
-        save.snapId?.let { snapId ->
-            reads.momentIdOfSnap(snapId)?.let { return Kept(it, listOf(snapId), hasVoice) }
-        }
-        val moment = save.voiceId?.let { reads.momentIdOfVoice(it) } ?: return null
-        // A photo that did not lead here is not on this moment, but another may be.
-        return Kept(moment, snapIds = if (save.snapId == null) emptyList() else null, hasVoice = true)
-    }
+    private suspend fun findByMedia(save: UnansweredSave): UnansweredSave? =
+        (save.snapId?.let { reads.momentIdOfSnap(it) } ?: save.voiceId?.let { reads.momentIdOfVoice(it) })
+            ?.let { save.copy(momentId = it) }
 
-    private fun MomentSavePayload.unanswered() =
+    private fun UnansweredSave.sharesMediaWith(other: UnansweredSave) =
+        (snapId != null && snapId == other.snapId) || (voiceId != null && voiceId == other.voiceId)
+
+    private fun MomentSavePayload.attempt() =
         UnansweredSave(
             snapId = snaps?.firstOrNull()?.id,
             voiceId = voice?.id,

@@ -1805,7 +1805,6 @@ class CaptureFlowViewModelTest {
             assertEquals("Swim at dawn", server.moments.single().name)
         }
 
-    /** No photo and no voice to lose: the memory stays through the retry, and a kill in the middle still finds the moment. */
     @Test
     fun `the unanswered save of a moment without media stays in saved state while the retry runs`() =
         runTest {
@@ -1893,6 +1892,24 @@ class CaptureFlowViewModelTest {
                 assertEquals(sent.snaps, kept.snaps)
                 assertEquals(sent.voice, kept.voice)
                 assertTrue(kept.snaps.isNotEmpty() || kept.voice != null)
+            }
+        }
+
+    /** Killed before the answer, answered in the background and then killed, or never landed: one moment each time. */
+    @Test
+    fun `a name alone restored from the middle of its save ends on one moment`() =
+        runTest {
+            for (fault in listOf(Fault.LostAnswer, null, Fault.NeverArrived)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                h.viewModel.machine().goTo(CaptureStep.MOMENT)
+                h.viewModel.machine().setName("Swim")
+                val again = killedMidSave(handle, h, fault)
+                again.viewModel.machine().goTo(CaptureStep.MOMENT)
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                assertEquals("$fault", "Swim", server.moments.single().name)
             }
         }
 

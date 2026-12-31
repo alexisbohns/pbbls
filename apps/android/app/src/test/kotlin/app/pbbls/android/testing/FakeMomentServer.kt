@@ -85,7 +85,7 @@ class FakeMomentServer :
         val index = moments.indexOfFirst { it.id == id }
         if (index < 0) throw postgrestException("moment_not_found", "P0002")
         val row = moments[index]
-        moments[index] =
+        val updated =
             row.copy(
                 name = payload.name?.let { it.trim().ifEmpty { null } } ?: row.name.takeIf { payload.name == null },
                 description = if (payload.description == null) row.description else payload.description?.ifEmpty { null },
@@ -93,12 +93,19 @@ class FakeMomentServer :
                 snaps = snaps ?: row.snaps,
                 voice = if (payload.removeVoice == true) null else voice ?: row.voice,
             )
+        if (updated.name == null && updated.snaps.isEmpty() && updated.voice == null) throw postgrestException("moment_empty")
+        moments[index] = updated
         return id
     }
 
     private fun read(lookup: String) {
         lookups += lookup
         if (readsFail) throw IOException("offline")
+    }
+
+    override suspend fun loadMoment(momentId: String): MomentDetail {
+        if (readsFail) throw IOException("offline")
+        return moments.first { it.id == momentId }
     }
 
     override suspend fun momentIdOfSnap(snapId: String): String? {
