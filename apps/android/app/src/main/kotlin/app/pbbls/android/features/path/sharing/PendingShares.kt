@@ -1,9 +1,8 @@
-package app.pbbls.android.features.path.kept
+package app.pbbls.android.features.path.sharing
 
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.features.path.sharing.SharingChoiceState
 import javax.inject.Inject
 import javax.inject.Singleton
 

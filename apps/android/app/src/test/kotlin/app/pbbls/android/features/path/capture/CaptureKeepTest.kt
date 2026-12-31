@@ -7,7 +7,7 @@ import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.features.path.kept.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShare
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault

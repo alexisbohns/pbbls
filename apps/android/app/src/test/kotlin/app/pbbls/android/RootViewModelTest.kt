@@ -7,8 +7,8 @@ import app.pbbls.android.core.data.AchievementNotificationService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProfileRow
-import app.pbbls.android.features.path.kept.PendingShare
-import app.pbbls.android.features.path.kept.PendingShares
+import app.pbbls.android.features.path.sharing.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeLinkDeclines

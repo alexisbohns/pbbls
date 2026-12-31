@@ -1,9 +1,7 @@
-package app.pbbls.android.features.path.kept
+package app.pbbls.android.features.path.sharing
 
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.features.path.sharing.Pick
-import app.pbbls.android.features.path.sharing.SharingChoiceState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

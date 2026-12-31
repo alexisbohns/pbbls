@@ -14,7 +14,10 @@ import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory

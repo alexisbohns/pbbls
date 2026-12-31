@@ -44,9 +44,9 @@ import app.pbbls.android.features.path.kept.KeptScreen
 import app.pbbls.android.features.path.kept.KeptUiState
 import app.pbbls.android.features.path.kept.KeptViewModel
 import app.pbbls.android.features.path.kept.KeptWayOut
-import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent

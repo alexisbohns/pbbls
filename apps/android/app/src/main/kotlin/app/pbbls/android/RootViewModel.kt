@@ -18,7 +18,7 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
 import app.pbbls.android.core.data.stones.StonePictureStoring
 import app.pbbls.android.core.data.stones.StonePicturing
-import app.pbbls.android.features.path.kept.PendingShares
+import app.pbbls.android.features.path.sharing.PendingShares
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

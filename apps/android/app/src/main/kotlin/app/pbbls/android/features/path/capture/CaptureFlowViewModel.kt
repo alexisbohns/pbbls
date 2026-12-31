@@ -39,8 +39,8 @@ import app.pbbls.android.features.path.SAVE_WAITS
 import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
-import app.pbbls.android.features.path.kept.PendingShare
-import app.pbbls.android.features.path.kept.PendingShares
+import app.pbbls.android.features.path.sharing.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.ShareOutcome
 import app.pbbls.android.features.path.sharing.SharingChoice
