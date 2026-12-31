@@ -158,7 +158,7 @@ class ShowToOneMore internal constructor(
     fun settle(known: MomentSharing) {
         val now = state.value
         if (now.isRunning || now.owed == null) return
-        if (PendingShare(adds = now.owed).isOwed(known)) hold(now.owed, isUnsure = false) else forget()
+        if (PendingShare(adds = now.owed).isOwed(known)) hold(momentId, now.owed, isUnsure = false) else forget()
     }
 
     /** What is owed is given up: another choice was made of who sees the moment. */
@@ -199,69 +199,75 @@ class ShowToOneMore internal constructor(
     /** Sends what [begin] or [beginRetry] took up. */
     suspend fun send(): ShowOutcome {
         val now = state.value
+        // Taken once: whatever the page opens meanwhile, this is about one moment.
+        val id = momentId
         val person =
             now.sending?.let { AddedPerson(it.soulId, it.connection.connectionId, it.connection.peer.displayName) }
                 ?: now.owed
         try {
-            return if (now.isRunning && person != null) add(person) else ShowOutcome.Nothing
+            return if (now.isRunning && person != null) add(id, person) else ShowOutcome.Nothing
         } finally {
             release()
         }
     }
 
-    private suspend fun add(person: AddedPerson): ShowOutcome {
+    private suspend fun add(
+        id: String,
+        person: AddedPerson,
+    ): ShowOutcome {
         val (moment, connections) =
-            runCatchingCancellable { readNow() }.getOrElse { failure ->
+            runCatchingCancellable { readNow(id) }.getOrElse { failure ->
                 Log.e(TAG, "the reads before a share failed", failure)
-                return if (failure is NoSuchElementException) ShowOutcome.Gone else problem(person)
+                return if (failure is NoSuchElementException) ShowOutcome.Gone else problem(id, person)
             }
         // Taken off elsewhere: nobody is left to ask for.
-        if (moment.people.none { it.id == person.soulId }) return leave(person)
+        if (moment.people.none { it.id == person.soulId }) return leave(id, person)
         return when (val answer = acceptShow(moment, person.connectionId, connections)) {
-            null -> problem(person)
-            ShowAnswer.Seen -> leave(person)
-            ShowAnswer.NotConnected -> leave(person, isGone = true)
+            null -> problem(id, person)
+            ShowAnswer.Seen -> leave(id, person)
+            ShowAnswer.NotConnected -> leave(id, person, isGone = true)
             is ShowAnswer.Sheet -> {
-                leave(person)
+                leave(id, person)
                 ShowOutcome.Sheet(moment, answer.connectionId)
             }
-            is ShowAnswer.Share -> share(answer.sharing, person)
+            is ShowAnswer.Share -> share(id, answer.sharing, person)
         }
     }
 
-    private suspend fun readNow(): Pair<MomentDetail, List<Connection>> =
+    private suspend fun readNow(id: String): Pair<MomentDetail, List<Connection>> =
         coroutineScope {
             // On its own: a moment that is gone must be told from a list that did not come.
             val list = async { runCatchingCancellable { connectionsService.list() } }
-            val moment = audiences.read(momentId, isAsked = true) { moments.loadMoment(momentId) }
+            val moment = audiences.read(id, isAsked = true) { moments.loadMoment(id) }
             moment to list.await().getOrThrow()
         }
 
     private suspend fun share(
+        id: String,
         sharing: MomentSharing,
         person: AddedPerson,
     ): ShowOutcome {
         try {
-            audiences.send(momentId, sharing) { writes.setAudience(momentId, sharing) }
+            audiences.send(id, sharing) { writes.setAudience(id, sharing) }
         } catch (failure: Exception) {
             // A cancellation too: nothing cancels this, so it is the request that was dropped, answer unknown.
             Log.e(TAG, "set_moment_audience failed", failure)
             return when {
                 !failure.isRefusal() -> {
-                    owe(person, isUnsure = true)
+                    owe(id, person, isUnsure = true)
                     ShowOutcome.Unchecked
                 }
-                failure.isConnectionGone() && isGone(person) -> leave(person, isGone = true)
+                failure.isConnectionGone() && isGone(person) -> leave(id, person, isGone = true)
                 !failure.isConnectionGone() && failure.toDataError() == DataError.NotFound -> ShowOutcome.Gone
                 else -> {
-                    owe(person, isUnsure = false)
+                    owe(id, person, isUnsure = false)
                     ShowOutcome.Nothing
                 }
             }
         }
-        leave(person)
+        leave(id, person)
         // The moment is shared: whatever was still to be is over.
-        pendings.clear(momentId)
+        pendings.clear(id)
         return ShowOutcome.Shown
     }
 
@@ -270,35 +276,41 @@ class ShowToOneMore internal constructor(
         runCatchingCancellable { connectionsService.list() }.getOrNull()?.none { it.connectionId == person.connectionId } == true
 
     private fun owe(
+        id: String,
         person: AddedPerson,
         isUnsure: Boolean,
     ) {
-        hold(person, isUnsure)
+        hold(id, person, isUnsure)
         mutableState.update { it.without(setOf(person.soulId)).copy(failures = it.failures + 1) }
     }
 
     private fun hold(
+        id: String,
         person: AddedPerson,
         isUnsure: Boolean,
     ) {
-        pendings.set(momentId, PendingShare(SharingChoiceState(isUnchecked = isUnsure), person))
+        pendings.set(id, PendingShare(SharingChoiceState(isUnchecked = isUnsure), person))
         mutableState.update { it.copy(owed = person, isOwedUnsure = isUnsure) }
     }
 
     /** The question stays, or what is owed does. A moment that could not be read is said by the page: nobody knows who sees it. */
-    private fun problem(person: AddedPerson): ShowOutcome {
-        val isSaid = audiences.isUnsure(momentId)
+    private fun problem(
+        id: String,
+        person: AddedPerson,
+    ): ShowOutcome {
+        val isSaid = audiences.isUnsure(id)
         mutableState.update { it.copy(problemOf = person.soulId.takeIf { _ -> it.owed == null && !isSaid }, failures = it.failures + 1) }
         return ShowOutcome.Nothing
     }
 
     /** Nothing more to send for them. */
     private fun leave(
+        id: String,
         person: AddedPerson,
         isGone: Boolean = false,
     ): ShowOutcome {
         // Another share that did not go through is not theirs to end.
-        if (state.value.owed != null) pendings.clear(momentId)
+        if (state.value.owed != null) pendings.clear(id)
         mutableState.update {
             it.without(setOf(person.soulId)).copy(
                 owed = null,

@@ -424,4 +424,25 @@ class ShowToOneMoreTest {
             rig.read(isAsked = true)
             assertNull(rig.state.owed)
         }
+
+    @Test
+    fun `another moment opened during the reads is not the one shown to them`() =
+        runTest {
+            val rig = asked()
+            val other = rig.server.add(rig.stored)
+            val gate = CompletableDeferred<Unit>()
+            rig.server.readGate = gate
+            val outcome = async { rig.show() }
+            advanceUntilIdle()
+            rig.model.start(other)
+            gate.complete(Unit)
+            assertEquals(ShowOutcome.Shown, outcome.await())
+            assertEquals(people("c-tom"), rig.stored.sharing)
+            assertEquals(
+                MomentSharing.ONLY_ME,
+                rig.server.moments
+                    .first { it.id == other }
+                    .sharing,
+            )
+        }
 }
