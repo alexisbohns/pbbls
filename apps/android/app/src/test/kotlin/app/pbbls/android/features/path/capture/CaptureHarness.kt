@@ -79,8 +79,9 @@ internal fun TestScope.recordAndKeep(h: Harness) {
     runCurrent()
 }
 
+/** A take to review. It joins the page, which has something on it by then: over an empty one it is kept at its stop. */
 internal fun TestScope.recordTake(h: Harness) {
-    h.viewModel // Made on first use, with its machines.
+    if (h.viewModel.isPageUntouched) h.viewModel.machine().run { setHappenedAt(draft.happenedAt) }
     h.voices.machines.capture.recordedMs = 5_000
     h.voiceForm.openRecorder()
     h.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)

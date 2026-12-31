@@ -111,7 +111,7 @@ private const val STEP_TRANSITION_MS = 280
 @Composable
 fun CaptureFlowScreen(
     onDismiss: () -> Unit,
-    onKept: (momentId: String) -> Unit,
+    onKept: (momentId: String, keptAtOnce: Boolean) -> Unit,
     onInvite: () -> Unit,
     modifier: Modifier = Modifier,
     startsAtMomentPage: Boolean = false,
@@ -131,7 +131,7 @@ fun CaptureFlowScreen(
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {
             is CaptureFlowEffect.Haptic -> haptic(effect.flavor)
-            is CaptureFlowEffect.Kept -> onKept(effect.momentId)
+            is CaptureFlowEffect.Kept -> onKept(effect.momentId, effect.keptAtOnce)
             CaptureFlowEffect.Dismiss -> onDismiss()
         }
     }

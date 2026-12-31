@@ -1343,6 +1343,8 @@
     <string name="voice_remove">Retirer la voix</string>
     <string name="voice_remove_title">Retirer cette voix ? Elle ne pourra pas être récupérée.</string>
     <string name="voice_remove_confirm">Retirer</string>
+    <string name="voice_prompt_at_once">Parle, je garde.</string>
+    <string name="voice_not_kept">Ta voix n\'est pas encore gardée.</string>
     <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
     <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
     <string name="path_objects_name_classic">Carte</string>

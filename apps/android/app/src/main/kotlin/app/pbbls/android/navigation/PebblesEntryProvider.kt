@@ -508,9 +508,9 @@ private fun CaptureEntry(
         promptReason = key.promptReason,
         onDismiss = navigator::goBack,
         // Its page takes this one's place, so Done lands where Capture was opened from.
-        onKept = { momentId ->
+        onKept = { momentId, keptAtOnce ->
             navigator.goBack()
-            navigator.navigate(PebblesKey.Kept(momentId, origin))
+            navigator.navigate(PebblesKey.Kept(momentId, origin, keptAtOnce))
         },
         onInvite = { navigator.navigate(PebblesKey.Invite) },
     )

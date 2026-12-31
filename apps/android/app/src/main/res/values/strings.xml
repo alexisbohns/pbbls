@@ -1334,6 +1334,8 @@
     <string name="voice_remove">Remove voice</string>
     <string name="voice_remove_title">Remove this voice? It can\'t be recovered.</string>
     <string name="voice_remove_confirm">Remove</string>
+    <string name="voice_prompt_at_once">Speak, I\'ll keep it.</string>
+    <string name="voice_not_kept">Your voice isn\'t kept yet.</string>
     <string name="voice_save_error_uploading">Voice is still uploading.</string>
     <string name="voice_save_error_failed">Voice upload failed. Retry or remove it.</string>
     <string name="path_objects_name_classic">Card</string>

@@ -61,6 +61,8 @@ data class VoiceFormState(
     val stage: VoiceRecorderStage = VoiceRecorderStage.READY,
     /** The length of the take under review; null in the other stages. */
     val takeMs: Int? = null,
+    /** Stop is the last word: the take is a moment by itself, with no review. */
+    val keepsAtOnce: Boolean = false,
 )
 
 /** Makes the controller of one form; the recordings' cleanup runs on the application's scope and outlives it. */
@@ -74,14 +76,16 @@ class VoiceFormControllerFactory
     ) {
         /**
          * [scope] is the ViewModel's. [isFrozen] is true while the form saves or has saved: nothing about the voice
-         * changes then. [onKept] follows a take that joined the form.
+         * changes then. [keepsAtOnce] is whether a take would be a moment by itself: it is then kept as it ends, without
+         * the review. [onKept] follows a take given to the form, and says which of the two it was.
          */
         fun create(
             scope: CoroutineScope,
             userId: () -> String?,
             isFrozen: () -> Boolean,
-            onKept: () -> Unit = {},
-        ) = VoiceFormController(machines, microphone, repo, scope, cleanupScope, userId, isFrozen, onKept)
+            keepsAtOnce: () -> Boolean = { false },
+            onKept: (atOnce: Boolean) -> Unit = {},
+        ) = VoiceFormController(machines, microphone, repo, scope, cleanupScope, userId, isFrozen, keepsAtOnce, onKept)
     }
 
 /**
@@ -92,7 +96,10 @@ class VoiceFormControllerFactory
  * The recorder and the player live here, not in a sheet, so a rotation changes nothing to a take. There is one
  * player: it is cleared whenever the voice it would play changes, and before any file it may be reading is deleted.
  *
- * The take belongs to the recorder until [keep] gives it to the upload, once. The form's ViewModel reads [voice],
+ * A take that joins something is reviewed: heard, taken again, kept. One that would be a moment by itself is kept as it
+ * stops, whatever stops it, and the sheet closes.
+ *
+ * The take belongs to the recorder until [keep], or that stop, gives it to the upload, once. The form's ViewModel reads [voice],
  * [block] and [payload], surrounds its write with [beginCommit] and [completeCommit] or [abortCommit], calls [cancel]
  * when the form is given up, and [release] in `onCleared`.
  *
@@ -107,7 +114,8 @@ class VoiceFormController internal constructor(
     cleanupScope: CoroutineScope,
     private val userId: () -> String?,
     private val isFrozen: () -> Boolean,
-    private val onKept: () -> Unit,
+    private val keepsAtOnce: () -> Boolean,
+    private val onKept: (atOnce: Boolean) -> Unit,
 ) {
     val recorder: VoiceRecorder = machines.recorder(scope)
     val player: VoicePlayer = machines.player(scope)
@@ -209,6 +217,8 @@ class VoiceFormController internal constructor(
         recorderMachine.source = VoiceMachineSource()
         startsOnceAllowed = false
         show(VoiceSheet.RECORDER)
+        val atOnce = keepsAtOnce()
+        mutableState.update { it.copy(keepsAtOnce = atOnce) }
         if (!microphone.isAllowed) requests.emit(Unit)
     }
 
@@ -226,7 +236,17 @@ class VoiceFormController internal constructor(
     }
 
     /** Keep: the take joins the form and uploads. A second tap finds nothing to keep. */
-    fun keep() {
+    fun keep() = give(atOnce = false)
+
+    /** False when the take, if there is one, has to be reviewed. The page is asked again: it may hold something by now. */
+    private fun keepAtOnce(): Boolean {
+        if (take == null || !state.value.keepsAtOnce || !keepsAtOnce()) return false
+        mutableState.update { it.copy(stage = VoiceRecorderStage.REVIEW) }
+        give(atOnce = true)
+        return true
+    }
+
+    private fun give(atOnce: Boolean) {
         if (isLocked || state.value.sheet != VoiceSheet.RECORDER) return
         val take = take ?: return
         // The machine keeps showing the take, dead, while the sheet slides away.
@@ -241,12 +261,19 @@ class VoiceFormController internal constructor(
             return
         }
         uploads.attach(take, owner)
-        onKept()
+        onKept(atOnce)
     }
 
-    /** The sheet's Cancel: a finished take asks first, anything else is thrown away at once. */
+    /**
+     * The sheet's Cancel: a finished take asks first, anything else is thrown away at once. One kept at once was already
+     * settled by its stop, so a Cancel pressed with it changes nothing.
+     */
     fun cancelRecorder() {
-        if (take != null) ask(VoiceQuestion.DISCARD_TAKE) else closeRecorder()
+        when {
+            state.value.keepsAtOnce && recorder.isEnding -> Unit
+            take == null -> closeRecorder()
+            !keepAtOnce() -> ask(VoiceQuestion.DISCARD_TAKE)
+        }
     }
 
     /**
@@ -257,7 +284,7 @@ class VoiceFormController internal constructor(
         when (recorder.state.value) {
             is VoiceRecorderState.Recording -> false
             is VoiceRecorderState.Finished -> {
-                ask(VoiceQuestion.DISCARD_TAKE)
+                if (!keepAtOnce()) ask(VoiceQuestion.DISCARD_TAKE)
                 false
             }
             else -> true
@@ -296,11 +323,18 @@ class VoiceFormController internal constructor(
     }
 
     private fun onRecorderState(now: VoiceRecorderState) {
+        if (keepAtOnce()) return
         // However the take ended, it is ready to be heard.
         if (now is VoiceRecorderState.Finished) player.load(now.voice.file)
         val takeMs = (now as? VoiceRecorderState.Finished)?.voice?.durationMs
-        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.copy(stage = now.stage, takeMs = takeMs) else it }
+        mutableState.update { if (it.sheet == VoiceSheet.RECORDER) it.recorded(now.stage, takeMs) else it }
     }
+
+    /** A take that is here to be reviewed is not kept at once any more. */
+    private fun VoiceFormState.recorded(
+        stage: VoiceRecorderStage,
+        takeMs: Int?,
+    ) = copy(stage = stage, takeMs = takeMs, keepsAtOnce = keepsAtOnce && takeMs == null)
 
     // ---- The listening sheet ----
 

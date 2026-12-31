@@ -826,6 +826,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
+            h.viewModel.machine().setName("Swim")
             h.viewModel.onCameraRequested()
             shoot(h.viewModel)
             advanceUntilIdle()

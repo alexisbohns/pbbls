@@ -146,7 +146,7 @@ class KeptViewModel
                 },
                 isFrozen = { isSavingTake || isOver },
                 // Now, and not when its state is heard of: a Done pressed at once must find it.
-                onKept = {
+                onKept = { _ ->
                     take.value = Take.GOING
                     publish()
                 },
