@@ -1,11 +1,13 @@
 package app.pbbls.android.ui
 
 import android.net.Uri
+import androidx.annotation.PluralsRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -64,12 +66,17 @@ class BatchTest : AppUiTest() {
 
     private fun failed() = compose.onNode(hasContentDescription("${string(R.string.photo_label)} ${string(R.string.batch_not_sent)}"))
 
+    private fun onCount(
+        @PluralsRes id: Int,
+        count: Int,
+    ) = compose.onNodeWithText(context.resources.getQuantityString(id, count, count))
+
     @Test
     fun `three photos are kept, two are named, and Done lands on the Path`() {
         pick(3)
-        onText(R.string.batch_title, 3).assertIsDisplayed()
+        onCount(R.plurals.batch_title, 3).assertIsDisplayed()
         onText(R.string.batch_secret_for_now).assertIsDisplayed()
-        onText(R.string.batch_keep_all, 3).performClick()
+        onCount(R.plurals.batch_keep_all, 3).performClick()
         compose.waitForIdle()
 
         assertEquals(3, writes.saved.count { it.id == null })
@@ -98,7 +105,7 @@ class BatchTest : AppUiTest() {
     fun `one that failed says so, and is tried again from the summary`() {
         snaps.failNext = postgrestException("not_allowed")
         pick(3)
-        onText(R.string.batch_keep_all, 3).performClick()
+        onCount(R.plurals.batch_keep_all, 3).performClick()
         onText(R.string.batch_finish_later).performClick()
         compose.waitForIdle()
         failed().assertIsDisplayed()
@@ -113,7 +120,7 @@ class BatchTest : AppUiTest() {
     fun `leaving while photos go is asked, and Stay stays`() {
         snaps.uploadGate = CompletableDeferred()
         pick(3)
-        onText(R.string.batch_keep_all, 3).performClick()
+        onCount(R.plurals.batch_keep_all, 3).performClick()
         pressBack()
         onText(R.string.batch_leave_title).assertIsDisplayed()
         onText(R.string.batch_stay).performClick()
@@ -131,7 +138,7 @@ class BatchTest : AppUiTest() {
     @Test
     fun `one photo is an ordinary moment`() {
         pick(1)
-        onText(R.string.batch_title, 1).assertDoesNotExist()
+        onCount(R.plurals.batch_title, 1).assertDoesNotExist()
         // The beat its photo stays on the start page.
         idleMainLooperFor(1_000)
         onText(R.string.capture_moment_title).assertIsDisplayed()
@@ -140,7 +147,7 @@ class BatchTest : AppUiTest() {
     @Test
     fun `back from the board is the start page again`() {
         pick(2)
-        onText(R.string.batch_title, 2).assertIsDisplayed()
+        onCount(R.plurals.batch_title, 2).assertIsDisplayed()
         pressBack()
         onText(R.string.record_photo_title).assertIsDisplayed()
         assertTrue(writes.saved.isEmpty())
@@ -149,7 +156,7 @@ class BatchTest : AppUiTest() {
     @Test
     fun `a moment of the summary opens its page`() {
         pick(2)
-        onText(R.string.batch_keep_all, 2).performClick()
+        onCount(R.plurals.batch_keep_all, 2).performClick()
         name().performClick()
         name().performTextInput("Lac")
         onText(R.string.batch_finish_later).performClick()
@@ -165,11 +172,11 @@ class BatchTest : AppUiTest() {
     @Test
     fun `after a process death nothing resumes, and the Path is there`() {
         pick(3)
-        onText(R.string.batch_title, 3).assertIsDisplayed()
+        onCount(R.plurals.batch_title, 3).assertIsDisplayed()
         restartAfterProcessDeath()
         signIn()
         compose.waitForIdle()
-        onText(R.string.batch_title, 3).assertDoesNotExist()
+        onCount(R.plurals.batch_title, 3).assertDoesNotExist()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
         assertTrue(writes.saved.isEmpty())
         assertNull(snaps.uploadGate)

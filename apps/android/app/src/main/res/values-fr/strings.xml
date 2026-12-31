@@ -1450,11 +1450,23 @@
     <!-- ==== Several photos (F6, #1915) — web record.batch ==== -->
     <string name="batch_several">Plusieurs</string>
     <string name="batch_several_a11y">Garder plusieurs photos</string>
-    <string name="batch_title">%1$d moments</string>
+    <plurals name="batch_title">
+        <item quantity="one">%1$d moment</item>
+        <item quantity="many">%1$d moments</item>
+        <item quantity="other">%1$d moments</item>
+    </plurals>
     <string name="batch_now">maintenant</string>
     <string name="batch_secret_for_now">Secrets par défaut à cette étape</string>
-    <string name="batch_keep_all">Garder les %1$d pour moi</string>
-    <string name="batch_progress">%1$d sur %2$d gardées</string>
+    <plurals name="batch_keep_all">
+        <item quantity="one">Garder les %1$d pour moi</item>
+        <item quantity="many">Garder les %1$d pour moi</item>
+        <item quantity="other">Garder les %1$d pour moi</item>
+    </plurals>
+    <plurals name="batch_progress">
+        <item quantity="one">%1$d sur %2$d gardées</item>
+        <item quantity="many">%1$d sur %2$d gardées</item>
+        <item quantity="other">%1$d sur %2$d gardées</item>
+    </plurals>
     <string name="batch_leave_title">Des photos sont encore en route</string>
     <string name="batch_leave_detail">Celles déjà gardées le restent. Les autres risquent de ne pas partir.</string>
     <string name="batch_stay">Rester</string>

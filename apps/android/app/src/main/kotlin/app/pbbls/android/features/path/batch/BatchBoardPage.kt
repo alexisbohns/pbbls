@@ -43,7 +43,7 @@ internal fun ColumnScope.BatchBoardPage(
     val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     PebblesTopBar(
-        title = stringResource(R.string.batch_title, count),
+        title = pluralStringResource(R.plurals.batch_title, count, count),
         leading = {
             IconButton(onClick = actions.onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.record_back_a11y))
@@ -85,11 +85,11 @@ internal fun ColumnScope.BatchBoardPage(
     }
     // About four times in a batch.
     val announced = announcedKept(uiState.kept, count)
-    Announced(stringResource(R.string.batch_progress, announced, count).takeIf { isKeeping && announced > 0 })
+    Announced(pluralStringResource(R.plurals.batch_progress, announced, announced, count).takeIf { isKeeping && announced > 0 })
     BatchBar {
         BatchLockLine(stringResource(R.string.batch_secret_for_now))
-        val keep = stringResource(R.string.batch_keep_all, count)
-        val progress = stringResource(R.string.batch_progress, uiState.kept, count)
+        val keep = pluralStringResource(R.plurals.batch_keep_all, count, count)
+        val progress = pluralStringResource(R.plurals.batch_progress, uiState.kept, uiState.kept, count)
         // Reading the dates first.
         val reading = stringResource(R.string.voice_loading)
         PebblesPrimaryButton(
