@@ -14,7 +14,7 @@ final class KeptModel: Identifiable {
         /// Throws `moment_not_found` for a moment deleted meanwhile.
         var read: () async throws -> MomentDetail
         var save: (SaveMomentPayload) async throws -> Void
-        /// `KeepFlow.share`.
+        /// `MomentShare.share`.
         var share: (MomentSharing) async -> KeepOutcome?
         /// Every person of the journal and the connection each one is.
         var links: () async throws -> [SoulLink] = { [] }

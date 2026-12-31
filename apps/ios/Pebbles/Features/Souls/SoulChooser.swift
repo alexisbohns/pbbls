@@ -197,16 +197,10 @@ struct SoulChooser<Header: View>: View {
         if let linking, let match = linking.match(name) {
             VStack(spacing: Spacing.sm) {
                 SoulAddRow(name: name, kind: .linked(match)) {
-                    Task {
-                        await linking.addAndLink(to: match) { await create(name) }
-                        await refs.refreshSouls()
-                    }
+                    Task { await adding(name) { await linking.addAndLink(to: match, create: $0) } }
                 }
                 SoulAddRow(name: name, kind: .apart) {
-                    Task {
-                        await linking.addApart(from: match) { await create(name) }
-                        await refs.refreshSouls()
-                    }
+                    Task { await adding(name) { await linking.addApart(from: match, create: $0) } }
                 }
             }
         } else {
@@ -260,9 +254,21 @@ struct SoulChooser<Header: View>: View {
     }
 
     private func add(_ name: String) async {
-        guard let created = await create(name) else { return }
-        linking?.created(created.id, name: created.name)
-        await refs.refreshSouls()
+        await adding(name) { create in
+            if let created = await create() { linking?.created(created.id, name: created.name) }
+        }
+    }
+
+    private func adding(_ name: String, _ step: (_ create: () async -> (id: UUID, name: String)?) async -> Void) async {
+        await model.adding({
+            var isCreated = false
+            await step {
+                let created = await create(name)
+                isCreated = created != nil
+                return created
+            }
+            return isCreated
+        }, refresh: { await refs.refreshSouls() })
     }
 
     /// The person, chosen already; nil when they could not be created, and the bar says so.
@@ -271,8 +277,6 @@ struct SoulChooser<Header: View>: View {
             logger.error("inline soul create without a session")
             return nil
         }
-        guard model.beginAdding() else { return nil }
-        defer { model.endAdding() }
         addError = nil
         do {
             let created = try await SoulInlineCreate.create(name: name, userId: userId, client: supabase.client)

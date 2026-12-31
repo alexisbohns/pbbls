@@ -584,9 +584,9 @@ extension HeldCardPage {
     /// Obeys `HeldCardModel.audienceToAsk`.
     fileprivate func openAudience() {
         Task {
-            let asked = await model.audienceToAsk { try await service.moment(id: request.momentId) }
+            let asked = await readAudience()
             // The page may have closed or opened something else while it read.
-            guard host.phase == .open, isIdle, !isCovered else { return }
+            guard host.phase == .open, isIdle, !isCovered, !momentIsGone else { return }
             switch asked {
             case .ask(let detail):
                 choosingAudience = SharingModel(detail: detail,
@@ -595,6 +595,17 @@ extension HeldCardPage {
             case .busy: break
             }
         }
+    }
+
+    /// In doubt, reads who sees it. A moment found deleted closes the page.
+    private func readAudience() async -> HeldCardModel.Asking {
+        let asked = await model.audienceToAsk { try await service.momentIfThere(id: request.momentId) }
+        // Under a sheet the page waits: the next tap finds it again.
+        if model.isGone, host.phase == .open, !isCovered {
+            momentIsGone = true
+            askedWho()
+        }
+        return asked
     }
 
     /// The sheet has closed: after a lost answer the moment is read. Finding what was
@@ -649,16 +660,16 @@ extension HeldCardPage {
         guard !isChecking else { return }
         isChecking = true
         Task {
-            _ = await model.audienceToAsk { try await service.moment(id: request.momentId) }
+            _ = await readAudience()
             isChecking = false
         }
     }
 
     private var oneMoreStore: ShowToOneMore.Store {
         let service = service, connections = connections, id = request.momentId
-        let flow = KeepFlow(sharingWith: service, connections: connections)
+        let sharer = MomentShare(moments: service, connections: connections)
         return .init(links: { try await connections.soulLinks() }, connections: { try await connections.list() },
-                     read: { try await service.momentIfThere(id: id) }, share: { await flow.share(id, $0) })
+                     read: { try await service.momentIfThere(id: id) }, share: { await sharer.share(id, $0) })
     }
 
     private func askWho() {

@@ -24,7 +24,7 @@ struct KeptShowToOneMoreTests: KeepFixtures {
             server.connectionNames = [tom: "Tom", lea: "Léa"]
             server.links = [SoulLink(id: sTom, name: "Tommy", connectionId: tom)]
             server.shareElsewhere(sharing, on: id)
-            let server = server, flow = server.flow(), store = server.store
+            let server = server, sharer = server.sharer(), store = server.store
             let choice = AudienceChoice(store: .init(
                 connections: { try server.connectionList() }, suggestions: { [] },
                 usualPhotoAnswer: { true }, setUsualPhotoAnswer: { _ in }))
@@ -33,7 +33,7 @@ struct KeptShowToOneMoreTests: KeepFixtures {
             model = KeptModel(
                 moment: try server.detail(id), isAtOnce: isAtOnce, audience: choice,
                 store: .init(read: { try server.detail(id) }, save: { _ = try await store.save($0) },
-                             share: { await flow.share(id, $0) },
+                             share: { await sharer.share(id, $0) },
                              links: { try server.linkList() }, connections: { try server.connectionList() }),
                 pendings: pendings, background: .none, onChanged: { changed() })
             changed = { [unowned self] in changes += 1 }

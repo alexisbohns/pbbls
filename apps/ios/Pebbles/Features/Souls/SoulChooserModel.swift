@@ -62,6 +62,14 @@ final class SoulChooserModel {
 
     func endAdding() { isAdding = false }
 
+    /// Someone new, until the lists have them too: a Done before that would hand
+    /// the page a person without a name. `create` says whether they were created.
+    func adding(_ create: () async -> Bool, refresh: () async -> Void) async {
+        guard beginAdding() else { return }
+        defer { endAdding() }
+        if await create() { await refresh() }
+    }
+
     /// Done, unless a person is still being created: they would be left out.
     func confirm(_ host: () -> Void) {
         guard !isAdding else { return }

@@ -68,7 +68,7 @@ struct KeepFlowTests: KeepFixtures {
         let outcome = await flow.keep(payload(), sharing: people(lea))
         let id = try #require(server.moments.first?.id)
         #expect(outcome == .keptShareRefused(id, people(lea)))
-        #expect(await flow.share(id, people(lea)) == .kept(id))
+        #expect(await server.sharer().share(id, people(lea)) == .kept(id))
         #expect(server.saves.count == 1 && server.shares.count == 2)
     }
 
@@ -201,7 +201,7 @@ struct KeepFlowTests: KeepFixtures {
         let left = MomentSharing(level: .people, connectionIds: [tom], photosShared: true)
         #expect(outcome == .keptShareRefused(id, left))
         #expect(server.shares.count == 1)
-        #expect(await flow.share(id, left) == .kept(id))
+        #expect(await server.sharer().share(id, left) == .kept(id))
         #expect(server.shares.last?.sharing == left)
     }
 

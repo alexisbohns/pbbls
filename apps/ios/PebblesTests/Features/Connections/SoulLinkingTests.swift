@@ -17,6 +17,8 @@ struct SoulLinkingTests {
         var writes: [UUID?] = []
         var duringWrite: () -> Void = {}
         var duringRead: () -> Void = {}
+        /// Reads fail from the next write on.
+        var losesReads = false
 
         var store: SoulConnectionStore {
             SoulConnectionStore(connections: {
@@ -32,6 +34,7 @@ struct SoulLinkingTests {
             }, link: { soul, connection in
                 self.writes.append(connection)
                 self.duringWrite()
+                if self.losesReads { self.readsFail = true }
                 await Task.yield()
                 let fault = self.faults.isEmpty ? nil : self.faults.removeFirst()
                 if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
@@ -169,8 +172,8 @@ struct SoulLinkingTests {
     func declined() async throws {
         let server = server(), model = await linking(server)
         let question = try #require(model.question(staged: [sTom, sInes]))
-        model.decline(question)
-        model.decline(question)
+        await model.decline(question)
+        await model.decline(question)
         #expect(model.question(staged: [sTom, sInes])?.soulId == sTom)
         #expect(await linking(server).question(staged: [sInes]) == nil, "the next time the sheet opens")
         #expect(await linking(server, account: UUID()).question(staged: [sInes]) != nil)
@@ -196,6 +199,75 @@ struct SoulLinkingTests {
         await model.load()
         await write?.value
         #expect(model.isLinked(sInes) && model.question(staged: [sInes]) == nil)
+    }
+
+    @Test("an Undo that fails is said though its person has been unpicked since")
+    func undoFailsUnpicked() async throws {
+        let server = server(), model = await linking(server)
+        await model.link(try #require(model.question(staged: [sInes])))
+        server.faults = [.neverArrived]
+        await model.undo()
+        #expect(model.shownFailure(staged: [])?.message == String(localized: "Couldn't undo this link. Try again."))
+    }
+
+    @Test("a link that fails is not said once its person is unpicked")
+    func linkFailsUnpicked() async throws {
+        let server = server(), model = await linking(server)
+        server.faults = [.neverArrived]
+        await model.link(try #require(model.question(staged: [sInes])))
+        #expect(model.shownFailure(staged: [sInes]) != nil && model.shownFailure(staged: [sTom]) == nil)
+    }
+
+    // MARK: - No answer, and no way to check
+
+    /// Yes was tapped: its answer was lost, and nothing can be read since.
+    private func unsure(hasLanded: Bool) async throws -> (Server, SoulLinking, LinkQuestion) {
+        let server = server(), model = await linking(server)
+        let question = try #require(model.question(staged: [sInes]))
+        server.faults = [hasLanded ? .lostAnswer : .neverArrived]
+        server.losesReads = true
+        await model.link(question)
+        return (server, model, question)
+    }
+
+    @Test("it is not said as a refusal, and a No that cannot be checked is not kept")
+    func unsureNo() async throws {
+        let (server, model, question) = try await unsure(hasLanded: true)
+        let unknown = SoulLinking.Failure(soulId: sInes, message: String(localized: "Something went wrong. Please try again."))
+        #expect(model.failure == unknown && model.question(staged: [sInes]) == question)
+        await model.decline(question)
+        #expect(model.failure == unknown && model.question(staged: [sInes]) == question && !model.isSaving)
+        #expect(!declines.isDeclined(sInes, ines.id, ownerId: owner))
+        #expect(server.writes == [ines.id])
+    }
+
+    @Test("a No that finds the link made shows it, with Undo, and is not kept")
+    func unsureNoFindsIt() async throws {
+        let (server, model, question) = try await unsure(hasLanded: true)
+        server.readsFail = false
+        server.losesReads = false
+        await model.decline(question)
+        #expect(model.made == question && model.isLinked(sInes) && model.failure == nil)
+        #expect(!declines.isDeclined(sInes, ines.id, ownerId: owner))
+        await model.undo()
+        #expect(server.connection(of: sInes) == nil && model.question(staged: [sInes]) == nil)
+    }
+
+    @Test("a No that finds no link is kept")
+    func unsureNoFindsNone() async throws {
+        let (server, model, question) = try await unsure(hasLanded: false)
+        server.readsFail = false
+        await model.decline(question)
+        #expect(model.made == nil && model.failure == nil && model.question(staged: [sInes]) == nil)
+        #expect(declines.isDeclined(sInes, ines.id, ownerId: owner))
+    }
+
+    @Test("the next read that works finds the link made, and offers Undo")
+    func unsureThenRead() async throws {
+        let (server, model, question) = try await unsure(hasLanded: true)
+        server.readsFail = false
+        await model.load()
+        #expect(model.made == question && model.failure == nil && model.question(staged: [sInes]) == nil)
     }
 
     // MARK: - Someone new

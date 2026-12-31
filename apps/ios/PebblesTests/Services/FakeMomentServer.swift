@@ -235,6 +235,14 @@ final class FakeMomentServer {
             }))
     }
 
+    /// The shares of a page on a kept moment.
+    func sharer() -> MomentShare {
+        MomentShare(store: .init(share: { try self.share($0, $1) }, connections: {
+            try self.read("connections")
+            return self.connections
+        }))
+    }
+
     private func share(_ id: UUID, _ sharing: MomentSharing) throws {
         shares.append((id, sharing))
         onShare()

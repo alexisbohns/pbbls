@@ -111,6 +111,7 @@ final class HeldCardModel {
         } catch {
             guard !Task.isCancelled, generation == loadGeneration else { return }
             logger.error("held card load failed: \(error.localizedDescription, privacy: .private)")
+            if WriteFailure(error) == .refused(.momentNotFound) { isGone = true }
             if detail == nil { phase = .failed }
         }
     }
@@ -164,6 +165,9 @@ final class HeldCardModel {
             self.loaded = Loaded(detail: loaded.detail, completion: nil)
         }
     }
+
+    /// A read found the moment deleted: the page closes.
+    private(set) var isGone = false
 
     // MARK: Who was there
 

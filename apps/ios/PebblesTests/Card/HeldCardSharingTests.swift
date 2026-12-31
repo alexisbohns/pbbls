@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 @testable import Pebbles
 
@@ -62,7 +63,7 @@ struct HeldCardSharingTests: KeepFixtures {
         let rig = try await page()
         await rig.model.load {
             let old = try rig.server.detail(rig.id)
-            _ = await rig.server.flow().share(rig.id, Self.everyone)
+            _ = await rig.server.sharer().share(rig.id, Self.everyone)
             rig.model.sharingUnsure(Self.everyone)
             return old
         }
@@ -110,7 +111,7 @@ struct HeldCardSharingTests: KeepFixtures {
         #expect(await rig.model.audienceToAsk { throw Failure() } == .ask(try #require(rig.model.detail)))
         rig.model.sharingUnsure(Self.everyone)
         #expect(await rig.model.audienceToAsk { throw Failure() } == .unreadable)
-        _ = await rig.server.flow().share(rig.id, Self.everyone)
+        _ = await rig.server.sharer().share(rig.id, Self.everyone)
         let asked = await rig.model.audienceToAsk { try rig.server.detail(rig.id) }
         guard case .ask(let detail) = asked else {
             Issue.record("the sheet did not open: \(asked)")
@@ -151,10 +152,10 @@ struct HeldCardSharingTests: KeepFixtures {
         rig.server.links = [SoulLink(id: Self.sTom, name: "Tommy", connectionId: Self.tom)]
         rig.server.shareElsewhere(people(Self.lea), on: rig.id)
         await rig.read()
-        let flow = rig.server.flow()
+        let sharer = rig.server.sharer()
         let store = ShowToOneMore.Store(
             links: { try rig.server.linkList() }, connections: { try rig.server.connectionList() },
-            read: { try rig.server.detail(rig.id) }, share: { await flow.share(rig.id, $0) })
+            read: { try rig.server.detail(rig.id) }, share: { await sharer.share(rig.id, $0) })
         rig.server.souls[rig.id] = [.init(id: Self.sTom, name: "Tommy")]
         rig.model.peopleSaved([.init(id: Self.sTom, name: "Tommy")])
         #expect(rig.model.showQuestion == nil)
@@ -196,6 +197,17 @@ struct HeldCardSharingTests: KeepFixtures {
         _ = await rig.model.audienceToAsk { try rig.server.detail(rig.id) }
         #expect(rig.model.detail?.sharing == (hasLanded ? people(Self.lea, Self.tom) : people(Self.lea)))
         #expect(rig.model.oneMore?.pending?.failure == (hasLanded ? nil : .refused))
+    }
+
+    @Test("not answered, then deleted elsewhere: the check says it is gone; a check that fails does not")
+    func checkFindsItGone() async throws {
+        let (rig, store) = try await noted()
+        rig.server.shareFaults = [.neverArrived]
+        _ = await rig.model.showToOneMore(try #require(rig.model.showQuestion), store)
+        #expect(await rig.model.audienceToAsk { throw Failure() } == .unreadable && !rig.model.isGone)
+        // As `momentIfThere` says it.
+        let gone = PostgrestError(code: "P0002", message: MomentWriteError.momentNotFound.rawValue)
+        #expect(await rig.model.audienceToAsk { throw gone } == .unreadable && rig.model.isGone)
     }
 
     @Test("taken off here, the question goes")

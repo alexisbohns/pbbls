@@ -26,6 +26,8 @@ final class SoulLinking {
 
     /// The links made here, oldest first: Undo takes back the last one.
     private var undoable: [LinkQuestion] = []
+    /// Sent, not answered, and not readable since: the link may be there.
+    private var unsure: [LinkQuestion] = []
     /// Someone new is being created: not asked about meanwhile.
     private var isCreating = false
     /// Answered in this sheet.
@@ -54,6 +56,12 @@ final class SoulLinking {
     /// The link Undo takes back.
     var made: LinkQuestion? { undoable.last }
 
+    /// The failure to say now.
+    func shownFailure(staged: [UUID]) -> Failure? {
+        // An Undo stays on screen, and may fail, once its person is unpicked.
+        failure.flatMap { staged.contains($0.soulId) || $0.soulId == made?.soulId ? $0 : nil }
+    }
+
     /// One at a time, the latest picked first.
     func question(staged: [UUID]) -> LinkQuestion? {
         guard !isCreating else { return nil }
@@ -75,27 +83,43 @@ final class SoulLinking {
 
     /// Without the lists nothing is asked, and who was there can still be noted.
     func load() async {
-        do {
-            _ = try await readLinks()
-        } catch {
-            guard !Task.isCancelled else { return }
-            logger.error("reading the links failed: \(error.localizedDescription, privacy: .private)")
-        }
+        _ = try? await readLinks()
     }
 
-    @discardableResult
+    /// Logs its own failure.
     private func readLinks() async throws -> [SoulLink] {
         while true {
             let crossed = writes
-            async let connections = store.connections()
-            async let links = store.links()
-            let fresh = try await (connections, links)
+            let fresh: ([Connection], [SoulLink])
+            do {
+                async let connections = store.connections()
+                async let links = store.links()
+                fresh = try await (connections, links)
+            } catch {
+                if !Task.isCancelled {
+                    logger.error("reading the links failed: \(error.localizedDescription, privacy: .private)")
+                }
+                throw error
+            }
             guard crossed == writes else { continue }
             self.connections = fresh.0
             let known = Set(fresh.1.map(\.id))
             self.links = fresh.1 + newcomers.filter { !known.contains($0.id) }
+            foundMade()
             return self.links
         }
+    }
+
+    /// Links nobody could check are there after all: said, with Undo. One not
+    /// found stays unsure, as it may still land.
+    private func foundMade() {
+        let made = unsure.filter { question in
+            links.contains { $0.id == question.soulId && $0.connectionId == question.connection.id }
+        }
+        guard !made.isEmpty else { return }
+        unsure.removeAll(where: made.contains)
+        undoable += made
+        if made.contains(where: { $0.soulId == failure?.soulId }) { failure = nil }
     }
 
     // MARK: - Someone new
@@ -145,9 +169,21 @@ final class SoulLinking {
         await write(question)
     }
 
-    func decline(_ question: LinkQuestion) {
+    /// After a Yes nobody could check, the links are read before the No is kept:
+    /// a link found there is said, with its Undo.
+    func decline(_ question: LinkQuestion) async {
         guard !isSaving else { return }
         failure = nil
+        if unsure.contains(question) {
+            isSaving = true
+            defer { isSaving = false }
+            guard let stands = try? await isStanding(question) else {
+                failure = Self.unknown(question)
+                return
+            }
+            guard !stands else { return }
+            unsure.removeAll { $0 == question }
+        }
         answered.insert(question.soulId)
         declines.decline(question.soulId, question.connection.id)
     }
@@ -179,15 +215,25 @@ final class SoulLinking {
         answered.insert(link.soulId)
     }
 
+    private static func unknown(_ question: LinkQuestion) -> Failure {
+        .init(soulId: question.soulId, message: String(localized: "Something went wrong. Please try again."))
+    }
+
     private func write(_ question: LinkQuestion) async {
         failure = nil
+        unsure.removeAll { $0 == question }
         do {
             try await send(question.soulId, question.connection.id)
             undoable.append(question)
         } catch {
             // Refused, the lists are out of date; not answered, the link may be there.
-            if WriteFailure(error) == .unanswered, let stands = try? await isStanding(question), stands {
-                return undoable.append(question)
+            if WriteFailure(error) == .unanswered {
+                guard let stands = try? await isStanding(question) else {
+                    unsure.append(question)
+                    failure = Self.unknown(question)
+                    return
+                }
+                if stands { return undoable.append(question) }
             }
             failure = .init(soulId: question.soulId, message: SoulConnectionModel.message(
                 for: error, fallback: String(localized: "Couldn't link. Try again.")))

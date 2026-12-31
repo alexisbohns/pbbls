@@ -16,7 +16,7 @@ final class ShowToOneMore {
         var connections: () async throws -> [Connection]
         /// The moment as the server has it, learned by `PendingShares` on the way.
         var read: () async throws -> MomentDetail
-        /// `KeepFlow.share`.
+        /// `MomentShare.share`.
         var share: (MomentSharing) async -> KeepOutcome?
     }
 

@@ -17,7 +17,7 @@ struct ShowToOneMoreTests: KeepFixtures {
         let id: UUID
         let model: ShowToOneMore
         var duringRead: () async -> Void = {}
-        private let flow: KeepFlow
+        private let sharer: MomentShare
 
         init(_ payload: SaveMomentPayload, sharing: MomentSharing = .onlyMe) throws {
             server.seed(payload)
@@ -28,7 +28,7 @@ struct ShowToOneMoreTests: KeepFixtures {
                             SoulLink(id: sInes, name: "Inès", connectionId: ines)]
             server.souls[id] = [.init(id: sTom, name: "Tommy"), .init(id: sInes, name: "Inès")]
             server.shareElsewhere(sharing, on: id)
-            flow = server.flow()
+            sharer = server.sharer()
             model = ShowToOneMore(momentId: id, pendings: pendings)
         }
 
@@ -37,7 +37,7 @@ struct ShowToOneMoreTests: KeepFixtures {
                   read: { try await self.pendings.read(self.id, isCheck: false) {
                       await self.duringRead()
                       return try self.server.detail(self.id)
-                  } }, share: { await self.flow.share(self.id, $0) })
+                  } }, share: { await self.sharer.share(self.id, $0) })
         }
 
         /// The moment as a page draws it.
