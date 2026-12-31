@@ -206,8 +206,8 @@ final class HeldCardModel {
         return isLoading ? .busy : .unreadable
     }
 
-    /// What the Complete flow is given: people in doubt are unknown to it, so its
-    /// strip only adds.
+    /// What the Complete flow is given: people in doubt are unknown to it, so it
+    /// reads them.
     var completingContent: CompletingContent {
         detail.map { CompletingContent(detail: $0, peopleInDoubt: peopleInDoubt) }
             ?? CompletingContent(description: nil, photoPath: nil, hasVoice: false)

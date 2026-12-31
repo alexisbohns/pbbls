@@ -1,0 +1,200 @@
+import SwiftUI
+import Testing
+@testable import Pebbles
+
+/// The sentence's rules, without a screen (the web's `sentence.test.ts`).
+@Suite("Sentence state")
+struct SentenceStateTests {
+    private let joy = UUID(), calm = UUID(), fear = UUID()
+    private let domains = (0..<4).map { _ in UUID() }
+
+    private func state(at question: SentenceQuestion = .duration, _ draft: CompleteDraft = .init()) -> SentenceState {
+        SentenceState(question: question, draft: draft)
+    }
+
+    @Test func untouchedSentenceStoresNothing() {
+        var state = SentenceState()
+        #expect(state.question == .duration)
+        #expect(state.draft.isEmpty)
+        state.reduce(.open(.polarity))
+        state.reduce(.back)
+        #expect(state.draft.isEmpty, "the pale answers on screen are nobody's")
+    }
+
+    @Test func acceptStoresThePaleDefault() {
+        var state = SentenceState()
+        state.reduce(.accept)
+        #expect(state.draft.intensity == 1)
+        #expect(state.draft.positiveness == nil, "each default is accepted alone")
+        #expect(state.question == .polarity)
+        state.reduce(.accept)
+        #expect(state.draft.positiveness == 0)
+        #expect(state.question == .emotion)
+    }
+
+    @Test func acceptKeepsTheAnswerGiven() {
+        var state = SentenceState()
+        state.reduce(.duration(3))
+        #expect(state.question == .duration, "the answer is seen before the question leaves")
+        state.reduce(.accept)
+        #expect(state.draft.intensity == 3)
+        state.reduce(.polarity(-1))
+        state.reduce(.accept)
+        #expect(state.draft.valence == .lowlightLarge)
+    }
+
+    @Test func acceptOpensTheListOnTheLastTwo() {
+        for question in [SentenceQuestion.emotion, .domain] {
+            var state = state(at: question)
+            state.reduce(.accept)
+            #expect(state.showsAll)
+            #expect(state.question == question)
+            state.reduce(.closeAll)
+            #expect(!state.showsAll)
+        }
+    }
+
+    @Test func anAnswerBelongsToItsOwnQuestion() {
+        var state = state(at: .polarity)
+        state.reduce(.duration(3))
+        #expect(state.draft.isEmpty)
+        state.reduce(.emotion(joy))
+        state.reduce(.domain(domains[0]))
+        #expect(state.draft.isEmpty)
+    }
+
+    @Test func clearingTheMainPromotesTheSecond() {
+        var state = state(at: .emotion)
+        state.reduce(.emotion(joy))
+        state.reduce(.emotion(calm))
+        #expect(state.draft.emotionIds == [joy, calm])
+        state.reduce(.emotion(joy))
+        #expect(state.draft.emotionIds == [calm])
+        #expect(state.draft.emotionId == calm)
+    }
+
+    @Test func aThirdEmotionIsRefused() {
+        var state = state(at: .emotion)
+        [joy, calm, fear].forEach { state.reduce(.emotion($0)) }
+        #expect(state.draft.emotionIds == [joy, calm])
+    }
+
+    @Test func threeDomainsInTheOrderTapped() {
+        var state = state(at: .domain)
+        domains.reversed().forEach { state.reduce(.domain($0)) }
+        #expect(state.draft.domainIds == [domains[3], domains[2], domains[1]])
+    }
+
+    @Test func backErasesNothing() {
+        var draft = CompleteDraft()
+        draft.valence = .highlightSmall
+        draft.emotionIds = [joy, calm]
+        draft.domainIds = [domains[0]]
+        var state = state(at: .domain, draft)
+        for question in [SentenceQuestion.emotion, .polarity, .duration, .duration] {
+            state.reduce(.back)
+            #expect(state.question == question)
+            #expect(state.draft == draft)
+        }
+    }
+
+    @Test func changingAnAnswerKeepsThePicks() {
+        var draft = CompleteDraft()
+        draft.valence = .highlightSmall
+        draft.emotionIds = [joy, calm]
+        var state = state(at: .duration, draft)
+        state.reduce(.duration(3))
+        state.reduce(.accept)
+        state.reduce(.polarity(-1))
+        state.reduce(.accept)
+        #expect(state.question == .emotion)
+        #expect(state.draft.emotionIds == [joy, calm])
+    }
+
+    @Test func validatingEmotionsNeedsOneAndLeadsToTheDomains() {
+        var state = state(at: .emotion)
+        state.reduce(.validate)
+        #expect(state.question == .emotion)
+        state.reduce(.accept)
+        state.reduce(.emotion(joy))
+        state.reduce(.validate)
+        #expect(state.question == .domain)
+        #expect(!state.showsAll)
+    }
+
+    @Test func validatingTheDomainListReturnsToTheSentence() {
+        var state = state(at: .domain)
+        state.reduce(.accept)
+        state.reduce(.domain(domains[0]))
+        state.reduce(.validate)
+        #expect(state.question == .domain)
+        #expect(!state.showsAll)
+        #expect(state.draft.domainIds == [domains[0]])
+    }
+
+    @Test func reopensOnTheFirstUnansweredQuestion() {
+        var draft = CompleteDraft()
+        #expect(SentenceState(reopening: draft).question == .duration)
+        draft.positiveness = 1
+        #expect(SentenceState(reopening: draft).question == .duration, "one answered out of order does not hide it")
+        draft.intensity = 2
+        #expect(SentenceState(reopening: draft).question == .emotion)
+        draft.emotionIds = [joy]
+        #expect(SentenceState(reopening: draft).question == .domain)
+        draft.domainIds = [domains[0]]
+        #expect(SentenceState(reopening: draft).question == .domain)
+    }
+
+    @Test func threeMinusOneIsQuiet() {
+        var state = SentenceState()
+        state.reduce(.duration(3))
+        state.reduce(.accept)
+        state.reduce(.polarity(-1))
+        #expect(state.draft.valence?.quietSuccess == true)
+    }
+
+    @Test func theFormsEmotionReplacesTheMainOne() {
+        var draft = CompleteDraft()
+        draft.emotionIds = [joy, calm]
+        draft.emotionId = fear
+        #expect(draft.emotionIds == [fear, calm])
+        draft.emotionId = calm
+        #expect(draft.emotionIds == [calm], "the second becoming the main one is not there twice")
+    }
+}
+
+@Suite("Sentence swipe")
+struct SentenceSwipeTests {
+    @Test func sixtyPointsUpOrDownCount() {
+        #expect(SentenceSwipe(CGSize(width: 0, height: -60)) == .up)
+        #expect(SentenceSwipe(CGSize(width: 30, height: 61)) == .down)
+    }
+
+    @Test func aShortOrSidewaysDragDoesNothing() {
+        #expect(SentenceSwipe(CGSize(width: 0, height: -20)) == nil)
+        #expect(SentenceSwipe(CGSize(width: 0, height: 59)) == nil)
+        #expect(SentenceSwipe(CGSize(width: 90, height: -70)) == nil)
+    }
+}
+
+/// The two answers of a line, each in its colour, as the language joins them.
+@Suite("Sentence lines")
+struct SentenceLinesTests {
+    @Test func eachEmotionKeepsItsColour() {
+        let line = SentenceLines.list([("calm", .green), ("angry", .orange)])
+        #expect(String(line.characters) == ["calm", "angry"].formatted(.list(type: .and)))
+        #expect(line.runs.compactMap(\.foregroundColor) == [.green, .orange])
+    }
+
+    @Test func aFormInsideTheOtherIsNotTakenForIt() {
+        let line = SentenceLines.list([("of joy", .green), ("joy", .orange)])
+        #expect(line.runs.compactMap(\.foregroundColor) == [.green, .orange])
+    }
+
+    /// Shame's grey is too light on its own tint.
+    @Test func smallWordsReadOnTheirTint() throws {
+        let row = { (slug: String) in try #require(SentenceFixtures.emotions.first { $0.slug == slug }).palette }
+        #expect(try row("ashamed").ink == row("ashamed").shaded)
+        #expect(try row("calm").ink == row("calm").primary)
+    }
+}

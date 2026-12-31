@@ -283,12 +283,11 @@ final class KeptModel: Identifiable {
         }
         guard !isGone else { return nil }
         let words = fields.draft.words.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Not read yet: who was there is unknown, and the flow only adds.
+        // Not read yet: who was there is unknown, and the flow reads it.
         let people = card.detail == nil ? nil : card.completingContent.people
         return .pebble(CompletingContent(
             description: words.isEmpty ? nil : words, photoPath: moment.snaps.first?.storagePath,
-            hasVoice: moment.voice != nil || voice?.isKept == true,
-            secondEmotion: card.completingContent.secondEmotion, people: people))
+            hasVoice: moment.voice != nil || voice?.isKept == true, people: people))
     }
 
     private func cannotOpen() {

@@ -72,8 +72,8 @@ final class CompleteDraftStore {
     /// with them (F23). A draft that held nothing else goes.
     func forgetPeople(_ handled: Set<UUID>, momentId: UUID, ownerId: UUID) {
         guard var draft = load(momentId: momentId, ownerId: ownerId),
-              draft.soulIds.contains(where: handled.contains) else { return }
-        draft.soulIds.removeAll(where: handled.contains)
+              draft.pendingSoulIds.contains(where: handled.contains) else { return }
+        draft.pendingSoulIds.removeAll(where: handled.contains)
         save(draft, momentId: momentId, ownerId: ownerId)
     }
 
@@ -90,66 +90,58 @@ final class CompleteDraftStore {
     }
 }
 
-/// Debounced writes for one moment's flow; flushed on background and on ✕.
+/// The draft file of one moment, for as long as its flow is open. Every answer is
+/// written as it is given: a kill loses none.
 @MainActor
-final class CompleteAutosave {
-    private let store: CompleteDraftStore
-    private let momentId: UUID
-    private let debounce: Duration
-    private let ownerId: () -> UUID?
-    private var task: Task<Void, Never>?
-    private var pending: CompleteDraft?
-    /// The account the pending edit was made under, captured at `schedule()`.
-    private var pendingOwner: UUID?
+final class CompleteDraftKeeper {
+    enum Reading: Equatable {
+        /// Nobody is signed in yet: the file has not been read, so it must not be written.
+        case notYet
+        case nothing
+        case draft(CompleteDraft)
+    }
 
-    init(store: CompleteDraftStore, momentId: UUID, debounce: Duration = .milliseconds(800), ownerId: @escaping () -> UUID?) {
+    let momentId: UUID
+    private let store: CompleteDraftStore
+    private let account: () -> UUID?
+    /// Whose file was read. An answer given under one account never lands in another's.
+    private var owner: UUID?
+
+    init(store: CompleteDraftStore, momentId: UUID, account: @escaping () -> UUID?) {
         self.store = store
         self.momentId = momentId
-        self.debounce = debounce
-        self.ownerId = ownerId
+        self.account = account
     }
 
-    func schedule(_ draft: CompleteDraft) {
-        pending = draft
-        pendingOwner = ownerId()
-        task?.cancel()
-        // Holds `self` strongly on purpose: the debounce keeps the autosave
-        // alive until it fires, so a cover dismissed mid-debounce still
-        // writes its last edit.
-        task = Task {
-            try? await Task.sleep(for: self.debounce)
-            guard !Task.isCancelled else { return }
-            self.flush()
-        }
+    func read() -> Reading {
+        guard let current = account() else { return .notYet }
+        owner = current
+        return store.load(momentId: momentId, ownerId: current).map(Reading.draft) ?? .nothing
     }
 
-    func flush() {
-        task?.cancel()
-        task = nil
-        guard let draft = pending else { return }
-        let owner = pendingOwner
-        pending = nil
-        pendingOwner = nil
-        // An edit made under one account never lands in another's file.
-        guard let owner, ownerId() == owner else { return }
+    func save(_ draft: CompleteDraft) {
+        guard let owner, account() == owner else { return }
         store.save(draft, momentId: momentId, ownerId: owner)
     }
 
+    func forget(_ people: Set<UUID>) {
+        guard let owner, account() == owner else { return }
+        store.forgetPeople(people, momentId: momentId, ownerId: owner)
+    }
+
     func clear() {
-        task?.cancel()
-        task = nil
-        pending = nil
-        pendingOwner = nil
         store.clear(momentId: momentId)
     }
 }
 
-/// The file body (A3): `complete_pebble`'s key names, unset keys omitted.
+/// The file body (A3): `complete_pebble`'s key names, unset keys omitted. A file of
+/// a version that knew one emotion holds `emotion_id` instead of `emotion_ids`.
 struct CompleteDraftSnapshot: Codable, Equatable {
     let ownerId: UUID
     let momentId: UUID
     var intensity: Int?
     var positiveness: Int?
+    var emotionIds: [UUID]?
     var emotionId: UUID?
     var domainIds: [UUID]?
     var soulIds: [UUID]?
@@ -159,6 +151,7 @@ struct CompleteDraftSnapshot: Codable, Equatable {
         case intensity, positiveness
         case ownerId = "owner_id"
         case momentId = "moment_id"
+        case emotionIds = "emotion_ids"
         case emotionId = "emotion_id"
         case domainIds = "domain_ids"
         case soulIds = "soul_ids"
@@ -168,22 +161,23 @@ struct CompleteDraftSnapshot: Codable, Equatable {
     init(ownerId: UUID, momentId: UUID, draft: CompleteDraft) {
         self.ownerId = ownerId
         self.momentId = momentId
-        intensity = draft.valence?.intensity
-        positiveness = draft.valence?.positiveness
-        emotionId = draft.emotionId
+        intensity = draft.intensity
+        positiveness = draft.positiveness
+        emotionIds = draft.emotionIds.isEmpty ? nil : draft.emotionIds
         domainIds = draft.domainIds.isEmpty ? nil : draft.domainIds
-        soulIds = draft.soulIds.isEmpty ? nil : draft.soulIds
+        soulIds = draft.pendingSoulIds.isEmpty ? nil : draft.pendingSoulIds
         collectionIds = draft.collectionId.map { [$0] }
     }
 
     var draft: CompleteDraft {
         var draft = CompleteDraft()
-        if let positiveness, let intensity {
-            draft.valence = Valence.from(positiveness: positiveness, intensity: intensity)
-        }
-        draft.emotionId = emotionId
-        draft.domainIds = domainIds ?? []
-        draft.soulIds = soulIds ?? []
+        // Only what the sentence can hold: a file may be older, or damaged.
+        draft.intensity = intensity.flatMap { (1...3).contains($0) ? $0 : nil }
+        draft.positiveness = positiveness.flatMap { (-1...1).contains($0) ? $0 : nil }
+        let emotions = MomentPeople.merged(emotionIds ?? [emotionId].compactMap { $0 }, adding: [])
+        draft.emotionIds = Array(emotions.prefix(CompleteDraft.emotionCap))
+        draft.domainIds = Array(MomentPeople.merged(domainIds ?? [], adding: []).prefix(CompleteDraft.domainCap))
+        draft.pendingSoulIds = MomentPeople.merged(soulIds ?? [], adding: [])
         draft.collectionId = collectionIds?.first
         return draft
     }

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The picker as a sheet (souls spec S5): `.large` from the Life screen's More
-/// tile, `.medium` + `.large` from a kept moment, where at half height the
-/// tiles answer the usual case and the list peeks underneath. Done hands the
+/// The picker as a sheet (souls spec S5): `.medium` + `.large` from a kept
+/// moment, where at half height the tiles answer the usual case and the list
+/// peeks underneath. Done hands the
 /// selection over and waits; dragging the sheet down keeps the previous one.
 struct SoulChooserSheet: View {
     let title: LocalizedStringResource

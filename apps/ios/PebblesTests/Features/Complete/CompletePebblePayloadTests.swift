@@ -61,7 +61,7 @@ struct CompletePebblePayloadTests {
         let text = try json(payload)
         #expect(!text.contains("domain_ids"))
         #expect(!text.contains("collection_ids"))
-        #expect(text.contains("\"emotion_id\""))
+        #expect(text.contains("\"emotion_ids\""))
     }
 
     @Test("another domain set replaces the set, and leaves the collections alone")
@@ -94,7 +94,7 @@ struct CompletePebblePayloadTests {
         #expect(payload.domainIds == nil)
     }
 
-    @Test("a first completion, with no prefill, sends both keys")
+    @Test("a first completion sends its domains, and no collection key without a collection")
     func firstCompletion() throws {
         var draft = CompleteDraft()
         draft.valence = .neutralMedium
@@ -103,6 +103,6 @@ struct CompletePebblePayloadTests {
         let payload = try #require(CompletePebblePayload(momentId: moment, draft: draft))
         let text = try json(payload)
         #expect(text.contains("\"domain_ids\":["))
-        #expect(text.contains("\"collection_ids\":[]"))
+        #expect(!text.contains("collection_ids"))
     }
 }

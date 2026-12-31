@@ -15,9 +15,20 @@ struct CompleteDraftFromPebbleTests {
         #expect(draft.domainIds == pebble.domains.map(\.id))
         #expect(draft.domainIds == [MomentFixtures.uuid(MomentFixtures.domainId)])
         // The moment's, not the pebble's: an edit neither holds nor sends them.
-        #expect(draft.soulIds.isEmpty)
+        #expect(draft.pendingSoulIds.isEmpty)
         #expect(draft.collectionId == MomentFixtures.uuid(MomentFixtures.collectionId))
         #expect(draft.isComplete)
+    }
+
+    @Test("the second emotion comes too: the payload sends them whole")
+    func bothEmotions() throws {
+        let detail = try JSONDecoder().decode(MomentDetail.self, from: MomentFixtures.completedMoment)
+        var pebble = try #require(detail.pebble)
+        let calm = EmotionRef(id: UUID(), slug: "calm", name: "Calm")
+        pebble.secondaryEmotion = calm
+        let draft = CompleteDraft(from: pebble)
+        #expect(draft.emotionIds == [MomentFixtures.uuid(MomentFixtures.joyId), calm.id])
+        #expect(CompletePebblePayload(momentId: detail.id, draft: draft)?.emotionIds == draft.emotionIds)
     }
 
     @Test("a legacy pebble with no domain is not complete until one is picked")

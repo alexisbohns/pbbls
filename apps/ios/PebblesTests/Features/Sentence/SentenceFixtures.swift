@@ -13,15 +13,15 @@ enum SentenceFixtures {
         "disappointed": "😞", "discouraged": "😩", "drained": "🥱", "hopeless": "🖤"
     ]
 
-    /// Primary, secondary, light, surface, dark, shaded: the seeded palettes' shape.
+    /// Primary, secondary, light, surface, dark, shaded: the web's `CATEGORY_PALETTES`.
     private static let palettes: [String: [String]] = [
-        "joy": ["#B8860BFF", "#E8B923FF", "#FFF4D6FF", "#E8B9231A", "#5C4306FF", "#8A6508FF"],
-        "pride": ["#A6558CFF", "#D98BC0FF", "#FBE9F5FF", "#D98BC01A", "#532A46FF", "#7C4069FF"],
-        "peace": ["#3E8E7EFF", "#7CC4B5FF", "#E2F4F0FF", "#7CC4B51A", "#1F473FFF", "#2E6A5EFF"],
-        "fear": ["#6B5CA5FF", "#A79BD8FF", "#ECE8F8FF", "#A79BD81A", "#352E52FF", "#50457BFF"],
-        "anger": ["#C0503AFF", "#E88D7AFF", "#FCE7E2FF", "#E88D7A1A", "#60281DFF", "#903C2BFF"],
-        "shame": ["#77726AFF", "#B5AFA5FF", "#F0EDE8FF", "#B5AFA51A", "#3B3935FF", "#59554FFF"],
-        "sadness": ["#3F72A6FF", "#84AED6FF", "#E3EEF8FF", "#84AED61A", "#1F3953FF", "#2F557CFF"]
+        "fear": ["#7B5E99FF", "#AE91CCFF", "#F2EFF5FF", "#7B5E991A", "#19131FFF", "#56426BFF"],
+        "sadness": ["#59658AFF", "#8C98BDFF", "#EEF0F3FF", "#59658A1A", "#12141CFF", "#3E4761FF"],
+        "pride": ["#A9478AFF", "#EA91CEFF", "#F6EDF3FF", "#A9478A1A", "#220E1CFF", "#763261FF"],
+        "joy": ["#A15C08FF", "#CF8C39FF", "#FAF6EAFF", "#A15C081A", "#201202FF", "#714006FF"],
+        "peace": ["#487C5AFF", "#80BF96FF", "#EDF2EEFF", "#487C5A1A", "#0E1912FF", "#32573FFF"],
+        "anger": ["#8E4242FF", "#C17575FF", "#F4ECECFF", "#8E42421A", "#1C0D0DFF", "#632E2EFF"],
+        "shame": ["#868686FF", "#B9B9B9FF", "#F3F3F3FF", "#8686861A", "#1B1B1BFF", "#5E5E5EFF"]
     ]
 
     static func id(_ slug: String) -> UUID {

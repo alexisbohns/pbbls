@@ -20,9 +20,9 @@ struct CompleteDraftStoreTests {
     private func answered() -> CompleteDraft {
         var draft = CompleteDraft()
         draft.valence = .highlightSmall
-        draft.emotionId = UUID()
+        draft.emotionIds = [UUID(), UUID()]
         draft.domainIds = [UUID(), UUID()]
-        draft.soulIds = [UUID()]
+        draft.pendingSoulIds = [UUID()]
         return draft
     }
 
@@ -44,14 +44,14 @@ struct CompleteDraftStoreTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let owner = UUID(), moment = UUID(), saved = UUID(), waiting = UUID()
         var draft = answered()
-        draft.soulIds = [saved, waiting]
+        draft.pendingSoulIds = [saved, waiting]
         store.save(draft, momentId: moment, ownerId: owner)
         store.forgetPeople([saved], momentId: moment, ownerId: owner)
-        draft.soulIds = [waiting]
+        draft.pendingSoulIds = [waiting]
         #expect(store.load(momentId: moment, ownerId: owner) == draft)
         // A draft that held nothing else is no draft any more.
         var onlyPeople = CompleteDraft()
-        onlyPeople.soulIds = [saved]
+        onlyPeople.pendingSoulIds = [saved]
         store.save(onlyPeople, momentId: moment, ownerId: owner)
         store.forgetPeople([saved], momentId: moment, ownerId: owner)
         #expect(!FileManager.default.fileExists(atPath: file(dir, moment).path))
@@ -89,8 +89,65 @@ struct CompleteDraftStoreTests {
         let data = try Data(contentsOf: file(dir, moment))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(json.keys) == [
-            "owner_id", "moment_id", "intensity", "positiveness", "emotion_id", "domain_ids", "soul_ids"
+            "owner_id", "moment_id", "intensity", "positiveness", "emotion_ids", "domain_ids", "soul_ids"
         ])
+    }
+
+    /// Writes `body` as the moment's file, and reads it back.
+    private func read(_ body: String, _ store: CompleteDraftStore, _ dir: URL, moment: UUID,
+                      owner: UUID) throws -> CompleteDraft? {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let head = #""owner_id":"\#(owner.uuidString)","moment_id":"\#(moment.uuidString)""#
+        try Data("{\(head),\(body)}".utf8).write(to: file(dir, moment))
+        return store.load(momentId: moment, ownerId: owner)
+    }
+
+    private func list(_ ids: [UUID]) -> String {
+        "[" + ids.map { "\"\($0.uuidString)\"" }.joined(separator: ",") + "]"
+    }
+
+    @Test("a file of the previous version gives back its one emotion and its people")
+    func previousVersion() throws {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), moment = UUID(), joy = UUID(), ana = UUID()
+        let body = #""intensity":2,"positiveness":1,"emotion_id":"\#(joy.uuidString)","soul_ids":\#(list([ana]))"#
+        let draft = try #require(try read(body, store, dir, moment: moment, owner: owner))
+        #expect(draft.emotionIds == [joy])
+        #expect(draft.pendingSoulIds == [ana])
+        #expect(draft.valence == .highlightMedium)
+    }
+
+    @Test("a file with more than the sentence holds is cut, each emotion once")
+    func tooMany() throws {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), moment = UUID(), ids = (0..<4).map { _ in UUID() }
+        let body = #""emotion_ids":\#(list([ids[0], ids[0], ids[1], ids[2]])),"domain_ids":\#(list(ids))"#
+        let draft = try #require(try read(body, store, dir, moment: moment, owner: owner))
+        #expect(draft.emotionIds == [ids[0], ids[1]])
+        #expect(draft.domainIds == Array(ids.prefix(3)))
+    }
+
+    @Test("a polarity outside the scale is no answer")
+    func offScale() throws {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let draft = try read(#""intensity":2,"positiveness":7"#, store, dir, moment: UUID(), owner: UUID())
+        #expect(draft?.intensity == 2)
+        #expect(draft?.positiveness == nil)
+    }
+
+    @Test("a polarity alone survives in the file")
+    func polarityAloneSurvivesADraft() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), moment = UUID()
+        var draft = CompleteDraft()
+        draft.positiveness = -1
+        store.save(draft, momentId: moment, ownerId: owner)
+        #expect(store.load(momentId: moment, ownerId: owner)?.positiveness == -1)
+        #expect(store.load(momentId: moment, ownerId: owner)?.intensity == nil)
     }
 
     @Test("an empty draft clears; clear(momentId:) and clearAll scope correctly")
@@ -119,43 +176,26 @@ struct CompleteDraftStoreTests {
         #expect(store.load(momentId: moment, ownerId: UUID()) == nil)
     }
 
-    @Test("autosave debounces, flush writes at once, clear drops the pending write")
-    func autosave() async throws {
-        let (store, dir) = store()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let owner = UUID(), moment = UUID()
-        let autosave = CompleteAutosave(store: store, momentId: moment, debounce: .milliseconds(20), ownerId: { owner })
-        autosave.schedule(answered())
-        #expect(store.load(momentId: moment, ownerId: owner) == nil)
-        // Poll rather than sleep a fixed beat: the main actor may be busy.
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !FileManager.default.fileExists(atPath: file(dir, moment).path), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(store.load(momentId: moment, ownerId: owner) != nil)
-
-        let other = UUID()
-        let second = CompleteAutosave(store: store, momentId: other, debounce: .seconds(10), ownerId: { owner })
-        second.schedule(answered())
-        second.flush()
-        #expect(store.load(momentId: other, ownerId: owner) != nil)
-        second.schedule(answered())
-        second.clear()
-        #expect(store.load(momentId: other, ownerId: owner) == nil)
-    }
-
-    @Test("an edit scheduled under one account is dropped if the account changes before the write")
+    @Test("an answer given under one account never lands in another's file")
     func ownerSwitch() {
         let (store, dir) = store()
         defer { try? FileManager.default.removeItem(at: dir) }
         let ownerA = UUID(), ownerB = UUID(), moment = UUID()
-        let owner = OwnerBox(ownerA)
-        let autosave = CompleteAutosave(store: store, momentId: moment, debounce: .seconds(10), ownerId: { owner.id })
-        autosave.schedule(answered())
-        owner.id = ownerB
-        autosave.flush()
+        let owner = OwnerBox(nil)
+        let keeper = CompleteDraftKeeper(store: store, momentId: moment, account: { owner.id })
+        #expect(keeper.read() == .notYet)
+        keeper.save(answered())
         #expect(!FileManager.default.fileExists(atPath: file(dir, moment).path))
-        #expect(store.load(momentId: moment, ownerId: ownerA) == nil)
-        #expect(store.load(momentId: moment, ownerId: ownerB) == nil)
+        owner.id = ownerA
+        #expect(keeper.read() == .nothing)
+        owner.id = ownerB
+        keeper.save(answered())
+        #expect(!FileManager.default.fileExists(atPath: file(dir, moment).path))
+        owner.id = ownerA
+        let draft = answered()
+        keeper.save(draft)
+        #expect(keeper.read() == .draft(draft))
+        keeper.clear()
+        #expect(keeper.read() == .nothing)
     }
 }
