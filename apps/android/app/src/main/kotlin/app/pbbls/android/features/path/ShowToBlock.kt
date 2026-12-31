@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,9 +68,11 @@ internal fun ShowToAnnounced(
     line: ShowToLine,
     isAudienceUnsure: Boolean,
     failures: Int,
+    @StringRes saidBySheet: Int?,
 ) {
     AnnouncedFailures(
-        failure(R.string.sharing_unchecked.takeIf { isAudienceUnsure }, failures),
+        // The sharing sheet may have said the same sentence of the same save.
+        failure(R.string.sharing_unchecked.takeIf { isAudienceUnsure }, failures, saidOver = saidBySheet),
         line.refused?.let { Failure(it, failures) },
         line.gone?.let { Failure(it, failures) },
         line.problem?.let { Failure(it, failures) },

@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
@@ -414,6 +415,7 @@ fun PebbleDetailScreen(
         showTo = showTo,
         showToActions = ShowToActions(onShow = showing::show, onNo = showing::decline, onRetry = showing::retry),
         isCovered = isCovered,
+        saidBySheet = sharingSheet?.errorRes,
         onEditMoment = editMoment,
         onEditPebble = editPebble,
         onChangeCard = { viewModel.openCardChoice(ratio) },
@@ -596,6 +598,8 @@ internal fun PebbleDetailContent(
     showToActions: ShowToActions = ShowToActions(),
     /** A sheet or a dialog is over the page: no question is asked behind. */
     isCovered: Boolean = false,
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -629,7 +633,7 @@ internal fun PebbleDetailContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        ShowToAnnounced(asked, isAudienceUnsure = content?.isAudienceUnsure == true, failures = showTo.failures)
+        ShowToAnnounced(asked, isAudienceUnsure = content?.isAudienceUnsure == true, failures = showTo.failures, saidBySheet)
         val locale = LocalConfiguration.current.locales[0]
         // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
         // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.

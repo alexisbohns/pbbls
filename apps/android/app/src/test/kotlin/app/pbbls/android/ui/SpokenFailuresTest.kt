@@ -30,6 +30,8 @@ import app.pbbls.android.features.path.EditMomentUiState
 import app.pbbls.android.features.path.EditPebbleActions
 import app.pbbls.android.features.path.EditPebbleContent
 import app.pbbls.android.features.path.EditPebbleUiState
+import app.pbbls.android.features.path.PebbleDetailContent
+import app.pbbls.android.features.path.PebbleDetailUiState
 import app.pbbls.android.features.path.capture.AtOnce
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
@@ -56,6 +58,7 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheetContent
 import app.pbbls.android.features.path.sharing.SharingState
+import app.pbbls.android.features.path.sharing.ShowToState
 import app.pbbls.android.features.path.voice.VoiceListeningSheetContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PageWindow
@@ -553,6 +556,54 @@ class SpokenFailuresTest {
             words to listOf(str(R.string.moment_error_empty)),
             words.copy(flow = words.flow.copy(errorRes = R.string.moment_error_empty, failures = 2)) to emptyList(),
             words to emptyList(),
+        )
+    }
+
+    // ---- The opened page ----
+
+    /** An opened moment, whom it asks about, and what is over it. */
+    private data class Opened(
+        val showTo: ShowToState = ShowToState(),
+        val isUnsure: Boolean = false,
+        val hasSheet: Boolean = false,
+        val isKeyboardUp: Boolean = false,
+        val saidBySheet: Int? = null,
+    )
+
+    private val openedPage: @Composable (Opened) -> Unit = {
+        PageWindow(isFocused = !it.hasSheet) {
+            PebbleDetailContent(
+                uiState = PebbleDetailUiState.Content(kept.detail, isAudienceUnsure = it.isUnsure),
+                palette = null,
+                families = null,
+                onEditMoment = {},
+                onEditPebble = {},
+                onDelete = {},
+                onRetry = {},
+                ratio = null,
+                soulsById = emptyMap(),
+                domains = emptyList(),
+                showBack = true,
+                onBack = {},
+                showTo = it.showTo,
+                isCovered = it.hasSheet || it.isKeyboardUp,
+                saidBySheet = it.saidBySheet,
+                drawing = { null },
+            )
+        }
+    }
+
+    @Test
+    fun `what the sharing sheet said of an unanswered save the opened page does not repeat`() {
+        assertSaid(
+            openedPage,
+            Opened(hasSheet = true) to emptyList(),
+            Opened(isUnsure = true, hasSheet = true, saidBySheet = R.string.sharing_unchecked) to emptyList(),
+            Opened(isUnsure = true) to emptyList(),
+            Opened(hasSheet = true) to emptyList(),
+            // The sheet had other words for it.
+            Opened(isUnsure = true, hasSheet = true, saidBySheet = R.string.sharing_error_person_gone) to emptyList(),
+            Opened(isUnsure = true) to listOf(str(R.string.sharing_unchecked)),
         )
     }
 }
