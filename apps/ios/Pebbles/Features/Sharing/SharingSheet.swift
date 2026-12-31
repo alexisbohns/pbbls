@@ -143,7 +143,7 @@ struct SharingChoicesList: View {
             Section {
                 ForEach(Array(MomentAudience.allCases.enumerated()), id: \.element) { index, level in
                     SharingChoiceRow(title: level.label, glyph: level.glyph,
-                                     detail: level == .people ? model.selectedNames : nil,
+                                     detail: detail(of: level),
                                      isSelected: model.level == level, opens: level == .people) {
                         model.choose(level)
                         if level == .people { onPeople() }
@@ -156,6 +156,14 @@ struct SharingChoicesList: View {
         }
         .pebblesList()
         .disabled(model.isSaving)
+    }
+
+    private func detail(of level: MomentAudience) -> String? {
+        switch level {
+        case .people: model.selectedNames
+        case .public: String(localized: "Anyone with the link")
+        case .secret, .connections: nil
+        }
     }
 }
 

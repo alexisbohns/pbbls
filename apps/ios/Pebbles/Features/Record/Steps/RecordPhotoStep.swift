@@ -1,20 +1,17 @@
 import PhotosUI
 import SwiftUI
 
-/// Step 0 — the picture the flow starts from (D2).
+/// The start page's pictures (F1), edge to edge.
 ///
-/// The library *is* the step: an inline `PhotosPicker` (iOS 17) renders the
+/// The library *is* the page: an inline `PhotosPicker` (iOS 17) renders the
 /// system picker in place, so the user's own photos are the first thing on
 /// screen instead of a tile standing in for them. It still runs out of
 /// process — the app asks for no photo-library authorization and sees nothing
 /// but the one image that gets tapped.
 ///
-/// Auto-advances on pick (D3): `CaptureFlowView` moves to the moment page a
-/// beat after the thumbnail lands, and the page shows the upload's state. The
-/// controls above the grid ("Just write", the camera) are the scaffold's
-/// fixed slot, owned by the flow. Changing your mind is "Change photo" on the
-/// page, which comes back here — a second pick swaps the snap and the
-/// coordinator takes the replaced one's bytes with it.
+/// Auto-advances on pick: `CaptureFlowView` moves to the moment page a beat
+/// after the photo lands, whole. Coming back here and picking again swaps the
+/// photo, and the coordinator takes the replaced one's bytes with it.
 struct RecordPhotoStep: View {
     /// The picker's selection. Owned by `CaptureFlowView` so it survives
     /// stepping away and back, and so loading the bytes stays with the
@@ -35,6 +32,52 @@ struct RecordPhotoStep: View {
         .photosPickerAccessoryVisibility(.visible, edges: .top)
         .photosPickerAccessoryVisibility(.hidden, edges: .bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: Spacing.xxl, style: .continuous))
+    }
+}
+
+/// The start page: its heading, the pictures, and the ways past them.
+struct RecordStartPage<Pictures: View>: View {
+    let onJustWrite: () -> Void
+    let onCamera: () -> Void
+    let onVoice: () -> Void
+    @ViewBuilder let pictures: () -> Pictures
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Text("Start with a picture")
+                .pebblesFont(.title)
+                .foregroundStyle(Color.pebbles.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Spacing.lg)
+                .accessibilityAddTraits(.isHeader)
+            pictures()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            RecordBottomBar {
+                RecordPhotoControls(onJustWrite: onJustWrite, onCamera: onCamera, onVoice: onVoice)
+            }
+        }
+    }
+}
+
+/// The bar both pages end on: a line, and a slightly darker ground to the edge.
+struct RecordBottomBar<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, Spacing.lg)
+            .padding(.top, Spacing.md)
+            .padding(.bottom, Spacing.sm)
+            .frame(maxWidth: .infinity)
+            .background {
+                Color.pebbles.surfaceContainerLow
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(Color.pebbles.outlineVariant).frame(height: 1)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+            }
     }
 }

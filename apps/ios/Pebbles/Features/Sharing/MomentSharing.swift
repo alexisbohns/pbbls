@@ -8,12 +8,14 @@ enum MomentAudience: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 
     /// The choice's name. `private` and `secret` never appear in the interface.
+    /// "Only you" has its own key: the sheet's locked rows use the same English
+    /// words, and other ones in French.
     var label: LocalizedStringResource {
         switch self {
-        case .secret: return "Only me"
+        case .secret: return LocalizedStringResource("audience.secret", defaultValue: "Only you")
         case .people: return "Some people"
         case .connections: return "My connections"
-        case .public: return "Anyone with the link"
+        case .public: return "Public"
         }
     }
 
@@ -26,7 +28,7 @@ enum MomentAudience: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The levels at which someone else can see a photo: all but Only me.
+    /// The levels at which someone else can see a photo: all but Only you.
     var canCarryPhoto: Bool { self != .secret }
 }
 
@@ -43,7 +45,7 @@ struct MomentSharing: Hashable {
     static let onlyMe = MomentSharing(level: .secret)
 
     /// `people` with nobody left (their connections were removed) is read by
-    /// nobody, so it is Only me here.
+    /// nobody, so it is Only you here.
     init(level: MomentAudience, connectionIds: Set<UUID> = [], photosShared: Bool = false) {
         let effective: MomentAudience = level == .people && connectionIds.isEmpty ? .secret : level
         self.level = effective
@@ -53,7 +55,7 @@ struct MomentSharing: Hashable {
 
     var isShared: Bool { level != .secret }
 
-    /// "Only me", "Léa and Tom", "My connections"… Names come from the caller's
+    /// "Only you", "Léa and Tom", "My connections"… Names come from the caller's
     /// connections; until they are known, "Some people".
     func summary(connections: [Connection], locale: Locale = SpineStrings.appLocale) -> String {
         let names = connections.filter { connectionIds.contains($0.id) }.map(\.displayName)
@@ -69,7 +71,10 @@ struct MomentSharing: Hashable {
 }
 
 extension Connection {
-    var displayName: String { peer.displayName ?? String(localized: "Someone") }
+    var displayName: String {
+        let name = peer.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? String(localized: "Someone") : name
+    }
 }
 
 /// `set_moment_audience`'s arguments. `p_connection_ids` is sent for `people`

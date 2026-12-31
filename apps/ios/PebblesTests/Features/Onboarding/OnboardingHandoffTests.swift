@@ -117,13 +117,8 @@ struct OnboardingHandoffTests {
         #expect(CaptureStep.moment.title(prompt: prompt).key == "What was hard today?")
     }
 
-    @Test func thePromptLeavesThePhotoStepAlone() {
+    @Test func thePromptLeavesTheStartPageAlone() {
         let prompt = OnboardingHandoffNote(userId: "u", reason: .hardSeason).prompt
-        #expect(CaptureStep.photo.title(prompt: prompt).key == CaptureStep.photo.title.key)
-    }
-
-    @Test(arguments: CaptureStep.allCases)
-    func withoutAPromptEveryTitleIsItsOwn(step: CaptureStep) {
-        #expect(step.title(prompt: nil).key == step.title.key)
+        #expect(CaptureStep.photo.title(prompt: prompt).key == CaptureStep.photo.title(prompt: nil).key)
     }
 }

@@ -101,7 +101,7 @@ struct PathView: View {
             }
             .fullScreenCover(isPresented: $isPresentingCapture) {
                 // Fired after the save and again after a chained completion.
-                CaptureFlowView(onMomentChanged: { momentId in
+                CaptureFlowView(entry: .start, onMomentChanged: { momentId in
                     revision.bump(from: .path)
                     Task { await stats.refresh() }
                     reload(focusing: momentId)

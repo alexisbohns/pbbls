@@ -4,6 +4,57 @@
     "" : {
 
     },
+    "%@ will see the name and date. Not your voice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will see the name and date. Not your voice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verra le nom et la date. Pas ta voix."
+          }
+        }
+      }
+    },
+    "%@ won't hear your voice. Without a name or words, there would be nothing to see." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ won't hear your voice. Without a name or words, there would be nothing to see."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'entendra pas ta voix. Sans nom ni mots, il n'y aurait rien à voir."
+          }
+        }
+      }
+    },
+    "%@. Change who is picked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Change who is picked"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Changer les personnes choisies"
+          }
+        }
+      }
+    },
     "A drawing can wait" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34,22 +85,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quelques fois par semaine"
-          }
-        }
-      }
-    },
-    "A few words" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A few words"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelques mots"
           }
         }
       }
@@ -190,22 +225,6 @@
         }
       }
     },
-    "Add a note" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add a note"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter une note"
-          }
-        }
-      }
-    },
     "Add a voice" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -307,6 +326,23 @@
         }
       }
     },
+    "And the photo?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "And the photo?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et la photo ?"
+          }
+        }
+      }
+    },
     "Anyone with the link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -320,6 +356,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toute personne ayant le lien"
+          }
+        }
+      }
+    },
+    "audience.secret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour toi seulement"
           }
         }
       }
@@ -797,6 +850,23 @@
         }
       }
     },
+    "Crop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadrer"
+          }
+        }
+      }
+    },
     "Done · %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -925,6 +995,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour les prochains moments que tu partages. Ceux déjà partagés ne changent pas."
+          }
+        }
+      }
+    },
+    "from the photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from the photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d'après la photo"
           }
         }
       }
@@ -1599,6 +1686,40 @@
         }
       }
     },
+    "New moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau moment"
+          }
+        }
+      }
+    },
+    "No" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non"
+          }
+        }
+      }
+    },
     "No rhythm at all. Also fine." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1662,6 +1783,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun sujet trouvé sur cette photo."
+          }
+        }
+      }
+    },
+    "Nobody will hear your voice. Without a name or words, there would be nothing to see." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody will hear your voice. Without a name or words, there would be nothing to see."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne n'entendra ta voix. Sans nom ni mots, il n'y aurait rien à voir."
           }
         }
       }
@@ -1815,23 +1953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un interrupteur pour chaque chose que tu acceptes."
-          }
-        }
-      }
-    },
-    "Only me" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only me"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moi seulement"
           }
         }
       }
@@ -2175,18 +2296,19 @@
         }
       }
     },
-    "Quick moment" : {
+    "Public" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick moment"
+            "value" : "Public"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moment rapide"
+            "value" : "Public"
           }
         }
       }
@@ -2735,6 +2857,23 @@
         }
       }
     },
+    "Someone you picked is no longer a connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone you picked is no longer a connection."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une personne choisie n'est plus en connexion avec toi."
+          }
+        }
+      }
+    },
     "soul.link.action" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2918,6 +3057,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La photo reste privée."
+          }
+        }
+      }
+    },
+    "The photo too?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo too?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo aussi ?"
           }
         }
       }
@@ -3359,6 +3515,23 @@
         }
       }
     },
+    "What do you call it?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What do you call it?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu l'appelles comment ?"
+          }
+        }
+      }
+    },
     "What do you want to remember from today?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3495,6 +3668,23 @@
         }
       }
     },
+    "Who sees it: %@. Change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who sees it: %@. Change"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui le voit : %@. Changer"
+          }
+        }
+      }
+    },
     "Who were you with today?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3542,6 +3732,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En bouclant la fin de semaine"
+          }
+        }
+      }
+    },
+    "Yes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oui"
           }
         }
       }
@@ -3665,6 +3872,40 @@
         }
       }
     },
+    "Your moment is kept, but we couldn't check who can see it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your moment is kept, but we couldn't check who can see it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton moment est gardé, mais on n'a pas pu vérifier qui le voit."
+          }
+        }
+      }
+    },
+    "Your moment is kept, for you only. Nobody you picked is still connected with you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your moment is kept, for you only. Nobody you picked is still connected with you."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton moment est gardé, pour toi seulement. Aucune personne choisie n'est plus en connexion avec toi."
+          }
+        }
+      }
+    },
     "Your moment is saved, but its photo couldn't be shared." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3678,6 +3919,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ton moment est enregistré, mais sa photo n'a pas pu être partagée."
+          }
+        }
+      }
+    },
+    "Your pebble, voices and cards stay yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pebble, voices and cards stay yours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton galet, tes voix et tes cartes restent à toi."
           }
         }
       }
@@ -4044,23 +4302,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+1 karma"
-          }
-        }
-      }
-    },
-    "+1 karma as a pebble" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+1 karma as a pebble"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+1 karma en galet"
           }
         }
       }
@@ -5529,23 +5770,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cassette"
-          }
-        }
-      }
-    },
-    "Change photo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change photo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changer la photo"
           }
         }
       }
@@ -8372,23 +8596,6 @@
         }
       }
     },
-    "From your photo · %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From your photo · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D’après ta photo · %@"
-          }
-        }
-      }
-    },
     "Get a new link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11018,23 +11225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rejoindre la communauté"
-          }
-        }
-      }
-    },
-    "Just save" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just save"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Juste enregistrer"
           }
         }
       }
@@ -15669,23 +15859,6 @@
         }
       }
     },
-    "Pick one, or write it from memory." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick one, or write it from memory."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisis-en une, ou écris de mémoire."
-          }
-        }
-      }
-    },
     "Please sign in again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16412,23 +16585,6 @@
         }
       }
     },
-    "Save moment" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save moment"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Garder le moment"
-          }
-        }
-      }
-    },
     "Saved" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16839,7 +16995,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Commence par une photo"
+            "value" : "Commence par une image"
           }
         }
       }
@@ -17756,7 +17912,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Que s’est-il passé ?"
+            "value" : "Qu'est-ce qui s'est passé ?"
           }
         }
       }

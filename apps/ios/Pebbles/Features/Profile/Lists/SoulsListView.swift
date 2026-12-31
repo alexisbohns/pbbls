@@ -54,11 +54,11 @@ struct SoulsListView: View {
                 }
             }
             .task { await load() }
-            .sheet(isPresented: $quickMoment) {
-                CaptureFlowView(onMomentChanged: { _ in
+            .fullScreenCover(isPresented: $quickMoment) {
+                CaptureFlowView(entry: .moment(prompt: nil), onMomentChanged: { _ in
                     revision.bump(from: .people)
                     Task { await load() }
-                }, startsAtMomentPage: true)
+                })
             }
             .sheet(item: $asking) { detail in
                 WhoWasThereSheet(detail: detail, onSaved: { _ in

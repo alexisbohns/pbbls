@@ -90,7 +90,7 @@ struct MomentsService {
     /// This user's own moments with this name at this second, still at Me, with
     /// neither voice nor pebble, newest first. Filtered by owner here, whatever
     /// the view lets the caller read. The rest is the server's to check:
-    /// `MomentDetail` reads `people` with nobody left as Only me, a voice it does
+    /// `MomentDetail` reads `people` with nobody left as Only you, a voice it does
     /// not understand as none, and one pebble it cannot read fails the whole list.
     func moments(named name: String, at happenedAt: Date, ownedBy userId: UUID) async throws -> [MomentDetail] {
         try await requireSession()
@@ -205,7 +205,7 @@ struct MomentsService {
             .from("profiles").update(["default_share_photos": answer]).eq("user_id", value: userId).execute()
     }
 
-    /// The pebble only; the moment stays, as a blank stone, and goes back to Only me.
+    /// The pebble only; the moment stays, as a blank stone, and goes back to Only you.
     func deletePebble(id: UUID) async throws {
         try await client.rpc("delete_pebble", params: ["p_pebble_id": id.uuidString.lowercased()]).execute()
     }

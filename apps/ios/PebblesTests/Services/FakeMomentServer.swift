@@ -39,6 +39,37 @@ final class FakeMomentServer {
             })
     }
 
+    // MARK: Who sees it
+
+    private(set) var shares: [(id: UUID, sharing: MomentSharing)] = []
+    /// One per share, in order; an empty queue answers.
+    var shareFaults: [Fault?] = []
+    /// The caller's connections: a share naming anyone else is refused whole.
+    var connections: [UUID] = []
+
+    /// The flow of one moment page, with its own `KeepOnce`.
+    func flow() -> KeepFlow {
+        let once = KeepOnce(store: store)
+        return KeepFlow(store: KeepFlow.Store(
+            save: { try await once.save($0) },
+            share: { try self.share($0, $1) },
+            connections: {
+                try self.read("connections")
+                return self.connections
+            }))
+    }
+
+    private func share(_ id: UUID, _ sharing: MomentSharing) throws {
+        shares.append((id, sharing))
+        let fault = shareFaults.isEmpty ? nil : shareFaults.removeFirst()
+        if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
+        if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }
+        guard sharing.connectionIds.isSubset(of: connections) else {
+            throw PostgrestError(code: "P0002", message: "connection_not_found")
+        }
+        if case .lostAnswer = fault { throw URLError(.networkConnectionLost) }
+    }
+
     private func read(_ lookup: String) throws {
         lookups.append(lookup)
         if readsFail { throw URLError(.notConnectedToInternet) }

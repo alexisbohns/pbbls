@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Who can see the moment, as the opened page's row says it.
 struct SharingLine {
-    /// "Only me", "Léa and Tom", "My connections"…
+    /// "Only you", "Léa and Tom", "My connections"…
     let label: String
     let level: MomentAudience
     /// The moment is shared and its photo is not.

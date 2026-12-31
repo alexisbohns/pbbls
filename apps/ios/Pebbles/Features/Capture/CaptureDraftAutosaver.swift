@@ -5,11 +5,6 @@ import Foundation
 /// and again after a discard or a successful save: both clear the file, and a
 /// late `onChange` (the coordinator nils its snap before its own await) must
 /// not write the discarded page back.
-///
-/// Parked (`park()`): the quick sheet opened over a stored draft that holds a
-/// voice, which that sheet can neither show nor keep. It leaves the draft as
-/// it is, for the full flow to restore: a parked autosaver never writes and
-/// never clears the file, for the whole life of that sheet.
 @MainActor
 final class CaptureDraftAutosaver {
     private let store: CaptureDraftStore
@@ -21,8 +16,6 @@ final class CaptureDraftAutosaver {
     private var pendingOwner: UUID?
 
     var enabled = false
-    /// Set once by `park()`, never unset: `enabled` does not reach a parked autosaver.
-    private(set) var isParked = false
 
     init(store: CaptureDraftStore, debounce: Duration = .milliseconds(800), ownerId: @escaping () -> UUID?) {
         self.store = store
@@ -58,25 +51,8 @@ final class CaptureDraftAutosaver {
         }
     }
 
-    /// Whether a surface must leave the stored draft alone (I-2): the quick
-    /// sheet facing a draft that carries a voice. It does not restore it, and
-    /// its own save or cancel must not consume it, or the recording would be
-    /// lost without the user ever seeing it. The full flow restores everything.
-    static func parksDraft(isQuickSheet: Bool, saved: CaptureDraftSnapshot.Saved?) -> Bool {
-        isQuickSheet && saved?.voice != nil
-    }
-
-    /// Leave the stored draft as it is, for good: no write, no clear.
-    func park() {
-        isParked = true
-        task?.cancel()
-        task = nil
-        pending = nil
-        pendingOwner = nil
-    }
-
     func schedule(_ saved: CaptureDraftSnapshot.Saved) {
-        guard enabled, !isParked else { return }
+        guard enabled else { return }
         pending = saved
         pendingOwner = ownerId()
         task?.cancel()
@@ -93,7 +69,7 @@ final class CaptureDraftAutosaver {
     func flush() {
         task?.cancel()
         task = nil
-        guard enabled, !isParked, let saved = pending else { return }
+        guard enabled, let saved = pending else { return }
         let owner = pendingOwner
         pending = nil
         pendingOwner = nil
@@ -102,15 +78,13 @@ final class CaptureDraftAutosaver {
         store.save(saved, ownerId: owner)
     }
 
-    /// Stops the autosave for good (until re-enabled) and deletes the file,
-    /// unless parked: the file is then another surface's draft, kept as is.
+    /// Stops the autosave for good (until re-enabled) and deletes the file.
     func clear() {
         enabled = false
         task?.cancel()
         task = nil
         pending = nil
         pendingOwner = nil
-        guard !isParked else { return }
         if let owner = ownerId() { store.clear(ownerId: owner) }
     }
 }

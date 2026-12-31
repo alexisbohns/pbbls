@@ -104,6 +104,38 @@ struct CaptureFlowModelTests {
         #expect(model.draft.happenedAt == exif)
     }
 
+    @Test("another photo without a date, or none, keeps the date and no longer credits the photo")
+    func photoGone() {
+        let (model, _) = model()
+        let exif = Date(timeIntervalSince1970: 1_700_000_000)
+        model.applyCaptureDate(exif)
+        model.applyCaptureDate(nil)
+        #expect(model.draft.happenedAt == exif)
+        #expect(model.whenSource == .now)
+    }
+
+    @Test("words alone are something to keep, and not enough to save")
+    func wordsAlone() {
+        let (model, _) = model()
+        #expect(!model.hasSomethingEntered)
+        model.setDescription("  \n")
+        #expect(!model.hasSomethingEntered)
+        model.setDescription("By the canal")
+        #expect(model.hasSomethingEntered && !model.canSave)
+        model.setDescription("")
+        model.hasVoice = true
+        #expect(model.hasSomethingEntered && model.canSave)
+    }
+
+    @Test("a save that did not start leaves the page as it was")
+    func notStarted() {
+        let (model, recorder) = model()
+        model.beginSaving()
+        model.stopSaving()
+        #expect(!model.isSaving && model.saveError == nil)
+        #expect(recorder.taps.isEmpty)
+    }
+
     @Test("a date the user set is never overridden by the photo's")
     func editedDateWins() {
         let (model, _) = model()

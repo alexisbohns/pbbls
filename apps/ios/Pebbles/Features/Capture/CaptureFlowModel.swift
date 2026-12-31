@@ -35,8 +35,8 @@ final class CaptureFlowModel {
 
     private let haptic: @MainActor (TapHaptic) -> Void
 
-    /// `startingAt: .moment` is the quick moment (D13): the page without the
-    /// photo screen. A restored draft lands on the page either way.
+    /// `startingAt: .moment` is the quick moment: the page without the start
+    /// page. A restored draft lands on the page either way.
     init(haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
          startingAt step: CaptureStep = .photo) {
         self.haptic = haptic
@@ -45,6 +45,9 @@ final class CaptureFlowModel {
 
     /// D3: a moment needs a name, a photo or a voice.
     var canSave: Bool { hasSnap || hasVoice || MomentName.display(draft.name) != nil }
+
+    /// Closing asks first. Words count, though they cannot be kept alone.
+    var hasSomethingEntered: Bool { canSave || !draft.description.allSatisfy(\.isWhitespace) }
 
     func advance() {
         guard let next = step.next else { return }
@@ -84,9 +87,14 @@ final class CaptureFlowModel {
     }
 
     /// Seeds when from the picked photo's EXIF date, unless the user already
-    /// set it.
+    /// set it. Nil is another photo without a date, or none: the date stays,
+    /// and is no longer said to come from the photo.
     func applyCaptureDate(_ date: Date?) {
-        guard let date, !hasEditedDate else { return }
+        guard !hasEditedDate else { return }
+        guard let date else {
+            seededFromPhoto = false
+            return
+        }
         seededFromPhoto = true
         draft.happenedAt = date
     }
@@ -95,6 +103,9 @@ final class CaptureFlowModel {
         isSaving = true
         saveError = nil
     }
+
+    /// Nothing was sent, because another save still runs: not a failure.
+    func stopSaving() { isSaving = false }
 
     func succeed() {
         haptic(.success)
