@@ -128,8 +128,6 @@ data class CaptureFlowUiState(
     /** False on a phone without a microphone. */
     val offersVoice: Boolean = false,
     val isCloseConfirmPresented: Boolean = false,
-    /** The close dialog offers Save moment only when the moment is savable now (R2). */
-    val closeOffersSave: Boolean = false,
     /**
      * Home's New pebble (#1383 D7): the page's one save is "Save & make it a pebble", which
      * chains into Complete, and "Just save" is not offered (iOS `chainsComplete`).
@@ -173,6 +171,15 @@ data class CaptureFlowUiState(
                 } else {
                     flow.canSave && snapBlockedMessageRes == null && voiceBlockedMessageRes == null
                 }
+
+    /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
+    val closeOffersSave: Boolean get() = canSaveNow
+
+    /**
+     * "Save & make it a pebble" cannot say who will see the moment, so it only keeps for the person. On Home's chain the
+     * one button names them and goes on to Complete.
+     */
+    val offersPebble: Boolean get() = !chainsComplete && choice.pick.isMe
 }
 
 /**
@@ -768,6 +775,8 @@ class CaptureFlowViewModel
         /** The one button: keep the moment, then show it to who it names. Once it is kept, only the second half is left. */
         fun save(thenComplete: Boolean) {
             if (voiceForm.isSheetOpen || leaveIfKeptMeanwhile()) return
+            // The way to a pebble that names nobody shows nobody the moment, whatever the screen still draws.
+            if (thenComplete && !_uiState.value.chainsComplete && !choice.state.value.pick.isMe) return
             if (model.state.value.isKept) {
                 shareKept(thenComplete)
                 return
@@ -936,7 +945,7 @@ class CaptureFlowViewModel
 
         /**
          * Asks only when there is something to lose (R2): "Keep this moment?"
-         * with Save moment (when savable and the photo is not blocking),
+         * with the bar's own button, who will see the moment included (when that one can be pressed),
          * Discard and Keep going.
          */
         fun onCloseRequested() {
@@ -949,8 +958,8 @@ class CaptureFlowViewModel
             if (state.isFrozen) return
             if (state.hasInput || isPicking || cropGate.isActive) {
                 tellChoice(state)
-                val offersSave = state.canSave && blockedBySnap() == null && voiceForm.block == null && choice.state.value.isReady
-                _uiState.update { it.copy(isCloseConfirmPresented = true, closeOffersSave = offersSave) }
+                // Now, and not when the collectors run: the dialog's button names what is picked.
+                _uiState.update { it.copy(flow = state, choice = choice.state.value, isCloseConfirmPresented = true) }
             } else {
                 discardAndClose()
             }

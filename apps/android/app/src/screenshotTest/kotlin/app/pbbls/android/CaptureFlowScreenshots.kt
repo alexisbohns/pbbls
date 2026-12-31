@@ -93,7 +93,6 @@ private fun CapturePreview(
     @StringRes errorRes: Int? = null,
     @StringRes blockedRes: Int? = null,
     closeConfirm: Boolean = false,
-    closeOffersSave: Boolean = false,
     chainsComplete: Boolean = false,
     cameraAvailable: Boolean = false,
     isPicking: Boolean = false,
@@ -123,7 +122,6 @@ private fun CapturePreview(
                 snap = snap,
                 snapBlockedMessageRes = blockedRes,
                 isCloseConfirmPresented = closeConfirm,
-                closeOffersSave = closeOffersSave,
                 chainsComplete = chainsComplete,
                 cameraAvailable = cameraAvailable,
                 isPicking = isPicking,
@@ -375,7 +373,19 @@ fun CaptureMomentUnchecked() {
 @Preview(showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun Capture_CloseConfirmWithSave() {
-    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", closeConfirm = true, closeOffersSave = true) }
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", closeConfirm = true) }
+}
+
+/** The dialog keeps and shows in one tap, so its button names them (contract point 7). */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Preview(name = "fr-fs2", showBackground = true, heightDp = 720, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_CloseConfirmForSomeone() {
+    PebblesTheme {
+        CapturePreview(CaptureStep.PHOTO, name = "Swim at dawn", closeConfirm = true, choice = picked("c-0", "c-1"))
+    }
 }
 
 /** Words only cannot save: the dialog asks, and offers no Save moment. */

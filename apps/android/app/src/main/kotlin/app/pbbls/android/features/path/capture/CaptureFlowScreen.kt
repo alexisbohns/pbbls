@@ -91,8 +91,10 @@ import app.pbbls.android.features.path.sharing.KeepBar
 import app.pbbls.android.features.path.sharing.KeepNote
 import app.pbbls.android.features.path.sharing.LARGE_TEXT
 import app.pbbls.android.features.path.sharing.PeopleFacesSheet
+import app.pbbls.android.features.path.sharing.SaveVerb
 import app.pbbls.android.features.path.sharing.WhoSeesIt
 import app.pbbls.android.features.path.sharing.notYetText
+import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceFormSheets
 import kotlinx.coroutines.launch
@@ -318,7 +320,11 @@ fun CaptureFlowContent(
 
     if (uiState.isCloseConfirmPresented) {
         CaptureCloseDialog(
-            offersSave = uiState.closeOffersSave,
+            keepText =
+                uiState.choice
+                    .words()
+                    .text(LocalResources.current, SaveVerb.KEEP)
+                    .takeIf { uiState.closeOffersSave },
             onSave = onSaveFromClose,
             onDiscard = onDiscard,
             onKeepGoing = onKeepGoing,
@@ -328,6 +334,7 @@ fun CaptureFlowContent(
         UnsharedDialog(
             unshared = it,
             message = uiState.choice.words().notYetText(LocalResources.current),
+            showText = uiState.choice.words().text(LocalResources.current, SaveVerb.SHOW),
             onRetry = onRetryShare,
             onLeave = onLeaveUnshared,
         )
@@ -483,7 +490,7 @@ private fun MomentPage(
             holdsFaces = barHoldsFaces,
         ) {
             // Until the kept page has its own way there.
-            if (!uiState.chainsComplete) {
+            if (uiState.offersPebble) {
                 TextButton(onClick = onSaveThenComplete, enabled = uiState.canSaveNow) {
                     if (flow.isSaving && flow.savingThenComplete) {
                         LoadingIndicator(Modifier.size(SAVING_SPINNER))
@@ -517,7 +524,8 @@ private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
 }
 
 /**
- * "Keep this moment?" (R2). Save moment only when the moment is savable now;
+ * "Keep this moment?" (R2). [keepText] is the bar's button, who will see the moment included: it keeps and shows in the
+ * same tap, over a page where no face may be drawn. Null when that button cannot be pressed now;
  * Discard deletes the uploaded photo; Keep going stays. Material lays out two
  * action slots and the dialog needs three, so the two exits share the confirm
  * slot, stacked, and the stay-put option keeps the dismiss slot.
@@ -525,7 +533,7 @@ private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CaptureCloseDialog(
-    offersSave: Boolean,
+    keepText: String?,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepGoing: () -> Unit,
@@ -544,10 +552,11 @@ internal fun CaptureCloseDialog(
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                if (offersSave) {
+                if (keepText != null) {
                     TextButton(onClick = onSave) {
                         Text(
-                            text = stringResource(R.string.capture_save),
+                            text = keepText,
+                            textAlign = TextAlign.End,
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.primary,
                         )
@@ -576,13 +585,15 @@ internal fun CaptureCloseDialog(
 
 /**
  * The moment is kept and its sharing did not go through. A refusal can be tried again; when the answer was lost nobody
- * knows who sees the moment, so there is nothing to retry and nothing to claim.
+ * knows who sees the moment, so there is nothing to retry and nothing to claim. The button that tries again shows the
+ * moment, so it names who will see it ([showText]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun UnsharedDialog(
     unshared: Unshared,
     message: String,
+    showText: String,
     onRetry: () -> Unit,
     onLeave: () -> Unit,
 ) {
@@ -593,7 +604,7 @@ internal fun UnsharedDialog(
             when {
                 unshared.isUnchecked -> TextButton(onClick = onLeave) { Text(stringResource(R.string.action_close)) }
                 unshared.isSending -> LoadingIndicator(Modifier.size(SENDING_SPINNER))
-                else -> TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                else -> TextButton(onClick = onRetry) { Text(showText, textAlign = TextAlign.End) }
             }
         },
         dismissButton =

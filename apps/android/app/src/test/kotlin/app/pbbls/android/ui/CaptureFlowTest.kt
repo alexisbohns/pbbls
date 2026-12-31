@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -146,7 +147,9 @@ class CaptureFlowTest : AppUiTest() {
         writes.failOnAudience = postgrestException("audience_not_allowed")
         onText(string(R.string.sharing_keep_one, "Léa")).performClick()
         compose.waitForIdle()
-        onText(R.string.action_retry).performClick()
+        onText(R.string.action_retry).assertDoesNotExist()
+        // It shows the moment, so it says to whom.
+        onText(string(R.string.sharing_show_one, "Léa")).performClick()
         compose.waitForIdle()
 
         assertEquals(1, writes.saved.size)
@@ -164,9 +167,71 @@ class CaptureFlowTest : AppUiTest() {
         compose.waitForIdle()
 
         onText(R.string.sharing_unchecked).assertIsDisplayed()
-        onText(R.string.action_retry).assertDoesNotExist()
+        onText(string(R.string.sharing_show_one, "Léa")).assertDoesNotExist()
         onText(R.string.action_close).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `Save and make it a pebble is there only while the moment is for me`() {
+        connections.connections = listOf(connection("c-1", "Léa"))
+        onCaptureNameStep("Walk")
+        onText(R.string.capture_save_and_pebble).assertExists()
+        onText("Léa").performClick()
+        onText(R.string.capture_save_and_pebble).assertDoesNotExist()
+        onText(string(R.string.sharing_keep_one, "Léa")).assertIsDisplayed()
+        onText("Léa").performClick()
+        onText(R.string.capture_save_and_pebble).assertExists()
+    }
+
+    // ---- The close dialog keeps, so it names who will see it too ----
+
+    /** Typed and picked on the page, then ✕ on the start page, where no face shows who it is for. */
+    private fun closeFromTheStartPage(pick: () -> Unit) {
+        connections.connections = listOf(connection("c-1", "Léa"), connection("c-2", "Tom"), connection("c-3", "Inès"))
+        onCaptureNameStep("Walk")
+        pick()
+        compose.onNodeWithContentDescription(string(R.string.record_back_a11y)).performClick()
+        onText(R.string.record_photo_title).assertIsDisplayed()
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        onText(R.string.capture_close_title).assertIsDisplayed()
+    }
+
+    private fun keepsFor(
+        sharing: MomentSharing?,
+        label: String,
+    ) {
+        onText(label).performClick()
+        compose.waitForIdle()
+        assertEquals("Walk", writes.saved.single().name)
+        assertEquals(listOfNotNull(sharing), writes.audiences.map { it.second })
+    }
+
+    @Test
+    fun `the close dialog's button says it is kept for me`() {
+        closeFromTheStartPage {}
+        keepsFor(null, string(R.string.sharing_keep_me))
+    }
+
+    @Test
+    fun `the close dialog's button names the one person picked`() {
+        closeFromTheStartPage { onText("Léa").performClick() }
+        keepsFor(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1")), string(R.string.sharing_keep_one, "Léa"))
+    }
+
+    @Test
+    fun `the close dialog's button names or counts several people`() {
+        closeFromTheStartPage {
+            onText("Léa").performClick()
+            onText("Tom").performClick()
+        }
+        keepsFor(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1", "c-2")), string(R.string.sharing_keep_two, "Léa", "Tom"))
+    }
+
+    @Test
+    fun `the close dialog's button says public`() {
+        closeFromTheStartPage { onText(R.string.sharing_face_public).performClick() }
+        keepsFor(MomentSharing.of(MomentAudience.PUBLIC), string(R.string.sharing_keep_public))
     }
 }

@@ -512,6 +512,58 @@ class CaptureKeepTest {
             )
         }
 
+    @Test
+    fun `Save and make it a pebble names nobody, so it is there only at Me and shows nobody the moment`() =
+        runTest {
+            val h = page()
+            assertTrue(h.ui.offersPebble)
+            for (choose in listOf<(CaptureFlowViewModel) -> Unit>(
+                { it.choice.tapPerson("c-1") },
+                { it.choice.choose(MomentAudience.CONNECTIONS) },
+                { it.choice.choose(MomentAudience.PUBLIC) },
+            )) {
+                choose(h.viewModel)
+                // A tap that lands before the button is gone from the screen.
+                h.viewModel.save(thenComplete = true)
+                advanceUntilIdle()
+                assertFalse(h.ui.offersPebble)
+                assertTrue(h.writes.saved.isEmpty())
+                assertEquals(0, h.writes.audienceCalls)
+            }
+            h.viewModel.choice.choose(MomentAudience.SECRET)
+            advanceUntilIdle()
+            assertTrue(h.ui.offersPebble)
+            val ends = h.ends(this) { h.viewModel.save(thenComplete = true) }
+            assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.SavedThenComplete("moment-new")), ends)
+            assertEquals(0, h.writes.audienceCalls)
+        }
+
+    // ---- The close dialog: never a way round the bar's button ----
+
+    @Test
+    fun `the close dialog keeps only what the button could keep, as things stand while it is open`() =
+        runTest {
+            val h = page(name = "")
+            recordAndKeep(h)
+            settle()
+            h.viewModel.choice.tapPerson("c-1")
+            advanceUntilIdle()
+            h.viewModel.onCloseRequested()
+            assertTrue(h.ui.isCloseConfirmPresented)
+            assertFalse("Léa would see nothing", h.ui.closeOffersSave)
+            h.viewModel.onSaveFromClose()
+            advanceUntilIdle()
+            assertTrue(h.writes.saved.isEmpty())
+
+            // The only person picked is gone while the dialog is up: it is for me again, and can be kept.
+            h.viewModel.onCloseRequested()
+            h.connections.connections = listOf(tom)
+            h.viewModel.choice.load()
+            advanceUntilIdle()
+            assertEquals(Pick.ME, h.pick)
+            assertTrue(h.ui.closeOffersSave)
+        }
+
     // ---- Noted as kept after the page was made again ----
 
     /** The activity went during a save and the process did not: a new page over the old one's draft, then the answer. */
