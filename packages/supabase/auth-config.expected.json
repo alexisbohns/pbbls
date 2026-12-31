@@ -1,9 +1,6 @@
 {
-  "auth.site_url": "https://pbbls.app/auth/callback",
-  "auth.additional_redirect_urls": [
-    "https://pbbls.app/auth/callback",
-    "pebbles://auth-callback"
-  ],
+  "auth.site_url": "https://www.pbbls.app/auth/callback",
+  "auth.additional_redirect_urls": ["pebbles://auth-callback"],
   "auth.enable_signup": true,
   "auth.enable_anonymous_sign_ins": false,
   "auth.enable_manual_linking": false,

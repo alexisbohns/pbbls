@@ -36,6 +36,11 @@ Redirect URLs are listed one by one. A wildcard fails the check even if the
 expected file has it, because a pattern on a shared domain lets someone else's
 site receive a sign-in.
 
+The web app is not in that list. Auth accepts any URL on the Site URL's own
+host, query string included, so the Site URL must be on the host the web app is
+served from (the one `window.location.origin` returns, after any host redirect).
+An exact list entry would refuse the callback's `?next=` and `?consent=`.
+
 ## Limits
 
 - The check covers only the settings listed in the two files.
