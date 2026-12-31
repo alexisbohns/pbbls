@@ -162,6 +162,9 @@ final class AudienceChoice {
         lostSomeone = false
     }
 
+    /// The page says who left, so the row does not.
+    func lossIsSaid() { lostSomeone = false }
+
     /// The first answer becomes the usual one, once the moment is shared with it.
     /// Best effort, so nobody waits for it, and it outlives the page.
     @discardableResult

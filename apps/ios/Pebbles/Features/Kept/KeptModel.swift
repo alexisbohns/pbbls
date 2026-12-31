@@ -125,7 +125,10 @@ final class KeptModel: Identifiable {
         let before = fields.draft
         fields.edited(name: name ?? fields.draft.name, words: words ?? fields.draft.words,
                       happenedAt: happenedAt ?? fields.draft.happenedAt)
-        if fields.draft != before { hasStayed = false }
+        if fields.draft != before {
+            hasStayed = false
+            isAsking = false
+        }
         followFields()
     }
 
@@ -301,6 +304,7 @@ final class KeptModel: Identifiable {
                                  connectionIds: asked.connectionIds.intersection(connections.map(\.id)),
                                  photosShared: asked.photosShared)
         keepRefused(left, asked: asked, names: audience.names(among: left, otherwise: pending.names))
+        if note != nil { audience.lossIsSaid() }
     }
 
     /// What a Retry may still ask for, or that nobody is left to ask for.

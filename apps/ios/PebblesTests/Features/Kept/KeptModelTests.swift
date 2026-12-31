@@ -190,7 +190,13 @@ struct KeptModelTests: KeepFixtures {
         rig.server.faults = []
         await rig.model.leftScreen()
         #expect(!rig.model.asksToLeave)
+        // Typed again, and leaving the field fails: only a Done may ask.
+        rig.server.faults = [.neverArrived]
+        rig.model.edit(words: "Cold. Clear.")
+        #expect(await !rig.model.fields.flush())
+        #expect(!rig.model.asksToLeave)
         #expect(await rig.model.go(.done) == .close)
+        #expect(rig.server.moments.first?.payload.description == "Cold. Clear.")
     }
 
     @Test("a voice that failed holds the page by itself; removed, offline, the text's rule applies")
@@ -443,9 +449,13 @@ struct KeptModelTests: KeepFixtures {
     @Test("that read finds someone no longer connected off the Retry, or the moment shared already")
     func retryReadsFirst() async throws {
         let rig = try await photoPage()
+        rig.model.audience.tap(Self.lea)
+        rig.model.audience.tap(Self.tom)
         rig.server.connections = [Self.tom]
         rig.pendings.set(.init(sharing: people(Self.lea, Self.tom), failure: .refused, names: ["Tom"]), for: rig.id)
         await rig.model.retryShare()
+        // Said once, by the page.
+        #expect(!rig.model.audience.lostSomeone && rig.model.audience.pick.people == [Self.tom])
         #expect(rig.server.shares.isEmpty && rig.model.pending?.sharing == people(Self.tom))
         #expect(rig.model.pending?.names == ["Tom"] && rig.model.note != nil)
         rig.server.connections = []
