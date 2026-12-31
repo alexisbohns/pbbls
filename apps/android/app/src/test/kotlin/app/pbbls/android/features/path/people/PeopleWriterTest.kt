@@ -30,6 +30,7 @@ class PeopleWriterTest {
     /** The moment's people on the server; null when it cannot be read. */
     private var moment: List<String>? = listOf("s-lea")
     private var reads = 0
+    private var settledUnderLock = false
     private var pending = listOf("s-tom")
 
     init {
@@ -39,10 +40,15 @@ class PeopleWriterTest {
     /** One try, and what a flow does with its answer. */
     private suspend fun add(): DraftPeopleAnswer =
         writer
-            .add("m-1", pending = { pending }) {
-                reads += 1
-                moment
-            }.also { pending = (it as? DraftPeopleAnswer.Kept)?.pending ?: emptyList() }
+            .add(
+                "m-1",
+                pending = { pending },
+                readPeople = {
+                    reads += 1
+                    moment
+                },
+                settle = { settledUnderLock = peopleWrites.lockOf("m-1").isLocked },
+            ).also { pending = (it as? DraftPeopleAnswer.Kept)?.pending ?: emptyList() }
 
     private val sent get() = writes.people.map { it.second }
 
@@ -52,6 +58,13 @@ class PeopleWriterTest {
             assertEquals(DraftPeopleAnswer.Added(listOf("s-lea", "s-tom")), add())
             assertEquals(listOf("m-1" to listOf("s-lea", "s-tom")), writes.people)
             assertEquals(emptyList<String>(), pending)
+        }
+
+    @Test
+    fun `the draft is settled before another write of the moment's people may start`() =
+        runTest {
+            add()
+            assertTrue(settledUnderLock)
         }
 
     @Test

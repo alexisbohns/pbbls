@@ -107,15 +107,17 @@ class PeopleWriter(
 
     /**
      * [addHeld], once any write running for the moment is over: that one may have dealt with them, so [pending] is asked
-     * after the wait, and the moment is read only if someone is left to add.
+     * after the wait, and the moment is read only if someone is left to add. [settle] hears the answer before the next write
+     * may start: the draft it is to take them out of is what that one sends.
      */
     suspend fun add(
         momentId: String,
         pending: () -> List<String>,
         readPeople: suspend () -> List<String>?,
+        settle: (DraftPeopleAnswer) -> Unit = {},
     ): DraftPeopleAnswer =
         peopleWrites.lockOf(momentId).withLock {
             val held = pending()
-            addHeld(momentId, held, if (held.isEmpty()) null else readPeople())
+            addHeld(momentId, held, if (held.isEmpty()) null else readPeople()).also(settle)
         }
 }
