@@ -1,16 +1,21 @@
 import SwiftUI
 
 /// The picker as a sheet (souls spec S5): `.large` from the Life screen's More
-/// tile, `.medium` + `.large` from the edit pebble form, where at half height
-/// the tiles answer the usual case and the list peeks underneath. Done writes
-/// the selection back; dragging the sheet down keeps the previous one.
+/// tile, `.medium` + `.large` from a kept moment, where at half height the
+/// tiles answer the usual case and the list peeks underneath. Done hands the
+/// selection over and waits; dragging the sheet down keeps the previous one.
 struct SoulChooserSheet: View {
     let title: LocalizedStringResource
     let currentSelection: [UUID]
-    /// Record flow: "Skip" with nothing chosen. Edit sheet: "Done".
+    /// Record flow: "Skip" with nothing chosen. A kept moment: "Done".
     let allowsSkip: Bool
     let detents: Set<PresentationDetent>
-    let onConfirm: ([UUID]) -> Void
+    /// The host is writing the choice: nothing can be touched or closed.
+    var isConfirming = false
+    /// Why the last Done failed; the button then offers to try again.
+    var confirmError: String?
+    /// True closes the sheet; false keeps it open, with its choice.
+    let onConfirm: ([UUID]) async -> Bool
 
     @Environment(ReferenceDataService.self) private var refs
     @Environment(\.dismiss) private var dismiss
@@ -20,9 +25,8 @@ struct SoulChooserSheet: View {
         Group {
             if let model {
                 SoulChooser(model: model, title: title, onConfirm: {
-                    onConfirm(model.selection)
-                    dismiss()
-                })
+                    Task { if await onConfirm(model.selection) { dismiss() } }
+                }, isConfirming: isConfirming, confirmError: confirmError)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -31,6 +35,7 @@ struct SoulChooserSheet: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.pebbles.surface)
+        .interactiveDismissDisabled(isConfirming)
         .task {
             if model == nil {
                 model = SoulChooserModel(mode: .pick(allowsSkip: allowsSkip), souls: refs.souls,

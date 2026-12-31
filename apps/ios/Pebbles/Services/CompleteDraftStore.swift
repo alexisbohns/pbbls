@@ -68,6 +68,15 @@ final class CompleteDraftStore {
         }
     }
 
+    /// Takes people out of a moment's draft once a write on the moment has dealt
+    /// with them (F23). A draft that held nothing else goes.
+    func forgetPeople(_ handled: Set<UUID>, momentId: UUID, ownerId: UUID) {
+        guard var draft = load(momentId: momentId, ownerId: ownerId),
+              draft.soulIds.contains(where: handled.contains) else { return }
+        draft.soulIds.removeAll(where: handled.contains)
+        save(draft, momentId: momentId, ownerId: ownerId)
+    }
+
     func clear(momentId: UUID) {
         try? FileManager.default.removeItem(at: fileURL(for: momentId))
     }

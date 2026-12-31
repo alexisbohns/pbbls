@@ -7,6 +7,8 @@ import SwiftUI
 struct SoulPillTray: View {
     let selected: [SoulWithGlyph]
     let label: SoulChooserModel.ButtonLabel
+    /// The choice is being written: the button spins.
+    var isBusy = false
     let onRemove: (UUID) -> Void
     let onConfirm: () -> Void
     /// Reference renders only: `ImageRenderer` draws neither ScrollView content nor TextFields.
@@ -92,14 +94,25 @@ struct SoulPillTray: View {
     private var button: some View {
         switch label {
         case .done(let count):
-            Button(action: onConfirm) { Text("Done · \(count)") }
-                .buttonStyle(SoulTrayButtonStyle(outlined: false))
+            filled(Text("Done · \(count)"))
         case .doneEmpty:
-            Button(action: onConfirm) { Text("Done") }
-                .buttonStyle(SoulTrayButtonStyle(outlined: false))
+            filled(Text("Done"))
+        case .retry:
+            filled(Text("Retry"))
         case .skip:
             Button(action: onConfirm) { Text("Skip") }
                 .buttonStyle(SoulTrayButtonStyle(outlined: true))
+        }
+    }
+
+    private func filled(_ label: Text) -> some View {
+        Button(action: onConfirm) {
+            // Hidden, not removed: the button keeps its width while it spins.
+            label.opacity(isBusy ? 0 : 1)
+        }
+        .buttonStyle(SoulTrayButtonStyle(outlined: false))
+        .overlay {
+            if isBusy { ProgressView().tint(Color.pebbles.onPrimary) }
         }
     }
 }

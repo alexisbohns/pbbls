@@ -23,6 +23,8 @@ struct CompletionResult: Equatable {
 final class CompleteFlowModel {
 
     var draft = CompleteDraft()
+    /// Who the moment holds, as last read or written; nil until that is known.
+    private(set) var momentPeople: [UUID]?
     private(set) var step: CompleteStep = .valence
     private(set) var completed: CompletionResult?
     private(set) var isCompleting = false
@@ -133,11 +135,44 @@ final class CompleteFlowModel {
         draft.soulIds = ids
     }
 
+    // MARK: Who was there
+
+    /// The strip starts from the moment's people, joined to those a restored
+    /// draft brings. Nil: the host does not know them, and `savePeople` reads them.
+    func start(people: [UUID]?) {
+        guard momentPeople == nil, let people else { return }
+        momentPeople = people
+        draft.soulIds = MomentPeople.merged(people, adding: draft.soulIds)
+    }
+
+    /// Writes the strip's people on the moment, when they differ from its own,
+    /// before the pebble is made. People still unknown are read first; if that
+    /// fails it throws and nothing is written, so nobody is erased. True when
+    /// it wrote.
+    @discardableResult
+    func savePeople(read: () async throws -> [UUID], write: ([UUID]) async throws -> Void) async throws -> Bool {
+        if momentPeople == nil { start(people: try await read()) }
+        let chosen = draft.soulIds
+        guard Set(chosen) != Set(momentPeople ?? []) else { return false }
+        try await write(chosen)
+        momentPeople = chosen
+        return true
+    }
+
+    /// Someone deleted meanwhile leaves the strip; the others stay.
+    func keepSouls(among known: [UUID]) {
+        draft.soulIds.removeAll { !known.contains($0) }
+    }
+
     // MARK: Autosave and restore (A3)
 
-    /// What the autosave writes: the draft as it stands. The valence step no
-    /// longer preselects (D7), so there is no seed to hold back.
-    var draftToAutosave: CompleteDraft { draft }
+    /// What the autosave writes: the answers, and of the people only those the
+    /// moment does not hold yet (F23). An untouched strip is not a draft.
+    var draftToAutosave: CompleteDraft {
+        var copy = draft
+        copy.soulIds.removeAll { momentPeople?.contains($0) == true }
+        return copy
+    }
 
     func firstGap() -> CompleteStep {
         for candidate in CompleteStep.counted where !hasAnswer(for: candidate) {
@@ -148,6 +183,7 @@ final class CompleteFlowModel {
 
     func restore(_ saved: CompleteDraft, known: CompleteDraft.KnownIds) {
         draft = saved.sanitized(known: known)
+        draft.soulIds = MomentPeople.merged(momentPeople ?? [], adding: draft.soulIds)
         step = firstGap()
     }
 

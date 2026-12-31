@@ -12,7 +12,7 @@ struct MomentsService {
     /// in a `*` (the web break, #1053).
     static let detailColumns =
         "id, user_id, name, description, happened_at, hidden_at, created_at, updated_at, snaps, pebble, voice, "
-        + "audience, audience_connection_ids, photos_shared"
+        + "audience, audience_connection_ids, photos_shared, souls"
 
     // MARK: - Reads
 
@@ -39,17 +39,17 @@ struct MomentsService {
             .value
     }
 
-    /// Moments whose pebble carries this soul (R9). Two reads, no write:
-    /// the link ids, intersected with the Path the caller already reads.
+    /// Moments this soul was at, with or without a pebble (F14). Two reads, no
+    /// write: the link ids, intersected with the Path the caller already reads.
     func moments(taggedWithSoul soulId: UUID) async throws -> [MomentSummary] {
-        async let links: [PebbleLink] = client
-            .from("pebble_souls")
-            .select("pebble_id")
+        async let links: [MomentLink] = client
+            .from("moment_souls")
+            .select("moment_id")
             .eq("soul_id", value: soulId)
             .execute()
             .value
         async let all = pathMoments()
-        return try await Self.moments(all, carrying: Set(links.map(\.pebbleId)))
+        return try await Self.moments(all, among: Set(links.map(\.momentId)))
     }
 
     func moments(inCollection collectionId: UUID) async throws -> [MomentSummary] {
@@ -65,6 +65,10 @@ struct MomentsService {
 
     static func moments(_ moments: [MomentSummary], carrying pebbleIds: Set<UUID>) -> [MomentSummary] {
         moments.filter { moment in moment.pebble.map { pebbleIds.contains($0.id) } ?? false }
+    }
+
+    static func moments(_ moments: [MomentSummary], among momentIds: Set<UUID>) -> [MomentSummary] {
+        moments.filter { momentIds.contains($0.id) }
     }
 
     /// The pebble's derived glyph, or nil (none, unreadable, unknown id).
@@ -101,6 +105,14 @@ struct MomentsService {
 
     func completePebble(_ payload: CompletePebblePayload) async throws -> UUID {
         try await client.rpc("complete_pebble", params: PayloadParams(payload: payload)).execute().value
+    }
+
+    /// Who was there: always the whole set, and an empty one clears it. The server
+    /// copies it to the caller's pebble on the moment, and settles its karma.
+    func setSouls(momentId: UUID, soulIds: [UUID]) async throws {
+        try await client
+            .rpc("set_moment_souls", params: SetMomentSoulsParams(momentId: momentId, soulIds: soulIds))
+            .execute()
     }
 
     /// Who can read the moment, and whether its photos follow. Always a call of
@@ -145,6 +157,22 @@ struct PayloadParams<Payload: Encodable>: Encodable {
     let payload: Payload
 }
 
+/// `set_moment_souls`'s arguments. The array is always present, even empty.
+struct SetMomentSoulsParams: Encodable {
+    let pMomentId: String
+    let pSoulIds: [String]
+
+    init(momentId: UUID, soulIds: [UUID]) {
+        pMomentId = momentId.uuidString.lowercased()
+        pSoulIds = soulIds.map { $0.uuidString.lowercased() }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case pMomentId = "p_moment_id"
+        case pSoulIds = "p_soul_ids"
+    }
+}
+
 struct DeleteMomentResult: Decodable, Equatable {
     let storagePaths: [String]
     /// Absent from an older server's answer, which decodes as none.
@@ -159,6 +187,14 @@ struct DeleteMomentResult: Decodable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         storagePaths = try container.decode([String].self, forKey: .storagePaths)
         voiceStoragePaths = try container.decodeIfPresent([String].self, forKey: .voiceStoragePaths) ?? []
+    }
+}
+
+private struct MomentLink: Decodable {
+    let momentId: UUID
+
+    private enum CodingKeys: String, CodingKey {
+        case momentId = "moment_id"
     }
 }
 

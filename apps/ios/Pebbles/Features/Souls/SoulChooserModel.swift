@@ -28,6 +28,8 @@ final class SoulChooserModel {
         case done(Int)
         case doneEmpty
         case skip
+        /// The last Done failed and the choice is still here.
+        case retry
     }
 
     /// Two rows of four.
@@ -49,7 +51,7 @@ final class SoulChooserModel {
     // MARK: Ranking and grouping (S1)
 
     /// The most-tagged people: count descending, name ascending, at most eight,
-    /// nobody with zero pebbles. The Life screen's strip takes the first four.
+    /// nobody with zero moments. The Life screen's strip takes the first four.
     var usual: [SoulWithGlyph] { Self.usual(from: souls) }
 
     static func usual(from souls: [SoulWithGlyph]) -> [SoulWithGlyph] {

@@ -136,6 +136,18 @@ final class HeldCardModel {
         }
     }
 
+    /// Who was there, as just written. The page and the next choice start from it
+    /// even if the reload fails: an old set would erase someone at the next write.
+    func peopleSaved(_ ids: [UUID], names: [UUID: String]) {
+        guard let loaded else { return }
+        var detail = loaded.detail
+        let known = Dictionary(detail.people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        detail.souls = ids
+            .map { id in known[id] ?? .init(id: id, name: names[id] ?? "") }
+            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        self.loaded = Loaded(detail: detail, completion: loaded.completion)
+    }
+
     /// A save, a delete or a completion: the opener reloads its list, and the
     /// other tabs catch up through `MomentsRevision`.
     func changed(_ revision: MomentsRevision) {

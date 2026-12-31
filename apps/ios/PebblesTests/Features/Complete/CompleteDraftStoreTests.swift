@@ -38,6 +38,25 @@ struct CompleteDraftStoreTests {
         #expect(store.load(momentId: other, ownerId: owner) == nil)
     }
 
+    @Test("people saved on the moment leave its draft; the others and the answers stay")
+    func forgetPeople() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID(), moment = UUID(), saved = UUID(), waiting = UUID()
+        var draft = answered()
+        draft.soulIds = [saved, waiting]
+        store.save(draft, momentId: moment, ownerId: owner)
+        store.forgetPeople([saved], momentId: moment, ownerId: owner)
+        draft.soulIds = [waiting]
+        #expect(store.load(momentId: moment, ownerId: owner) == draft)
+        // A draft that held nothing else is no draft any more.
+        var onlyPeople = CompleteDraft()
+        onlyPeople.soulIds = [saved]
+        store.save(onlyPeople, momentId: moment, ownerId: owner)
+        store.forgetPeople([saved], momentId: moment, ownerId: owner)
+        #expect(!FileManager.default.fileExists(atPath: file(dir, moment).path))
+    }
+
     @Test("another account's file is deleted on read")
     func otherOwner() {
         let (store, dir) = store()

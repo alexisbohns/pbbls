@@ -6,7 +6,6 @@ import SwiftUI
 /// caller's responsibility (see `GlyphView` for the canonical wrapper).
 ///
 /// Direct callers after the #459 refactor:
-/// - `SoulPill` (path)         — explicitly chrome-less inside a pill
 /// - `GlyphView` (composition) — owns 34-radius border + state colors
 struct GlyphThumbnail: View {
     let strokes: [GlyphStroke]

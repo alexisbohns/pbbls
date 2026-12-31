@@ -24,6 +24,9 @@ struct CompleteFlowView: View {
     /// "Record another" on the end screen; nil where the host cannot start a
     /// fresh capture (the held card, Home's chained Complete).
     var onRecordAnother: (() -> Void)?
+    /// The people were written but the pebble was not made: the host's copy of
+    /// the moment is behind. A success says so through `onCompleted`.
+    var onPeopleSaved: ([UUID]) -> Void = { _ in }
     /// Where "Looks good" lands (plan Decision 10): the Path's held card, or
     /// nowhere for the held card itself, whose print is the landing.
     var landing: CompleteLanding = .openOnPath
@@ -98,6 +101,7 @@ struct CompleteFlowView: View {
                     ownerId: { [supabase] in supabase.session?.user.id }
                 )
             }
+            model.start(people: content.people)
             restoreIfReady()
             // After the restore: a slow read must not delay it, and the step
             // consumes the flag through `onChange(initial:)`, so order is free.
@@ -237,7 +241,7 @@ struct CompleteFlowView: View {
         guard !hasRestored, refs.hasLoaded else { return }
         hasRestored = true
         // Never restore over a flow the user has already started.
-        guard model.draft.isEmpty, model.step == .valence else { return }
+        guard model.draftToAutosave.isEmpty, model.step == .valence else { return }
         guard let owner = supabase.session?.user.id,
               let saved = drafts.load(momentId: momentId, ownerId: owner) else { return }
         model.restore(saved, known: .init(
@@ -286,12 +290,15 @@ struct CompleteFlowView: View {
         let before = await readBeforeWrite(service)
         let karmaBefore = before.karma
         readContent = before.content
-        // Content first, then the draft's domains: only completion knows them (Decision 1).
-        let proposal = MomentObjectProposal.slug(for: flowSnapshot(result: nil, skin: nil),
-                                                 domainSlugs: draftDomainSlugs)
-        payload.skin = CompleteSkin.firstCall(proposal: proposal, existing: before.existing)
-        let skin = CompleteSkin.kept(proposal: proposal, existing: before.existing)
+        var peopleWritten = false
         do {
+            // Before the pebble: it takes the moment's people as it is made.
+            peopleWritten = try await savePeople(service)
+            // Content first, then the draft's domains: only completion knows them (Decision 1).
+            let proposal = MomentObjectProposal.slug(for: flowSnapshot(result: nil, skin: nil),
+                                                     domainSlugs: draftDomainSlugs)
+            payload.skin = CompleteSkin.firstCall(proposal: proposal, existing: before.existing)
+            let skin = CompleteSkin.kept(proposal: proposal, existing: before.existing)
             let pebbleId = try await service.completePebble(payload)
             let resolved = await resolveGlyph(service, pebbleId: pebbleId)
             let karmaAfter = await karmaTotal(service, refId: pebbleId)
@@ -317,12 +324,28 @@ struct CompleteFlowView: View {
             model.succeed(with: result, cardChoice: cardChoice(result: result, service: service), quiet: quiet)
             onCompleted(momentId)
         } catch {
-            logger.error("complete_pebble failed: \(error.localizedDescription, privacy: .private)")
+            logger.error("completing the pebble failed: \(error.localizedDescription, privacy: .private)")
             // A slug the server names keeps its own copy; anything else says
             // what still stands: the moment is saved, the pebble is not (D6).
             model.fail(knownMomentWriteError(error)?.userMessage
                 ?? String(localized: "Moment saved, pebble not made yet · Try again"))
+            if peopleWritten { onPeopleSaved(model.draft.soulIds) }
+            if knownMomentWriteError(error) == .soulNotOwned { await dropGoneSouls() }
         }
+    }
+
+    private func savePeople(_ service: MomentsService) async throws -> Bool {
+        try await model.savePeople(
+            read: { try await service.moment(id: momentId).people.map(\.id) },
+            write: { try await service.setSouls(momentId: momentId, soulIds: $0) }
+        )
+    }
+
+    /// A person deleted on another device: without this the strip no longer
+    /// shows them and every retry is refused.
+    private func dropGoneSouls() async {
+        guard await refs.refreshSouls() else { return }
+        model.keepSouls(among: refs.souls.map(\.id))
     }
 
     private struct BeforeWrite {

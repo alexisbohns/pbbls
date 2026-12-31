@@ -10,22 +10,28 @@ struct CompletingContent: Equatable {
     let hasVoice: Bool
     /// The second emotion of the moment's pebble, set on the web. iOS sends none.
     let secondEmotion: EmotionRef?
+    /// Who the moment says was there; nil when the host does not know.
+    let people: [UUID]?
 
-    init(description: String?, photoPath: String?, hasVoice: Bool, secondEmotion: EmotionRef? = nil) {
+    init(description: String?, photoPath: String?, hasVoice: Bool, secondEmotion: EmotionRef? = nil,
+         people: [UUID]? = nil) {
         self.description = description
         self.photoPath = photoPath
         self.hasVoice = hasVoice
         self.secondEmotion = secondEmotion
+        self.people = people
     }
 
     init(detail: MomentDetail) {
         self.init(description: detail.description, photoPath: detail.snaps.first?.storagePath,
-                  hasVoice: detail.voice != nil, secondEmotion: detail.pebble?.secondaryEmotion)
+                  hasVoice: detail.voice != nil, secondEmotion: detail.pebble?.secondaryEmotion,
+                  people: detail.people.map(\.id))
     }
 
     /// The same content, with the second emotion the pebble was just read with.
     func holding(second: EmotionRef?) -> CompletingContent {
-        CompletingContent(description: description, photoPath: photoPath, hasVoice: hasVoice, secondEmotion: second)
+        CompletingContent(description: description, photoPath: photoPath, hasVoice: hasVoice, secondEmotion: second,
+                          people: people)
     }
 
     /// `complete_pebble` without `emotion_ids` keeps the second emotion, and clears it

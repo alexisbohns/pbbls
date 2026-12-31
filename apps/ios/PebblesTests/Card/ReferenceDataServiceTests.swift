@@ -12,9 +12,9 @@ struct ReferenceDataServiceTests {
 
     /// The record flow's souls step renders each soul's count from the cache;
     /// without the aggregate every soul decoded as 0 (Android's #563).
-    @Test("the souls select carries the pebble count aggregate")
+    @Test("the souls select counts moments, pebble or not")
     func soulsSelect() {
         #expect(ReferenceDataService.soulsSelect == SoulRoute.columns)
-        #expect(ReferenceDataService.soulsSelect.contains("pebbles_count:pebble_souls(count)"))
+        #expect(ReferenceDataService.soulsSelect.contains("pebbles_count:moment_souls(count)"))
     }
 }

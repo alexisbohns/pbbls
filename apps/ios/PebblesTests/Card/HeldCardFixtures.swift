@@ -63,6 +63,9 @@ enum HeldCardFixtures {
         detail.sharing.map { SharingLine(label: $0.summary(connections: []), level: $0.level) }
     }
 
+    /// The page's people row, with no tap.
+    static func people(_ detail: MomentDetail) -> WhoWasThereLine { WhoWasThereLine(people: detail.people) }
+
     private static func decode(_ json: String) -> MomentDetail {
         do {
             return try JSONDecoder().decode(MomentDetail.self, from: Data(json.utf8))

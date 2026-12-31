@@ -28,7 +28,6 @@ struct CompletePebblePayloadFromDraftTests {
         #expect(payload.intensity == 3)
         #expect(payload.positiveness == -1)
         #expect(payload.domainIds == [domain, otherDomain])
-        #expect(payload.soulIds == [])
         #expect(payload.collectionIds == [])
     }
 

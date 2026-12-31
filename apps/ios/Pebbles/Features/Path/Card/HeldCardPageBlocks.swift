@@ -20,6 +20,7 @@ struct HeldCardPageBlocks: View {
     let domains: [Domain]
     let collectionGlyphs: [UUID: Glyph]
     let sharing: SharingLine?
+    let people: WhoWasThereLine?
     var focus: AccessibilityFocusState<CardFocus?>.Binding?
 
     @Environment(HeldCardHostModel.self) private var host
@@ -30,7 +31,7 @@ struct HeldCardPageBlocks: View {
         let width = CardLayout.cardWidth(available: pageWidth)
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(words: detail.description, hasVoice: detail.voice != nil,
-                             sharing: sharing, collections: pebble.collections,
+                             sharing: sharing, people: people, collections: pebble.collections,
                              collectionGlyphs: collectionGlyphs) {
                 if let voice = detail.voice {
                     MomentVoiceMachine(voice: voice, playback: voicePlayback, date: detail.happenedAt)

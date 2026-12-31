@@ -14,7 +14,8 @@ struct CompleteDraftFromPebbleTests {
         #expect(draft.emotionId == MomentFixtures.uuid(MomentFixtures.joyId))
         #expect(draft.domainIds == pebble.domains.map(\.id))
         #expect(draft.domainIds == [MomentFixtures.uuid(MomentFixtures.domainId)])
-        #expect(draft.soulIds == [MomentFixtures.uuid(MomentFixtures.soulId)])
+        // The moment's, not the pebble's: an edit neither holds nor sends them.
+        #expect(draft.soulIds.isEmpty)
         #expect(draft.collectionId == MomentFixtures.uuid(MomentFixtures.collectionId))
         #expect(draft.isComplete)
     }

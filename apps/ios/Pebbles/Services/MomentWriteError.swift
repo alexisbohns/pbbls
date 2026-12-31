@@ -1,8 +1,8 @@
 import Foundation
 import Supabase
 
-/// The slugs `save_moment` / `complete_pebble` / `delete_moment` raise
-/// (migration 20261012090100). They arrive in the PostgREST error `message`.
+/// The slugs `save_moment` / `complete_pebble` / `delete_moment` /
+/// `set_moment_souls` raise (migrations 20261012090100, 20261228090000). They arrive in the PostgREST error `message`.
 enum MomentWriteError: String, CaseIterable {
     case momentEmpty = "moment_empty"
     case mediaQuotaExceeded = "media_quota_exceeded"

@@ -42,7 +42,7 @@ struct CompleteLifeStep: View {
         .task { await refs.refreshSouls() }
         .sheet(isPresented: $showsPicker) {
             SoulChooserSheet(title: "Who was there?", currentSelection: model.draft.soulIds,
-                             allowsSkip: true, detents: [.large], onConfirm: { model.setSouls($0) })
+                             allowsSkip: true, detents: [.large], onConfirm: { model.setSouls($0); return true })
         }
     }
 

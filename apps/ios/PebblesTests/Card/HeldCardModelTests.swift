@@ -31,6 +31,20 @@ struct HeldCardModelTests {
         #expect(model.detail?.id == fresh.id)
     }
 
+    @Test("the people just written show at once, by name, whatever the reload does")
+    func peopleSaved() async throws {
+        let model = model()
+        let fresh = try detail()
+        await model.load { fresh }
+        let ana = try #require(fresh.people.first), ben = UUID(), abel = UUID()
+        model.peopleSaved([ana.id, ben, abel], names: [ben: "Ben", abel: "Abel"])
+        await model.load { throw Failure() }
+        #expect(model.detail?.people.map(\.name) == ["Abel", "Ana", "Ben"])
+        #expect(model.detail?.people.contains(ana) == true)
+        model.peopleSaved([], names: [:])
+        #expect(model.detail?.people.isEmpty == true)
+    }
+
     @Test("a failed first load fails; a failed reload keeps the page")
     func failures() async throws {
         let first = model()

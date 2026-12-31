@@ -44,6 +44,10 @@ struct HeldCardPage: View {
     @State private var pendingDeletion: MomentDeleteTarget?
     /// The sharing sheet's model while it is up (the row and the ⋯ menu).
     @State private var choosingAudience: SharingModel?
+    /// "Who was there?" is up (the row).
+    @State private var isAskingWho = false
+    /// The moment was deleted while it was asked: the page leaves with the sheet.
+    @State private var momentIsGone = false
     /// The caller's connections, read when the moment is shared with named people.
     @State private var knownConnections: [Connection] = []
     /// The public moment's link while the share sheet is up (the ⋯ menu's Share).
@@ -74,6 +78,7 @@ struct HeldCardPage: View {
     private var isCovered: Bool {
         isPresentingEditMoment || isPresentingEditPebble || isPresentingComplete
             || cardChoice != nil || pendingDeletion != nil || sharing != nil || choosingAudience != nil
+            || isAskingWho
     }
 
     private var service: MomentsService { MomentsService(client: supabase.client) }
@@ -121,6 +126,11 @@ struct HeldCardPage: View {
         .sheet(item: $choosingAudience) { model in
             SharingSheet(model: model, opening: .parts) { _, _ in saved() }
         }
+        .sheet(isPresented: $isAskingWho, onDismiss: leaveIfGone) {
+            if let detail = model.detail {
+                WhoWasThereSheet(detail: detail, onSaved: peopleSaved, onGone: { momentIsGone = true })
+            }
+        }
         .modifier(VoicePlaybackStops(
             playback: voicePlayback, voiceId: model.detail?.voice?.id,
             isLeaving: isCovered,
@@ -161,6 +171,7 @@ struct HeldCardPage: View {
                 },
                 momentHappenedAt: model.detail?.happenedAt,
                 momentHasWords: !(model.detail?.description ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
+                onPeopleSaved: peopleSaved,
                 // The card is open already: its print is the landing.
                 landing: .stayOnHost,
                 // ✕ can beat the card save: the print waits for it (its reload, or its failure).
@@ -258,12 +269,13 @@ struct HeldCardPage: View {
         }
     }
 
-    /// What the page prints below the card: the note, who can see it, the voice, the
-    /// collections, then the pebble block.
+    /// What the page prints below the card: the note, who can see it, who was there,
+    /// the voice, the collections, then the pebble block.
     private func blocks(_ detail: MomentDetail, _ pebble: MomentDetail.Pebble) -> some View {
         HeldCardPageBlocks(detail: detail, pebble: pebble, voicePlayback: voicePlayback,
                            pageWidth: pageWidth, awaitingDetail: model.detail == nil, domains: refs.domains,
-                           collectionGlyphs: collectionGlyphs, sharing: sharingLine(detail), focus: $focus)
+                           collectionGlyphs: collectionGlyphs, sharing: sharingLine(detail),
+                           people: peopleLine(detail), focus: $focus)
     }
 
     /// The card; `markLanding` below 1 only under the print, which it neither flies in nor focuses.
@@ -498,7 +510,7 @@ extension HeldCardPage {
                        isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
                        hasDraft: hasCompleteDraft,
                        onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
-                       voicePlayback: voicePlayback, sharing: sharingLine(detail))
+                       voicePlayback: voicePlayback, sharing: sharingLine(detail), people: peopleLine(detail))
     }
 
     /// The bare page's blocks alone, under the print's swap.
@@ -506,7 +518,7 @@ extension HeldCardPage {
         BareMomentBlocks(detail: detail, width: CardLayout.cardWidth(available: pageWidth), onComplete: {},
                          isCompleteDisabled: true, hasDraft: hasCompleteDraft,
                          onAddWords: detail.description?.isEmpty == false ? nil : {}, voicePlayback: voicePlayback,
-                         sharing: sharingLine(detail))
+                         sharing: sharingLine(detail), people: peopleLine(detail))
     }
 
     /// The bare moment's object: `CardRecto` with no pebble, at the card's
@@ -535,10 +547,12 @@ extension HeldCardPage {
     /// The page's row. Its tap waits for the loaded moment, and for the print to end.
     fileprivate func sharingLine(_ detail: MomentDetail) -> SharingLine? {
         guard let sharing = detail.sharing else { return nil }
-        let isIdle = model.detail != nil && model.completion == nil && printStart == nil
         return SharingLine(label: sharing.summary(connections: knownConnections), level: sharing.level,
                            photoStaysPrivate: photoStaysPrivate(detail), onTap: isIdle ? openAudience : nil)
     }
+
+    /// The page's rows answer a tap once the moment is loaded, and not while it prints.
+    private var isIdle: Bool { model.detail != nil && model.completion == nil && printStart == nil }
 
     fileprivate func photoStaysPrivate(_ detail: MomentDetail) -> Bool {
         guard let sharing = detail.sharing else { return false }
@@ -549,6 +563,29 @@ extension HeldCardPage {
         guard let detail = model.detail else { return }
         choosingAudience = SharingModel(detail: detail,
                                         store: SharingStore(supabase: supabase, connections: connections))
+    }
+
+    // MARK: - Who was there (#1914)
+
+    /// Nil on a bare seed: the Path does not say who was at a moment without a pebble.
+    fileprivate func peopleLine(_ detail: MomentDetail) -> WhoWasThereLine? {
+        guard model.detail != nil || detail.pebble != nil else { return nil }
+        return WhoWasThereLine(people: detail.people, onTap: isIdle ? { isAskingWho = true } : nil)
+    }
+
+    fileprivate func peopleSaved(_ ids: [UUID]) {
+        model.peopleSaved(ids, names: Dictionary(refs.souls.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 }))
+        saved()
+        // The unfinished pebble let go of them, and may have held nothing else.
+        refreshDraftCheck()
+    }
+
+    /// Fades like a delete: the slot has gone from the Path too.
+    fileprivate func leaveIfGone() {
+        guard momentIsGone else { return }
+        model.changed(revision)
+        host.markLeaving()
+        close()
     }
 
     // MARK: - Change card (moment objects Decisions 6 and 12)

@@ -28,7 +28,6 @@ struct CompletePebblePayloadEncodingTests {
         payload.intensity = 2
         payload.positiveness = 1
         payload.domainIds = [domain]
-        payload.soulIds = []
         payload.collectionIds = []
         let json = try object(payload)
         #expect(json["emotion_id"] as? String == "22222222-2222-4222-8222-222222222222")
@@ -36,9 +35,7 @@ struct CompletePebblePayloadEncodingTests {
         #expect(json["positiveness"] as? Int == 1)
         #expect(json["visibility"] == nil)
         #expect(json["domain_ids"] as? [String] == ["33333333-3333-4333-8333-333333333333"])
-        #expect((json["soul_ids"] as? [String])?.isEmpty == true)
         #expect((json["collection_ids"] as? [String])?.isEmpty == true)
-        #expect(json["new_souls"] == nil)
         #expect(json["cards"] == nil)
     }
 
@@ -50,13 +47,24 @@ struct CompletePebblePayloadEncodingTests {
         return draft
     }
 
+    @Test("people never travel with the pebble: they are the moment's")
+    func completePayloadHasNoPeopleKeys() throws {
+        var draft = completedDraft()
+        draft.soulIds = [UUID()]
+        draft.collectionId = UUID()
+        let json = try object(try #require(CompletePebblePayload(momentId: momentId, draft: draft)))
+        #expect(json["soul_ids"] == nil)
+        #expect(json["new_souls"] == nil)
+        #expect(json["domain_ids"] != nil)
+    }
+
     @Test("the first call with a skin: the full completion plus the skin")
     func firstCallWithSkin() throws {
         var payload = try #require(CompletePebblePayload(momentId: momentId, draft: completedDraft()))
         payload.skin = "old-print"
         let json = try object(payload)
         #expect(Set(json.keys) == ["moment_id", "emotion_id", "intensity", "positiveness",
-                                   "domain_ids", "soul_ids", "collection_ids", "skin"])
+                                   "domain_ids", "collection_ids", "skin"])
         #expect(json["skin"] as? String == "old-print")
     }
 

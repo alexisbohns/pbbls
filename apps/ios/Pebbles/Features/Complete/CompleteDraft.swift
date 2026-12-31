@@ -18,6 +18,8 @@ struct CompleteDraft: Equatable {
     var emotionId: UUID?
     /// In tap order, `domainCap` at most.
     var domainIds: [UUID] = []
+    /// Who was there, as the strip shows it. The moment's, not the pebble's:
+    /// `complete_pebble` never gets them.
     var soulIds: [UUID] = []
     var collectionId: UUID?
     /// Set only by `init(from:)`; nil in the Complete flow, so a first
@@ -56,7 +58,6 @@ extension CompleteDraft {
         valence = pebble.valence
         emotionId = pebble.emotion.id
         domainIds = Array(pebble.domains.map(\.id).prefix(Self.domainCap))
-        soulIds = pebble.souls.map(\.id)
         collectionId = pebble.collections.first?.id
         prefill = Prefill(domainIds: domainIds, collectionId: collectionId)
     }

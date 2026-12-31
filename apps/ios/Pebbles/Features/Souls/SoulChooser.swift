@@ -17,6 +17,10 @@ struct SoulChooser<Header: View>: View {
     var onOpen: (SoulWithGlyph) -> Void = { _ in }
     /// Pick mode: the tray's button.
     var onConfirm: () -> Void = {}
+    /// Pick mode: the host is writing the choice, nothing can be touched.
+    var isConfirming = false
+    /// Pick mode: why the last confirm failed; the button offers to try again.
+    var confirmError: String?
     /// A soul was created inline; the host decides what follows (a picker
     /// selects it, the People tab opens it).
     var onCreated: (SoulWithGlyph) -> Void = { _ in }
@@ -59,10 +63,10 @@ struct SoulChooser<Header: View>: View {
                 }
             }
         }
+        .disabled(isConfirming)
         .task {
-            await refs.refreshSouls()
-            // A failed refetch with an empty cache must not wipe a host-seeded selection.
-            if !refs.souls.isEmpty { model.replaceSouls(refs.souls) }
+            // A failed refetch must not take anyone out of a host-seeded selection.
+            if await refs.refreshSouls() { model.replaceSouls(refs.souls) }
         }
         .onChange(of: refs.souls) { _, souls in model.replaceSouls(souls) }
         .onChange(of: model.isSearching) { _, searching in
@@ -92,10 +96,18 @@ struct SoulChooser<Header: View>: View {
 
     private var bottomBar: some View {
         VStack(spacing: Spacing.sm) {
+            if let confirmError {
+                Text(verbatim: confirmError)
+                    .pebblesFont(.subhead)
+                    .foregroundStyle(Color.pebbles.error)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.lg)
+            }
             if let label = model.buttonLabel {
                 SoulPillTray(
                     selected: model.selection.compactMap { id in model.souls.first { $0.id == id } },
-                    label: label,
+                    label: confirmError == nil ? label : .retry,
+                    isBusy: isConfirming,
                     onRemove: { model.remove($0) },
                     onConfirm: onConfirm,
                     scrolls: scrolls
@@ -237,10 +249,13 @@ extension SoulChooser where Header == EmptyView {
     init(model: SoulChooserModel, title: LocalizedStringResource?,
          onOpen: @escaping (SoulWithGlyph) -> Void = { _ in },
          onConfirm: @escaping () -> Void = {},
+         isConfirming: Bool = false,
+         confirmError: String? = nil,
          onCreated: @escaping (SoulWithGlyph) -> Void = { _ in },
          onDeleteRequest: ((SoulWithGlyph) -> Void)? = nil,
          scrolls: Bool = true) {
-        self.init(model: model, title: title, onOpen: onOpen, onConfirm: onConfirm, onCreated: onCreated,
+        self.init(model: model, title: title, onOpen: onOpen, onConfirm: onConfirm,
+                  isConfirming: isConfirming, confirmError: confirmError, onCreated: onCreated,
                   onDeleteRequest: onDeleteRequest, scrolls: scrolls) {
             EmptyView()
         }

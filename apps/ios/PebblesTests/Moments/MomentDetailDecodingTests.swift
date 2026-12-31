@@ -67,4 +67,29 @@ struct MomentDetailDecodingTests {
         let detail = try decode(Data(json.utf8))
         #expect(detail.snaps.map(\.sortOrder) == [0, 3])
     }
+
+    // MARK: Who was there
+
+    @Test("the web's rows: the same people on a bare moment and on a completed one")
+    func decodesPeopleFromTheWebRow() throws {
+        let rows = try JSONDecoder().decode([MomentDetail].self, from: MomentFixtures.Web.momentsWithPeople)
+        #expect(rows.count == 2)
+        #expect(rows.map { $0.pebble == nil } == [true, false])
+        for row in rows { #expect(row.people.map(\.name) == ["Léa", "Tom"]) }
+    }
+
+    @Test("an empty souls key means nobody, whatever the pebble's copy says")
+    func emptySoulsMeansNobody() throws {
+        let json = try #require(String(bytes: MomentFixtures.completedMoment, encoding: .utf8))
+            .replacingOccurrences(of: "\"hidden_at\": null,", with: "\"hidden_at\": null, \"souls\": [],")
+        let detail = try decode(Data(json.utf8))
+        #expect(detail.pebble?.souls.map(\.name) == ["Ana"])
+        #expect(detail.people.isEmpty)
+    }
+
+    @Test("without the souls key, the pebble's people stand; a bare moment has none")
+    func absentSoulsFallsBackToThePebble() throws {
+        #expect(try decode(MomentFixtures.completedMoment).people.map(\.name) == ["Ana"])
+        #expect(try decode(MomentFixtures.photoOnlyMoment).people.isEmpty)
+    }
 }

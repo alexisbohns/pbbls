@@ -3544,6 +3544,47 @@
         }
       }
     },
+    "%lld moments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld moment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld moments"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld moment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld moments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld pebbles" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3626,23 +3667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld°"
-          }
-        }
-      }
-    },
-    "^[%lld pebbles](inflect: true)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "^[%lld pebbles](inflect: true)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "^[%lld galets](inflect: true)"
           }
         }
       }
@@ -4641,22 +4665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acquis · %@"
-          }
-        }
-      }
-    },
-    "Add" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter"
           }
         }
       }
@@ -11692,6 +11700,23 @@
         }
       }
     },
+    "No moments with this soul yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No moments with this soul yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun moment avec cette âme pour l'instant."
+          }
+        }
+      }
+    },
     "No pebbles this week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15225,23 +15250,6 @@
         }
       }
     },
-    "Pebbles you tag with this soul will appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pebbles you tag with this soul will appear here."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les galets associés à cette âme apparaîtront ici."
-          }
-        }
-      }
-    },
     "People" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16441,23 +16449,6 @@
         }
       }
     },
-    "Souls" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Souls"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Âmes"
-          }
-        }
-      }
-    },
     "Spam" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17507,6 +17498,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qui peut le voir"
+          }
+        }
+      }
+    },
+    "Who was there: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who was there: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui était là : %@"
           }
         }
       }

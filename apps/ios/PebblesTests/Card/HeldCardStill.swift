@@ -50,6 +50,7 @@ struct HeldCardStill: View {
         VStack(spacing: CardLayout.blocksGap) {
             MomentPageBlocks(
                 words: detail.description, hasVoice: detail.voice != nil, sharing: HeldCardFixtures.sharing(detail),
+                people: HeldCardFixtures.people(detail),
                 collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) {
