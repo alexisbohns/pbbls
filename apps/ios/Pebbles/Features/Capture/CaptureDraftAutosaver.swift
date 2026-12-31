@@ -16,13 +16,17 @@ final class CaptureDraftAutosaver {
     private var pendingOwner: UUID?
 
     var enabled = false
+    /// The file this page is written to.
+    private(set) var slot: CaptureDraftStore.Slot
     /// The saves of this page nobody answered, written with every version of it.
     private(set) var trace = KeepTrace()
     /// The page as last told, and the account it was written under.
     private var page: (saved: CaptureDraftSnapshot.Saved, owner: UUID)?
 
-    init(store: CaptureDraftStore, debounce: Duration = .milliseconds(800), ownerId: @escaping () -> UUID?) {
+    init(store: CaptureDraftStore, slot: CaptureDraftStore.Slot = .page, debounce: Duration = .milliseconds(800),
+         ownerId: @escaping () -> UUID?) {
         self.store = store
+        self.slot = slot
         self.debounce = debounce
         self.ownerId = ownerId
     }
@@ -71,10 +75,17 @@ final class CaptureDraftAutosaver {
         }
     }
 
-    /// Takes over what the file held: the page, and what an earlier run sent.
-    func restore(_ saved: CaptureDraftSnapshot.Saved) {
-        trace = saved.trace
-        page = ownerId().map { (saved, $0) }
+    /// Takes over what waits on disk, and from here on writes to its file: the
+    /// page, and what an earlier run sent. Nil when nothing waits. Whatever else
+    /// waits stays as it is, for the opening after.
+    func restoreNext() -> CaptureDraftSnapshot.Saved? {
+        flush()
+        let owner = ownerId()
+        let next = owner.flatMap { store.next(ownerId: $0) }
+        slot = next?.slot ?? .page
+        trace = next?.saved.trace ?? KeepTrace()
+        page = owner.flatMap { owner in next.map { ($0.saved, owner) } }
+        return next?.saved
     }
 
     /// Writes the page and the trace at once, before a save leaves.
@@ -97,11 +108,13 @@ final class CaptureDraftAutosaver {
         // An edit made under one account never lands in another's file.
         guard let owner, ownerId() == owner else { return }
         saved.trace = trace
-        store.save(saved, ownerId: owner)
+        store.save(saved, ownerId: owner, slot)
     }
 
     /// Stops the autosave for good (until re-enabled) and deletes the file.
     func clear() {
+        // Also once signed out: the page says whose file it is.
+        let owner = page?.owner ?? ownerId()
         enabled = false
         task?.cancel()
         task = nil
@@ -109,6 +122,6 @@ final class CaptureDraftAutosaver {
         pendingOwner = nil
         page = nil
         trace = KeepTrace()
-        if let owner = ownerId() { store.clear(ownerId: owner) }
+        if let owner { store.clear(ownerId: owner, slot) }
     }
 }

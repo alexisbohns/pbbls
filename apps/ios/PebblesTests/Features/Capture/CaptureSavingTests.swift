@@ -18,7 +18,7 @@ struct CaptureSavingTests: KeepFixtures {
         let drafts = CaptureDraftStore(directory: FileManager.default.temporaryDirectory
             .appendingPathComponent("capture-saving-\(UUID().uuidString)"))
         let autosaver: CaptureDraftAutosaver
-        lazy var flow = server.flow()
+        lazy var flow = server.flow { [autosaver] in autosaver.record($0) }
 
         init() {
             snaps = SnapUploadCoordinator(repo: photos, retryDelay: .milliseconds(1))

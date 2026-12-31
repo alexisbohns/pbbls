@@ -59,6 +59,10 @@ final class KeptModel: Identifiable {
     /// Moves when a sharing is sent and when it is answered: a read begun
     /// before says nothing of who sees the moment.
     @ObservationIgnored private var sharingTurn = 0
+    @ObservationIgnored private var readsBegun = 0
+    /// `readsBegun` when a voice nobody answered for was let go: until a later
+    /// read lands, the moment may have it, and no other is offered.
+    private var voiceDoubt: Int?
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "kept-moment")
 
     init(moment: MomentDetail, isAtOnce: Bool, audience: AudienceChoice, store: Store,
@@ -95,12 +99,14 @@ final class KeptModel: Identifiable {
     var isAtMe: Bool { sharing?.level == .secret && pending?.failure != .unchecked }
 
     var doors: [KeptDoor] {
-        KeptDoor.open(for: moment).filter { $0 != .voice || voice == nil || voice?.state == .discarded }
+        let offersVoice = voiceDoubt == nil && (voice == nil || voice?.state == .discarded)
+        return KeptDoor.open(for: moment).filter { $0 != .voice || offersVoice }
     }
 
-    /// The voice being added, until the moment itself shows it.
+    /// The voice being added, until the moment itself shows one. One that failed
+    /// stays: Done waits for its Retry or Discard.
     var comingVoice: PendingShot? {
-        guard moment.voice == nil, voice?.state != .discarded else { return nil }
+        guard let voice, voice.state != .discarded, voice.isFailed || moment.voice == nil else { return nil }
         return voice
     }
 
@@ -123,11 +129,22 @@ final class KeptModel: Identifiable {
 
     // MARK: - Reading
 
+    /// What was going on as a read began: it says nothing of a write it crossed.
+    private struct Reading {
+        let number: Int
+        let sharingTurn: Int
+        let writes: Int
+    }
+
+    private func beginReading() -> Reading {
+        readsBegun += 1
+        return Reading(number: readsBegun, sharingTurn: sharingTurn, writes: fields.writes)
+    }
+
     /// The moment as the server has it. True when it was read.
     @discardableResult
     func read() async -> Bool {
-        let turn = sharingTurn
-        let writes = fields.writes
+        let reading = beginReading()
         var landed: MomentDetail?
         await card.load {
             let fresh = try await self.fetch()
@@ -135,7 +152,7 @@ final class KeptModel: Identifiable {
             return fresh
         }
         guard let fresh = landed else { return false }
-        land(fresh, turn: turn, writes: writes, isCheck: false)
+        land(fresh, reading, isCheck: false)
         return true
     }
 
@@ -152,11 +169,14 @@ final class KeptModel: Identifiable {
     /// `isCheck`: the person asked who sees it. Any other read may come before a
     /// sharing still on its way, so it settles an unchecked one only by finding
     /// what was asked.
-    private func land(_ fresh: MomentDetail, turn: Int, writes: Int, isCheck: Bool) {
+    private func land(_ fresh: MomentDetail, _ reading: Reading, isCheck: Bool) {
         fields.hasMedia = !fresh.snaps.isEmpty || fresh.voice != nil
-        fields.adopt(fresh, since: writes)
+        fields.adopt(fresh, since: reading.writes)
+        voice?.found(on: fresh)
+        // Only once the page draws it: the door follows what it shows.
+        if let voiceDoubt, reading.number > voiceDoubt, card.detail == fresh { self.voiceDoubt = nil }
         followFields()
-        guard turn == sharingTurn, let seen = fresh.sharing else { return }
+        guard reading.sharingTurn == sharingTurn, let seen = fresh.sharing else { return }
         guard isCheck || pending?.failure != .unchecked || seen == pending?.sharing else { return }
         sharing = seen
         pendings.settle(id, seenAs: seen)
@@ -255,7 +275,7 @@ final class KeptModel: Identifiable {
         sharingTurn += 1
         let outcome = await store.share(asked)
         sharingTurn += 1
-        settle(outcome, asked: asked, names: names)
+        await settle(outcome, asked: asked, names: names)
         if case .kept = outcome {
             onChanged()
             Task { await read() }
@@ -263,7 +283,7 @@ final class KeptModel: Identifiable {
     }
 
     /// How a sharing ended, the first one included: the page opens on it.
-    func settle(_ outcome: KeepOutcome?, asked: MomentSharing, names: [String]) {
+    func settle(_ outcome: KeepOutcome?, asked: MomentSharing, names: [String]) async {
         switch outcome {
         case .kept:
             pendings.clear(id)
@@ -272,16 +292,18 @@ final class KeptModel: Identifiable {
             audience.rememberPhotoAnswer()
         case .keptShareRefused(_, let left):
             sharing = .onlyMe
-            guard left.isShared else {
+            if left.isShared {
+                let someoneLeft = outcome?.lostSomeone(from: asked) == true
+                note = someoneLeft ? String(localized: "Someone you picked is no longer a connection.") : nil
+                let names = someoneLeft ? audience.names(among: left, otherwise: names) : names
+                pendings.set(.init(sharing: left, failure: .refused, names: names), for: id)
+            } else {
                 pendings.clear(id)
                 // swiftlint:disable:next line_length
                 note = String(localized: "Your moment is kept, for you only. Nobody you picked is still connected with you.")
-                return
             }
-            let someoneLeft = outcome?.lostSomeone(from: asked) == true
-            note = someoneLeft ? String(localized: "Someone you picked is no longer a connection.") : nil
-            pendings.set(.init(sharing: left, failure: .refused,
-                               names: someoneLeft ? audience.names(among: left, otherwise: names) : names), for: id)
+            // Last: the names above are of people it takes off the row.
+            await audience.refused(without: asked.connectionIds.subtracting(left.connectionIds))
         case let .keptShareUnchecked(_, sharing):
             note = nil
             pendings.set(.init(sharing: sharing, failure: .unchecked, names: names), for: id)
@@ -297,11 +319,10 @@ final class KeptModel: Identifiable {
         guard !isChecking, pending?.failure == .unchecked else { return }
         isChecking = true
         defer { isChecking = false }
-        let turn = sharingTurn
-        let writes = fields.writes
+        let reading = beginReading()
         // Not `read`, which does nothing while another read still waits for its answer.
         guard let fresh = try? await fetch() else { return }
-        land(fresh, turn: turn, writes: writes, isCheck: true)
+        land(fresh, reading, isCheck: true)
     }
 
     /// The sharing sheet saved.
@@ -367,10 +388,24 @@ final class KeptModel: Identifiable {
         await voiceSent(voice)
     }
 
-    func discardVoice() async { await voice?.discard() }
+    /// After a lost answer the moment may have it: it is read before another is offered.
+    func discardVoice() async {
+        guard let voice, let files = voice.discard() else { return }
+        if voice.isUnsure {
+            voiceDoubt = readsBegun
+            await read()
+        }
+        await files.value
+    }
 
     private func voiceSent(_ shot: PendingShot) async {
-        guard shot.isKept else { return }
+        guard shot.isKept else {
+            if shot.failure == .refused(.momentNotFound) {
+                foundGone = true
+                await shot.discard()?.value
+            }
+            return
+        }
         fields.hasMedia = true
         onChanged()
         await read()

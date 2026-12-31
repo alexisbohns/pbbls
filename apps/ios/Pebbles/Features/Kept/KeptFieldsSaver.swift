@@ -24,7 +24,8 @@ final class KeptFieldsSaver {
     private(set) var isGone = false
     /// The moment holds a photo or a voice, so it can go without a name.
     var hasMedia: Bool
-    /// Counts the saves sent: a read begun before one says nothing of it.
+    /// Moves when a save is sent and when it ends: a read begun before either
+    /// may have been answered from before the save.
     @ObservationIgnored private(set) var writes = 0
 
     @ObservationIgnored private var held: Held
@@ -94,6 +95,7 @@ final class KeptFieldsSaver {
             if payload.description != nil { held.words = nil }
             if payload.happenedAt != nil { held.happenedAt = nil }
             writes += 1
+            defer { writes += 1 }
             try await save(payload)
             held.name = draft.name
             held.words = draft.words

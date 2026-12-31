@@ -152,6 +152,16 @@ final class AudienceChoice {
         apply(await readConnections())
     }
 
+    /// The server refused a sharing. `gone` are known to be connections no more:
+    /// they leave at once, and the people are read again. The page says who
+    /// left, so the row does not.
+    func refused(without gone: Set<UUID>) async {
+        if let connections { apply(connections.filter { !gone.contains($0.id) }) }
+        lostSomeone = false
+        await loadPeople()
+        lostSomeone = false
+    }
+
     /// The first answer becomes the usual one, once the moment is shared with it.
     /// Best effort, so nobody waits for it, and it outlives the page.
     @discardableResult

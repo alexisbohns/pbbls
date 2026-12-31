@@ -17,6 +17,7 @@ struct KeptModelTests: KeepFixtures {
         let model: KeptModel
         var backgrounds: [String] = []
         var changes = 0
+        let voices = FakeVoiceRepository()
 
         init(_ payload: SaveMomentPayload, isAtOnce: Bool = true) async throws {
             server.seed(payload)
@@ -28,7 +29,7 @@ struct KeptModelTests: KeepFixtures {
                     zip([KeptModelTests.lea, KeptModelTests.tom], ["Léa", "Tom"]).map {
                         Connection(connectionId: $0, connectedAt: .now,
                                    peer: ConnectionPeer(displayName: $1, glyph: nil))
-                    }
+                    }.filter { server.connections.contains($0.id) }
                 },
                 suggestions: { [] }, usualPhotoAnswer: { true }, setUsualPhotoAnswer: { _ in }))
             await choice.load()
@@ -53,11 +54,12 @@ struct KeptModelTests: KeepFixtures {
         func recording() throws -> PendingShot {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
             try Data("voice".utf8).write(to: file)
-            let once = KeepOnce(store: server.store)
+            let owner = UUID()
             return PendingShot(
                 .voice(RecordedVoice(fileURL: file, durationMs: 4_000),
-                       VoiceUploadCoordinator(repo: FakeVoiceRepository(), retryDelay: .milliseconds(1))),
-                takenAt: .now, userId: UUID(), onto: id, drafts: nil, background: .none) { try await once.save($0) }
+                       VoiceUploadCoordinator(repo: voices, retryDelay: .milliseconds(1))),
+                takenAt: .now, account: { owner }, onto: id, background: .none,
+                save: { payload, _ in try await self.server.store.save(payload) })
         }
     }
 
@@ -259,6 +261,10 @@ struct KeptModelTests: KeepFixtures {
         await rig.model.show()
         #expect(rig.model.pending?.names == ["Tom"])
         #expect(rig.model.note == String(localized: "Someone you picked is no longer a connection."))
+        #expect(rig.model.audience.pick.people == [Self.tom])
+        #expect(rig.model.audience.connections?.map(\.id) == [Self.tom])
+        // Said once, by the page.
+        #expect(!rig.model.audience.lostSomeone)
         await rig.model.retryShare()
         #expect(rig.server.shares.last?.sharing.level == .people)
         #expect(rig.server.shares.last?.sharing.connectionIds == [Self.tom])
@@ -273,6 +279,17 @@ struct KeptModelTests: KeepFixtures {
         rig.model.audience.tap(Self.lea)
         await rig.model.show()
         #expect(rig.model.pending == nil && rig.model.isAtMe && rig.model.note != nil)
+        #expect(rig.model.audience.pick == .me && !rig.model.canShow && !rig.model.audience.lostSomeone)
+    }
+
+    @Test("someone gone leaves the pick, though the people read again are not up to date")
+    func someoneGoneUnread() async throws {
+        let rig = try await photoPage()
+        rig.model.audience.tap(Self.lea)
+        rig.model.audience.tap(Self.tom)
+        await rig.model.settle(.keptShareRefused(rig.id, people(Self.tom)), asked: people(Self.lea, Self.tom),
+                               names: ["Léa", "Tom"])
+        #expect(rig.model.audience.pick.people == [Self.tom] && rig.model.pending?.names == ["Tom"])
     }
 
     @Test("a page that opens on a sharing refused or unanswered says so",
@@ -281,10 +298,10 @@ struct KeptModelTests: KeepFixtures {
         let rig = try await Rig(payload("Swim"), isAtOnce: false)
         let asked = people(Self.lea)
         if case .keptShareRefused = kind {
-            rig.model.settle(.keptShareRefused(rig.id, asked), asked: asked, names: ["Léa"])
+            await rig.model.settle(.keptShareRefused(rig.id, asked), asked: asked, names: ["Léa"])
             #expect(rig.model.pending?.message == ShareWords.one("Léa").notYet)
         } else {
-            rig.model.settle(.keptShareUnchecked(rig.id, asked), asked: asked, names: ["Léa"])
+            await rig.model.settle(.keptShareUnchecked(rig.id, asked), asked: asked, names: ["Léa"])
             #expect(rig.model.pending?.failure == .unchecked && !rig.model.isAtMe)
         }
     }
@@ -388,5 +405,49 @@ struct KeptModelTests: KeepFixtures {
         await rig.model.discardVoice()
         #expect(rig.model.doors.contains(.voice))
         #expect(await rig.model.go(.done) == .close)
+    }
+
+    @Test("a voice not answered says it could not be checked; let go, the moment is read before another is offered")
+    func unansweredVoice() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.faults = [.neverArrived]
+        await rig.model.add(try rig.recording())
+        #expect(rig.model.comingVoice?.message == unansweredKeepMessage)
+        rig.server.readsFail = true
+        await rig.model.discardVoice()
+        #expect(rig.model.comingVoice == nil && !rig.model.doors.contains(.voice))
+        #expect(await rig.model.go(.done) == .close)
+        rig.server.readsFail = false
+        #expect(await rig.model.read())
+        #expect(rig.model.doors.contains(.voice))
+    }
+
+    @Test("a voice that landed without an answer is found by any read, and the page can be left")
+    func landedVoice() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.faults = [.lostAnswer]
+        await rig.model.add(try rig.recording())
+        #expect(rig.model.comingVoice?.isFailed == true)
+        #expect(await rig.model.read())
+        #expect(rig.model.comingVoice == nil && rig.model.moment.voice != nil)
+        #expect(await rig.model.go(.done) == .close)
+        #expect(rig.voices.deletedPaths.isEmpty)
+    }
+
+    @Test("let go though it had landed: the moment shows it, and no other voice is offered")
+    func landedVoiceLetGo() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.faults = [.lostAnswer]
+        await rig.model.add(try rig.recording())
+        await rig.model.discardVoice()
+        #expect(rig.model.moment.voice != nil && !rig.model.doors.contains(.voice))
+    }
+
+    @Test("a voice sent to a moment deleted elsewhere finds it gone")
+    func goneByAVoice() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.delete(rig.id)
+        await rig.model.add(try rig.recording())
+        #expect(rig.model.isGone)
     }
 }

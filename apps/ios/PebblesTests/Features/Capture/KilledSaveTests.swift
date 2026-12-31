@@ -28,11 +28,10 @@ struct KilledSaveTests {
             self.world = world
             let owner = world.owner
             autosaver = CaptureDraftAutosaver(store: world.drafts, debounce: .seconds(60), ownerId: { owner })
-            if let saved = world.drafts.load(ownerId: world.owner) {
+            if let saved = autosaver.restoreNext() {
                 model.restore(saved.draft, hasEditedDate: saved.hasEditedDate)
                 photo = saved.snap
                 voice = saved.voice
-                autosaver.restore(saved)
             } else {
                 model.draft.happenedAt = Date(timeIntervalSince1970: 1_798_704_000.4)
             }

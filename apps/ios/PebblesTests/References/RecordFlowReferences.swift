@@ -103,6 +103,13 @@ extension References {
             static let small = CGSize(width: 375, height: 647)
         }
 
+        /// The window of a hosted page: the simulator's status bar pushes the
+        /// page down, and would cut its last button.
+        private static func windowHeight(_ page: CGFloat) -> CGFloat {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            return page + (scene?.windows.first?.safeAreaInsets.top ?? 0)
+        }
+
         private static let people: [Connection] = {
             let signs = ["M100 60 C 122 60 140 78 140 100 S 122 140 100 140 S 60 122 60 100 S 78 60 100 60 M100 20 L 100 36 "
                          + "M100 164 L 100 180 M20 100 L 36 100 M164 100 L 180 100",
@@ -160,6 +167,8 @@ extension References {
             var people: [MomentDetail.SoulRef] = []
             var outcome: ((UUID) -> KeepOutcome)?
             var asked = MomentSharing.onlyMe
+            /// A voice being added.
+            var voice: PendingShot?
         }
 
         private static func keptPage(_ kept: Kept) async -> some View {
@@ -182,9 +191,10 @@ extension References {
                 store: .init(read: { throw URLError(.notConnectedToInternet) }, save: { _ in }, share: { _ in nil }),
                 pendings: PendingShares(), background: .none)
             if let outcome = kept.outcome {
-                model.settle(outcome(id), asked: kept.asked,
+                await model.settle(outcome(id), asked: kept.asked,
                              names: people.filter { kept.asked.connectionIds.contains($0.id) }.map(\.displayName))
             }
+            if let voice = kept.voice { await model.add(voice) }
             return host(height: page.size.height) {
                 KeptPage(model: model, photo: page.hasPhoto ? picture : nil, onDone: {}, onPebbleMade: {},
                          onRecordAnother: {}, isStill: page.usual == nil || page.focus != nil,
@@ -193,10 +203,11 @@ extension References {
             }
         }
 
-        private static func shotPage(isPhoto: Bool = true, failure: String?) -> some View {
-            host(height: 780) {
+        private static func shotPage(isPhoto: Bool = true, failure: String?, size: CGSize = Page().size) -> some View {
+            host(height: size.height) {
                 PendingShotPage(image: isPhoto ? picture : nil, durationMs: isPhoto ? nil : 42_000, failure: failure,
                                 onRetry: {}, onDiscard: {})
+                    .frame(width: size.width)
             }
         }
 
@@ -352,7 +363,8 @@ extension References {
             if kept.page.usual == nil || kept.page.focus != nil {
                 ReferenceImage.renderAndSave(view, named: name, config: config)
             } else {
-                ReferenceImage.renderHostedAndSave(view, named: name, config: config, height: kept.page.size.height)
+                ReferenceImage.renderHostedAndSave(view, named: name, config: config,
+                                                   height: Self.windowHeight(kept.page.size.height))
             }
         }
 
@@ -414,12 +426,49 @@ extension References {
         /// F5: it did not go up; Retry and Discard.
         @Test(arguments: ReferenceScheme.allCases)
         func shotFailed(scheme: ReferenceScheme) {
-            ReferenceImage.renderHostedAndSave(
-                Self.shotPage(failure: "The photo didn't upload. Nothing was saved."), named: "shotFailed",
-                config: ReferenceConfig(scheme: scheme, locales: [.en]), height: 780)
-            ReferenceImage.renderHostedAndSave(
-                Self.shotPage(isPhoto: false, failure: "Upload failed"), named: "voiceFailed",
-                config: ReferenceConfig(scheme: scheme, locales: [.en]), height: 780)
+            renderFailedShots(config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
+        }
+
+        /// The longest line a failed photo or voice can have, and the short ones.
+        private func renderFailedShots(_ suffix: String = "", size: CGSize = Page().size, config: ReferenceConfig) {
+            let shots = [("shotFailed", true, String(localized: "home.camera.uploadFailed")),
+                         ("voiceFailed", false, String(localized: "Upload failed")),
+                         ("shotUnanswered", true, unansweredKeepMessage)]
+            for (name, isPhoto, failure) in shots {
+                ReferenceImage.renderHostedAndSave(
+                    Self.shotPage(isPhoto: isPhoto, failure: failure, size: size), named: name + suffix,
+                    config: config, height: Self.windowHeight(size.height))
+            }
+        }
+
+        /// An iPhone SE, at the usual text size and at accessibility2: every bar is whole.
+        @Test(arguments: [ReferenceConfig(scheme: .paper, locales: [.en, .fr]),
+                          ReferenceConfig(scheme: .paper, locales: [.en, .fr], dynamicType: .accessibility2)])
+        func keptSmall(config: ReferenceConfig) async {
+            renderFailedShots("Small", size: Page.small, config: config)
+            let view = await Self.keptPage(Kept(page: Page(name: "The canal with Léa", picked: 1, usual: true,
+                                                           size: Page.small)))
+            ReferenceImage.renderHostedAndSave(view, named: "keptPhotoShowSmall", config: config,
+                                               height: Self.windowHeight(Page.small.height))
+            let typing = await Self.keptPage(Kept(page: Page(
+                name: "The canal wi", hasPhoto: false, voice: Self.voice, focus: .name,
+                size: CGSize(width: Page.small.width, height: Page.overKeyboard.height))))
+            ReferenceImage.renderAndSave(typing, named: "keptVoiceTypingSmall", config: config)
+        }
+
+        /// An added voice that was not answered.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptVoiceUnanswered(scheme: ReferenceScheme) async throws {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
+            try Data("voice".utf8).write(to: file)
+            let shot = PendingShot(
+                .voice(RecordedVoice(fileURL: file, durationMs: 42_000),
+                       VoiceUploadCoordinator(repo: FakeVoiceRepository())),
+                takenAt: Self.wednesday, account: { Self.uuid(52) }, onto: Self.uuid(51), background: .none,
+                save: { _, _ in throw URLError(.networkConnectionLost) })
+            let page = Page(name: "The canal with Léa", hasPhoto: false)
+            await render(kept: Kept(page: page, isAtOnce: false, voice: shot), "keptVoiceUnanswered", scheme)
+            await shot.discard()?.value
         }
 
         /// Drawing B2: a photo just taken, at Me.

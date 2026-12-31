@@ -95,8 +95,8 @@ final class FakeMomentServer {
     var connections: [UUID] = []
 
     /// The flow of one moment page, with its own `KeepOnce`.
-    func flow() -> KeepFlow {
-        let once = KeepOnce(store: store)
+    func flow(trace: KeepTrace = KeepTrace(), onTrace: @escaping (KeepTrace) -> Void = { _ in }) -> KeepFlow {
+        let once = KeepOnce(store: store, trace: trace, onTrace: onTrace)
         return KeepFlow(store: KeepFlow.Store(
             save: { try await once.save($0) },
             share: { try self.share($0, $1) },

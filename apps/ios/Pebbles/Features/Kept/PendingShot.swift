@@ -28,7 +28,8 @@ struct BackgroundTime {
 /// of its own behind `save`. With `momentId`, a voice goes on that moment.
 ///
 /// A kill during the upload loses it. Once uploaded, its reference is on disk
-/// until the save is answered, so a kill then brings its page back.
+/// until the save is answered, in a file of its own with what was sent: a kill
+/// then brings its page back, and any other unsaved page stays as it was.
 @Observable
 @MainActor
 final class PendingShot {
@@ -44,30 +45,50 @@ final class PendingShot {
     private(set) var message: String?
     /// What was kept, for the page that follows.
     private(set) var sent: SaveMomentPayload?
+    /// How the last save failed; nil for an upload.
+    private(set) var failure: WriteFailure?
+    /// A save was not answered: the moment may have it.
+    private(set) var isUnsure = false
+    /// The account it was sent under.
+    private(set) var userId: UUID?
 
     let media: Media
-    @ObservationIgnored private let userId: UUID
+    @ObservationIgnored private let account: () -> UUID?
     @ObservationIgnored private let takenAt: Date
     @ObservationIgnored private let momentId: UUID?
-    @ObservationIgnored private let save: (SaveMomentPayload) async throws -> UUID
-    @ObservationIgnored private let drafts: CaptureDraftStore?
+    @ObservationIgnored private let save: (SaveMomentPayload, UUID) async throws -> UUID
+    @ObservationIgnored private let draft: CaptureDraftAutosaver?
     @ObservationIgnored private let background: BackgroundTime
     @ObservationIgnored private var running: Task<Void, Never>?
-    @ObservationIgnored private var draft = DraftOnDisk.untouched
+    @ObservationIgnored private var attempted: SaveMomentPayload?
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "pending-shot")
 
-    /// The page another moment left on disk, put back once this one is settled.
-    private enum DraftOnDisk { case untouched, written(over: CaptureDraftSnapshot.Saved?) }
-
-    init(_ media: Media, takenAt: Date, userId: UUID, onto momentId: UUID? = nil, drafts: CaptureDraftStore?,
-         background: BackgroundTime = .live, save: @escaping (SaveMomentPayload) async throws -> UUID) {
+    /// `account` is who is signed in, asked at each try. `draft` is the shot's own
+    /// file; none for a voice on a moment that exists: restored, it would make another.
+    init(_ media: Media, takenAt: Date, account: @escaping () -> UUID?, onto momentId: UUID? = nil,
+         draft: CaptureDraftAutosaver? = nil, background: BackgroundTime = .live,
+         save: @escaping (SaveMomentPayload, UUID) async throws -> UUID) {
         self.media = media
         self.takenAt = Date(timeIntervalSince1970: takenAt.timeIntervalSince1970.rounded(.down))
-        self.userId = userId
+        self.account = account
         self.momentId = momentId
-        self.drafts = drafts
+        self.draft = draft
         self.background = background
         self.save = save
+    }
+
+    /// A moment by itself: kept once whatever the network does, with a file of
+    /// its own for what was sent.
+    convenience init(_ media: Media, takenAt: Date, account: @escaping () -> UUID?, drafts: CaptureDraftStore,
+                     background: BackgroundTime = .live, store: @escaping (UUID) -> KeepStore) {
+        let draft = CaptureDraftAutosaver(store: drafts, slot: .shot(UUID()), ownerId: account)
+        draft.enabled = true
+        var once: KeepOnce?
+        self.init(media, takenAt: takenAt, account: account, draft: draft, background: background) { payload, userId in
+            let keep = once ?? KeepOnce(store: store(userId), onTrace: { draft.record($0) })
+            once = keep
+            return try await keep.save(payload)
+        }
     }
 
     // MARK: - What can be done
@@ -86,18 +107,36 @@ final class PendingShot {
         await finished()
     }
 
-    /// Lets it go. Not while it is being sent: the save would own the file. Its
-    /// files are deleted only once a read shows no moment uses them.
-    func discard() async {
-        guard state == .failed else { return }
+    /// Lets it go, at once. Nil, and nothing done, unless it failed: a save being
+    /// sent owns the file. The task deletes its files, those in Storage only once
+    /// a read shows no moment uses them.
+    @discardableResult
+    func discard() -> Task<Void, Never>? {
+        guard state == .failed else { return nil }
         state = .discarded
-        forgetDraft()
+        draft?.clear()
         let end = background.begin()
-        defer { end() }
-        switch media {
-        case .photo(_, let snaps): await snaps.cancelAndCleanup(userId: userId)
-        case .voice(_, let voices): await voices.cancelAndCleanup(userId: userId)
+        return Task {
+            defer { end() }
+            switch media {
+            case .photo(_, let snaps):
+                if let userId { await snaps.cancelAndCleanup(userId: userId) }
+            case .voice(let recorded, let voices):
+                if let userId { await voices.cancelAndCleanup(userId: userId) }
+                // Never uploaded, nothing else deletes it.
+                try? FileManager.default.removeItem(at: recorded.fileURL)
+            }
         }
+    }
+
+    /// The moment was read. With this voice on it, a save nobody answered had landed.
+    func found(on moment: MomentDetail) {
+        guard state == .failed, moment.id == momentId, let userId, let attempted, let voice = attempted.voice,
+              moment.voice?.id == voice.id else { return }
+        markKept(userId)
+        message = nil
+        sent = attempted
+        state = .kept(moment.id)
     }
 
     func finished() async { await running?.value }
@@ -130,24 +169,34 @@ final class PendingShot {
     }
 
     private func send() async {
-        await upload()
-        guard let payload = payload() else {
+        guard let userId = account() else {
+            logger.error("a shot was taken without a user")
+            return fail(MomentWriteError.notAuthenticated.userMessage)
+        }
+        self.userId = userId
+        await upload(userId)
+        guard let payload = payload(userId) else {
             logger.error("a shot did not upload; nothing saved")
             return fail(uploadMessage)
         }
         beginCommit()
-        writeDraft(payload)
+        attempted = payload
+        failure = nil
+        // Written to disk as the save leaves, with what it sends.
+        draft?.schedule(page(payload))
         do {
-            let id = try await save(payload)
-            markKept()
-            forgetDraft()
+            let id = try await save(payload, userId)
+            markKept(userId)
+            draft?.clear()
             sent = payload
             state = .kept(id)
         } catch {
             logger.error("save_moment of a shot failed: \(error.localizedDescription, privacy: .private)")
             // The draft stays: the moment may be there.
             abortCommit()
-            fail(momentId == nil ? userMessageForKeepError(error) : userMessageForMomentWriteError(error))
+            failure = WriteFailure(error)
+            if failure == .unanswered { isUnsure = true }
+            fail(userMessageForKeepError(error))
         }
     }
 
@@ -156,7 +205,7 @@ final class PendingShot {
         state = .failed
     }
 
-    private func upload() async {
+    private func upload(_ userId: UUID) async {
         switch media {
         case .photo(let image, let snaps):
             if snaps.formSnap != nil {
@@ -179,7 +228,7 @@ final class PendingShot {
     }
 
     /// Nil until the file is in Storage. No name: it is given on the page that follows.
-    private func payload() -> SaveMomentPayload? {
+    private func payload(_ userId: UUID) -> SaveMomentPayload? {
         var payload = SaveMomentPayload()
         payload.id = momentId
         if momentId == nil { payload.happenedAt = takenAt }
@@ -208,7 +257,7 @@ final class PendingShot {
         }
     }
 
-    private func markKept() {
+    private func markKept(_ userId: UUID) {
         switch media {
         case .photo(_, let snaps): snaps.markCommitted()
         case .voice(_, let voices):
@@ -224,28 +273,13 @@ final class PendingShot {
         }
     }
 
-    // MARK: - The reference on disk
-
-    /// The page as a kill would bring it back: this photo or voice, uploaded,
-    /// at its date. Words another unsaved page left on disk stay in the file.
-    /// Never for a voice on a moment that exists: restored, it would make another.
-    private func writeDraft(_ payload: SaveMomentPayload) {
-        guard let drafts, momentId == nil else { return }
-        let before: CaptureDraftSnapshot.Saved?
-        if case .written(let over) = draft { before = over } else { before = drafts.load(ownerId: userId) }
-        var saved = before ?? CaptureDraftSnapshot.Saved(draft: CaptureDraft(), hasEditedDate: false)
-        if !saved.hasEditedDate { saved.draft.happenedAt = takenAt }
-        if let snap = payload.snaps?.first { saved.snap = .init(id: snap.id, storagePath: snap.storagePath) }
-        if let voice = payload.voice {
-            saved.voice = .init(id: voice.id, storagePath: voice.storagePath, durationMs: voice.durationMs)
-        }
-        drafts.save(saved, ownerId: userId)
-        draft = .written(over: before)
-    }
-
-    private func forgetDraft() {
-        guard let drafts, case .written(let before) = draft else { return }
-        if let before { drafts.save(before, ownerId: userId) } else { drafts.clear(ownerId: userId) }
-        draft = .untouched
+    /// The page as a kill would bring it back: this photo or voice, uploaded, at its date.
+    private func page(_ payload: SaveMomentPayload) -> CaptureDraftSnapshot.Saved {
+        var draft = CaptureDraft()
+        draft.happenedAt = takenAt
+        return CaptureDraftSnapshot.Saved(
+            draft: draft, hasEditedDate: false,
+            snap: payload.snaps?.first.map { .init(id: $0.id, storagePath: $0.storagePath) },
+            voice: payload.voice.map { .init(id: $0.id, storagePath: $0.storagePath, durationMs: $0.durationMs) })
     }
 }

@@ -88,6 +88,11 @@ func userMessageForKeepError(_ error: Error) -> String {
     WriteFailure(error) == .unanswered ? unansweredKeepMessage : userMessageForMomentWriteError(error)
 }
 
+/// A sharing nobody answered: who sees the moment is not known.
+var unansweredShareMessage: String {
+    String(localized: "Your moment is kept, but we couldn't check who can see it.")
+}
+
 var unansweredKeepMessage: String {
     String(localized: "We couldn't check that your moment was kept. Try again: it won't be kept twice.")
 }

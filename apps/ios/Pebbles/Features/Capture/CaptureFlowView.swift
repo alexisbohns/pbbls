@@ -77,8 +77,8 @@ struct CaptureFlowView: View {
     @State private var isLeaving = false
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
-    /// Home's photo, from the first frame until the account is at hand to send it.
-    @State private var takenPhoto: TakenPhoto?
+    /// Home's photo, on the first frames: it is sent as soon as the page is up.
+    @State private var takenPhoto: (image: UIImage, takenAt: Date)?
     /// A photo or a voice being kept at once.
     @State private var shot: PendingShot?
     /// The moment is kept: the cover shows its page.
@@ -88,14 +88,8 @@ struct CaptureFlowView: View {
     /// The debounced device-local autosave of the page (D2), built in `.task`
     /// so it has the store and the session.
     @State private var autosaver: CaptureDraftAutosaver?
-    /// One-time guard: the restore is attempted once per presentation.
+    /// What waited on disk was looked at: there is a page behind a photo or a voice.
     @State private var hasRestored = false
-
-    private struct TakenPhoto {
-        let image: UIImage
-        let takenAt: Date
-        var failure: String?
-    }
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "capture-flow")
 
@@ -107,7 +101,7 @@ struct CaptureFlowView: View {
         _prompt = State(initialValue: entry.prompt)
         _model = State(initialValue: CaptureFlowModel(startingAt: entry.step))
         if case let .shot(image, takenAt) = entry {
-            _takenPhoto = State(initialValue: TakenPhoto(image: image, takenAt: takenAt))
+            _takenPhoto = State(initialValue: (image, takenAt))
         }
     }
 
@@ -137,9 +131,11 @@ struct CaptureFlowView: View {
     /// picked, before the coordinator has a snap for it.
     private var hasSomethingToKeep: Bool { model.hasSomethingEntered || pickedPhoto != nil || pickGate.isActive }
 
-    /// Nothing on the page, not even a date someone set: a photo just taken or a
-    /// voice just recorded is then a moment by itself, and is attached otherwise.
-    private var pageIsEmpty: Bool { !hasSomethingToKeep && !model.hasEditedDate }
+    /// See `CaptureFlowModel.isUntouched`.
+    private var pageIsEmpty: Bool {
+        model.isUntouched(photoIsComing: pickedPhoto != nil || pickGate.isActive, pick: audience?.pick ?? .me,
+                          hasUnansweredSave: autosaver?.trace.isEmpty == false)
+    }
 
     var body: some View {
         // The camera, the library and the recorder hang here, outside the pages:
@@ -157,11 +153,12 @@ struct CaptureFlowView: View {
             if autosaver == nil {
                 autosaver = CaptureDraftAutosaver(store: drafts, ownerId: { [supabase] in supabase.session?.user.id })
             }
-            if takenPhoto != nil {
-                keepTakenPhoto()
+            if let photo = takenPhoto {
+                keepPhotoAtOnce(photo.image, takenAt: photo.takenAt)
+                takenPhoto = nil
             } else if shot == nil, kept == nil {
                 // After the coordinators exist, so a restored photo or voice has a place to land.
-                restoreIfNeeded()
+                if !hasRestored { restore() }
                 await startAudience()
             }
         }
@@ -179,8 +176,7 @@ struct CaptureFlowView: View {
                 onRetry: { Task { await follow(shot) { await shot.retry() } } },
                 onDiscard: { discard(shot) })
         } else if let takenPhoto {
-            PendingShotPage(image: takenPhoto.image, failure: takenPhoto.failure,
-                            onRetry: keepTakenPhoto, onDiscard: { dismiss() })
+            PendingShotPage(image: takenPhoto.image, failure: nil, onRetry: {}, onDiscard: {})
         } else {
             observingDraft(pages)
         }
@@ -452,7 +448,7 @@ extension CaptureFlowView {
         }
         guard audience.isReady else { return }
         pickError = nil
-        // The page as it is sent: the keep writes it to disk before the save leaves.
+        // The page as it is sent. The keep writes it to disk, with what it sends, before the save leaves.
         scheduleAutosave()
         voicePlayer.stop()
         let saving = CaptureSaving(model: model, snaps: snaps, voices: voices, autosaver: autosaver, userId: userId)
@@ -460,7 +456,7 @@ extension CaptureFlowView {
         guard let result = await saving.press(keepFlow(userId: userId), sharing: sharing) else { return }
         // The picture stays behind when its photo is taken off the page.
         keptPhoto = result.sent.snaps?.isEmpty == false ? photoImage : nil
-        openKeptPage(result.id, result.sent, userId: userId, audience: audience, isAtOnce: false)
+        await openKeptPage(result.id, result.sent, userId: userId, audience: audience, isAtOnce: false)
             .settle(result.outcome, asked: sharing, names: audience.names(of: audience.pick.people))
     }
 
@@ -533,18 +529,6 @@ extension CaptureFlowView {
 // MARK: - Kept at once (F5)
 
 extension CaptureFlowView {
-    /// Home's photo: sent as soon as the account is at hand.
-    private func keepTakenPhoto() {
-        guard let photo = takenPhoto else { return }
-        guard currentUserId != nil else {
-            logger.error("a photo was taken without a user")
-            takenPhoto?.failure = MomentWriteError.notAuthenticated.userMessage
-            return
-        }
-        keepPhotoAtOnce(photo.image, takenAt: photo.takenAt)
-        takenPhoto = nil
-    }
-
     private func keepPhotoAtOnce(_ image: UIImage, takenAt: Date) {
         keepAtOnce(.photo(image, SnapUploadCoordinator(repo: PebbleSnapRepository(client: supabase.client))),
                    takenAt: takenAt)
@@ -556,15 +540,13 @@ extension CaptureFlowView {
     }
 
     private func keepAtOnce(_ media: PendingShot.Media, takenAt: Date) {
-        guard shot == nil, kept == nil, !isLeaving, let userId = currentUserId else {
-            logger.error("a photo or a voice could not be kept at once: no user, or a page already open")
+        guard shot == nil, kept == nil, !isLeaving else {
+            logger.error("a photo or a voice could not be kept at once: a page is already open")
             return
         }
-        // The empty page behind it must not write itself over the shot's draft.
-        // A page never restored has a draft on disk that is not this one's to clear.
-        if hasRestored { autosaver?.clear() }
-        let once = KeepOnce(store: KeepStore(client: supabase.client, userId: userId))
-        let made = PendingShot(media, takenAt: takenAt, userId: userId, drafts: drafts) { try await once.save($0) }
+        let made = PendingShot(
+            media, takenAt: takenAt, account: { [supabase] in supabase.session?.user.id }, drafts: drafts,
+            store: { [supabase] in KeepStore(client: supabase.client, userId: $0) })
         shot = made
         Task { await follow(made) { await made.start() } }
     }
@@ -573,7 +555,7 @@ extension CaptureFlowView {
     private func follow(_ sending: PendingShot, _ step: () async -> Void) async {
         await step()
         guard shot === sending, case .kept(let id) = sending.state, let sent = sending.sent,
-              let userId = currentUserId else { return }
+              let userId = sending.userId else { return }
         keptPhoto = sending.photo
         openKeptPage(id, sent, userId: userId, audience: makeAudience(for: id), isAtOnce: true)
         shot = nil
@@ -581,14 +563,10 @@ extension CaptureFlowView {
 
     /// Back to where it was taken: the page behind it, or Home.
     private func discard(_ failed: PendingShot) {
-        Task { await failed.discard() }
-        guard hasRestored else {
-            // Home's photo: there is no page behind it.
-            dismiss()
-            return
-        }
-        shot = nil
-        autosaver?.enabled = true
+        // Retry was pressed just before: it is being sent.
+        guard failed.discard() != nil else { return }
+        // Home's photo has no page behind it.
+        if hasRestored { shot = nil } else { dismiss() }
     }
 
     /// The pebble's own cover has just closed over this one, which holds
@@ -619,6 +597,7 @@ extension CaptureFlowView {
         guard let userId = currentUserId, let voices else {
             logger.error("voice recorded without a user or a coordinator: dropped")
             try? FileManager.default.removeItem(at: recorded.fileURL)
+            model.fail(on: .moment, MomentWriteError.notAuthenticated.userMessage)
             return
         }
         resetVoicePlayer()
@@ -708,7 +687,8 @@ extension CaptureFlowView {
             guard let source, let userId = currentUserId, let snaps else {
                 // Unreadable or unsupported (logged by the source): the same
                 // pick can be tried again.
-                if source == nil { pickError = String(localized: "Couldn't read the image.") }
+                pickError = source == nil
+                    ? String(localized: "Couldn't read the image.") : MomentWriteError.notAuthenticated.userMessage
                 pickGate.release(token)
                 resetPicker()
                 return
@@ -780,8 +760,8 @@ extension CaptureFlowView {
         voices = VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))
         resetVoicePlayer()
         showsVoiceRecorder = false
-        // The save cleared the autosave, and turned it off.
-        if hasRestored { autosaver?.enabled = true } else { restoreIfNeeded() }
+        // An opening like any other: a page that still waits comes back.
+        restore()
         audience = nil
         Task { await startAudience() }
     }
@@ -799,17 +779,19 @@ extension CaptureFlowView {
 
     /// A page the user was on when the app died comes back as it was (D2),
     /// whichever way the flow was opened, at Me and with no answer about its photo.
+    /// One at a time: a photo or a voice kept at once comes first, on its own page.
     /// The photo comes back as a pending, already-uploaded snap (no thumbnail
     /// bytes), so Discard, Remove and a new pick delete its Storage files by
     /// id exactly as for a fresh upload; `savedSnap` reads it back through
     /// `storagePrefix`.
-    private func restoreIfNeeded() {
-        guard !hasRestored else { return }
+    private func restore() {
         hasRestored = true
         defer { autosaver?.enabled = true }
-        guard let userId = currentUserId, let saved = drafts.load(ownerId: userId) else { return }
+        guard let saved = autosaver?.restoreNext() else { return }
         model.restore(saved.draft, hasEditedDate: saved.hasEditedDate)
-        autosaver?.restore(saved)
+        // "Record another" draws the page with these in place: no change follows to say so.
+        model.hasSnap = saved.snap != nil
+        model.hasVoice = saved.voice != nil
         if let snap = saved.snap {
             snaps?.seedExisting(.pending(AttachedSnap(id: snap.id, localThumb: Data(), state: .uploaded)))
         }

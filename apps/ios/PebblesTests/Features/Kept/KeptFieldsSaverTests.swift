@@ -175,4 +175,26 @@ struct KeptFieldsSaverTests: KeepFixtures {
         saver.adopt(old, since: writes)
         #expect(saver.draft.name == "The lake")
     }
+
+    @Test("a read begun during a save, and answered from before it, puts no older text back")
+    func readBegunDuringASave() async throws {
+        let server = FakeMomentServer()
+        server.seed(payload("Swim", words: "Cold."))
+        let id = try #require(server.moments.first?.id)
+        let before = try server.detail(id)
+        var since = 0
+        var saver: KeptFieldsSaver!
+        saver = KeptFieldsSaver(saved: before) { payload in
+            since = saver.writes
+            _ = try await server.store.save(payload)
+        }
+        saver.edited(name: "The lake", words: "Cold.", happenedAt: before.happenedAt)
+        #expect(await saver.flush())
+        saver.adopt(before, since: since)
+        #expect(saver.draft.name == "The lake")
+        // A read begun after it is adopted as usual.
+        server.elsewhere { $0.name = "The canal" }
+        saver.adopt(try server.detail(id), since: saver.writes)
+        #expect(saver.draft.name == "The canal")
+    }
 }

@@ -86,6 +86,20 @@ struct VoicePlaybackTests {
         for _ in 0..<200 where rig.gate?.isWaiting != true { await Task.yield() }
     }
 
+    @Test("one key: the first tap loads and plays, the next pauses, the next goes on, with one download")
+    func oneKey() async {
+        let rig = makeRig()
+        func tap() { rig.playback.toggle(storagePath: "u/v/voice.m4a") { rig.repo } }
+        tap()
+        for _ in 0..<200 where rig.playback.player.state != .playing { await Task.yield() }
+        #expect(rig.playback.player.state == .playing)
+        tap()
+        #expect(rig.playback.player.state == .paused)
+        tap()
+        #expect(rig.playback.player.state == .playing)
+        #expect(rig.repo.signedURLRequests == ["u/v/voice.m4a"])
+    }
+
     @Test
     func theFirstTapLoadsTheStoredVoiceAndPlaysIt() async {
         let rig = makeRig()

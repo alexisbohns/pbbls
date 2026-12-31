@@ -13,6 +13,23 @@ struct CaptureFlowModelTests {
         return (CaptureFlowModel(haptic: { recorder.taps.append($0) }), recorder)
     }
 
+    @Test("a photo or a voice is a moment by itself only when nothing at all is on the page")
+    func untouched() {
+        func isUntouched(_ change: (CaptureFlowModel) -> Void = { _ in }, photoIsComing: Bool = false,
+                         pick: FacePick = .me, hasUnansweredSave: Bool = false) -> Bool {
+            let model = CaptureFlowModel(haptic: { _ in }, startingAt: .moment)
+            change(model)
+            return model.isUntouched(photoIsComing: photoIsComing, pick: pick, hasUnansweredSave: hasUnansweredSave)
+        }
+        #expect(isUntouched() && isUntouched({ $0.setDescription("  ") }))
+        #expect(!isUntouched({ $0.setName("Swim") }) && !isUntouched({ $0.setDescription("Cold") }))
+        #expect(!isUntouched({ $0.hasSnap = true }) && !isUntouched({ $0.hasVoice = true }))
+        #expect(!isUntouched({ $0.setHappenedAt(.now) }) && !isUntouched(photoIsComing: true))
+        #expect(!isUntouched(pick: FacePick(level: .people, people: [UUID()])))
+        #expect(!isUntouched(pick: FacePick(level: .connections, people: [])))
+        #expect(!isUntouched(hasUnansweredSave: true))
+    }
+
     @Test("photo advances to the moment page, which is the last step")
     func advance() {
         let (model, recorder) = model()

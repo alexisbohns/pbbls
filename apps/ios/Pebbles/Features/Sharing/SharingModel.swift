@@ -45,6 +45,8 @@ final class SharingModel: Identifiable {
     private(set) var saveError: String?
     /// A save nobody answered, until one succeeds: who sees the moment is not known.
     private(set) var unanswered: MomentSharing?
+    /// A save found the moment deleted.
+    private(set) var isGone = false
 
     /// The moment has a name or a description: something to show without its photo.
     private let hasText: Bool
@@ -80,7 +82,8 @@ final class SharingModel: Identifiable {
     }
 
     var canSave: Bool {
-        !isSaving && !needsPeople && (!asksPhoto || photo.value != nil) && choice != saved
+        // After a lost answer the server may hold another sharing than `saved`.
+        !isSaving && !needsPeople && (!asksPhoto || photo.value != nil) && (choice != saved || unanswered != nil)
     }
 
     /// Shared, but with nothing in it for anyone else to see. Not said while
@@ -146,8 +149,9 @@ final class SharingModel: Identifiable {
             try await store.setAudience(momentId, choice)
         } catch {
             logger.error("set_moment_audience failed: \(error.localizedDescription, privacy: .private)")
-            saveError = Self.message(for: error.localizedDescription)
             if WriteFailure(error) == .unanswered { unanswered = choice }
+            isGone = WriteFailure(error) == .refused(.momentNotFound)
+            saveError = Self.message(for: error.localizedDescription, isUnsure: unanswered != nil)
             if error.localizedDescription.contains("connection_not_found") { await loadPeople() }
             return nil
         }
@@ -156,12 +160,14 @@ final class SharingModel: Identifiable {
         return choice
     }
 
-    nonisolated static func message(for raw: String) -> String {
+    /// `isUnsure`: a save was not answered, so nobody knows that nothing changed.
+    nonisolated static func message(for raw: String, isUnsure: Bool = false) -> String {
         if raw.contains("connection_not_found") {
             // swiftlint:disable:next line_length
             return String(localized: "You are no longer connected with someone you picked. Check the list and save again.")
         }
         if raw.contains("moment_not_found") { return MomentWriteError.momentNotFound.userMessage }
+        if isUnsure { return unansweredShareMessage }
         return String(localized: "Couldn't change who can see it. Nothing changed, try again.")
     }
 }

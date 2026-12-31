@@ -18,7 +18,12 @@ struct PendingShotTests {
         let owner = UUID()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pending-shot-\(UUID().uuidString)")
         var drafts: CaptureDraftStore { CaptureDraftStore(directory: folder) }
-        var draft: CaptureDraftSnapshot.Saved? { drafts.load(ownerId: owner) }
+        /// What the next opening brings back.
+        var draft: CaptureDraftSnapshot.Saved? { drafts.next(ownerId: owner)?.saved }
+        /// The page someone was writing, whatever else waits.
+        var page: CaptureDraftSnapshot.Saved? { drafts.load(ownerId: owner) }
+        /// Nil once signed out.
+        lazy var session: UUID? = owner
 
         /// A shot with a `KeepOnce` of its own.
         func shot(at date: Date = Date(timeIntervalSince1970: 1_700_000_000.7)) -> PendingShot {
@@ -26,32 +31,47 @@ struct PendingShotTests {
                 UIColor.gray.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
             }
-            let once = KeepOnce(store: server.store)
             return PendingShot(.photo(image, SnapUploadCoordinator(repo: photos, retryDelay: .milliseconds(1))),
-                               takenAt: date, userId: owner, drafts: drafts, background: .none) {
-                try await once.save($0)
-            }
+                               takenAt: date, account: { self.session }, drafts: drafts, background: .none,
+                               store: { _ in self.server.store })
         }
 
         func recording(onto moment: UUID? = nil) throws -> (PendingShot, URL) {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
             try Data("voice".utf8).write(to: file)
-            let once = KeepOnce(store: server.store)
-            let shot = PendingShot(
-                .voice(RecordedVoice(fileURL: file, durationMs: 4_000),
-                       VoiceUploadCoordinator(repo: voices, retryDelay: .milliseconds(1))),
-                takenAt: Date(timeIntervalSince1970: 1_700_000_000), userId: owner, onto: moment,
-                drafts: drafts, background: .none) { try await once.save($0) }
-            return (shot, file)
+            let media = PendingShot.Media.voice(RecordedVoice(fileURL: file, durationMs: 4_000),
+                                                VoiceUploadCoordinator(repo: voices, retryDelay: .milliseconds(1)))
+            let takenAt = Date(timeIntervalSince1970: 1_700_000_000)
+            guard let moment else {
+                return (PendingShot(media, takenAt: takenAt, account: { self.session }, drafts: drafts,
+                                    background: .none, store: { _ in self.server.store }), file)
+            }
+            return (PendingShot(media, takenAt: takenAt, account: { self.session }, onto: moment,
+                                background: .none,
+                                save: { payload, _ in try await self.server.store.save(payload) }), file)
         }
 
-        /// The page the next opening brings back, kept at Me by a new app.
-        func keepRestoredPage() async throws -> UUID {
-            let page = try #require(draft)
+        /// The next opening, in a new app: the page it brings back, its file and its trace.
+        func reopen() -> (page: CaptureDraftSnapshot.Saved?, autosaver: CaptureDraftAutosaver) {
+            let autosaver = CaptureDraftAutosaver(store: drafts, ownerId: { self.session })
+            let page = autosaver.restoreNext()
+            autosaver.enabled = true
+            return (page, autosaver)
+        }
+
+        /// Keeps the page the next opening brings back, as `CaptureFlowView` does.
+        func keepRestoredPage(_ change: (inout SaveMomentPayload) -> Void = { _ in }) async throws -> UUID {
+            let (restored, autosaver) = reopen()
+            let page = try #require(restored)
+            autosaver.schedule(page)
             var payload = SaveMomentPayload(capture: page.draft, formSnap: nil, userId: owner)
             payload.snaps = page.snap.map { [.init(id: $0.id, storagePath: $0.storagePath, sortOrder: 0)] }
             payload.voice = page.voice.map { .init(id: $0.id, storagePath: $0.storagePath, durationMs: $0.durationMs) }
-            return try await KeepOnce(store: server.store).save(payload)
+            change(&payload)
+            let id = try await KeepOnce(store: server.store, trace: autosaver.trace) { autosaver.record($0) }
+                .save(payload)
+            autosaver.clear()
+            return id
         }
 
         var uploads: [UUID] {
@@ -77,7 +97,7 @@ struct PendingShotTests {
         #expect(row.payload.happenedAt == Date(timeIntervalSince1970: 1_700_000_000))
         #expect(row.payload.snaps?.map(\.id) == phone.uploads)
         await shot.retry()
-        await shot.discard()
+        #expect(shot.discard() == nil)
         #expect(phone.server.saves.count == 1 && phone.discarded.isEmpty)
     }
 
@@ -152,9 +172,9 @@ struct PendingShotTests {
         let phone = Phone(), shot = phone.shot()
         phone.server.faults = [.refused("not_authorized")]
         await shot.start()
-        async let first: Void = shot.discard()
-        async let second: Void = shot.discard()
-        _ = await (first, second)
+        let first = shot.discard(), second = shot.discard()
+        #expect(first != nil && second == nil)
+        await first?.value
         #expect(shot.state == .discarded)
         #expect(phone.discarded == phone.uploads)
         await shot.retry()
@@ -165,7 +185,7 @@ struct PendingShotTests {
     @Test("while it is being sent it cannot be let go")
     func lockedWhileSending() async throws {
         let phone = Phone(), shot = phone.shot()
-        phone.server.duringSave = { await shot.discard() }
+        phone.server.duringSave = { #expect(shot.discard() == nil) }
         await shot.start()
         #expect(phone.server.moments.count == 1 && phone.discarded.isEmpty)
         #expect(shot.isKept)
@@ -181,6 +201,8 @@ struct PendingShotTests {
         await shot.start()
         let written = try #require(during)
         #expect(written.snap?.id == phone.uploads.first)
+        // With what was sent, for the look a new app starts with.
+        #expect(written.trace.attempts.map(\.page.photos.first?.id) == [phone.uploads.first])
         #expect(written.draft.happenedAt == Date(timeIntervalSince1970: 1_700_000_000))
         #expect(phone.draft == nil)
     }
@@ -203,20 +225,111 @@ struct PendingShotTests {
         }
     }
 
-    @Test("words another page left on disk are still there after the shot, and during it")
-    func anotherPageOnDisk() async throws {
+    @Test("a page restored after a kill undoes nothing done to its moment meanwhile")
+    func namedElsewhere() async throws {
         let phone = Phone()
+        phone.server.faults = [.lostAnswer]
+        await phone.shot().start()
+        phone.server.elsewhere { $0.name = "Swim" }
+        _ = try await phone.keepRestoredPage()
+        #expect(phone.server.moments.count == 1 && phone.server.moments.first?.payload.name == "Swim")
+        #expect(phone.draft == nil)
+    }
+
+    // MARK: - Another page waits
+
+    /// Someone was writing this, with a photo of its own, when the app died.
+    private func unsavedPage(on phone: Phone) -> CaptureDraftSnapshot.Saved {
         var draft = CaptureDraft()
         draft.name = "Lake"
         draft.description = "Cold"
         draft.happenedAt = Date(timeIntervalSince1970: 1_600_000_000)
-        let page = CaptureDraftSnapshot.Saved(draft: draft, hasEditedDate: true, snap: nil)
+        let page = CaptureDraftSnapshot.Saved(draft: draft, hasEditedDate: true,
+                                              snap: .init(id: UUID(), storagePath: "u/lake"))
         phone.drafts.save(page, ownerId: phone.owner)
+        return page
+    }
+
+    @Test("kept or discarded, a shot removes its own file and never touches the page that waits")
+    func anotherPageOnDisk() async throws {
+        let phone = Phone(), page = unsavedPage(on: phone)
         var during: CaptureDraftSnapshot.Saved?
-        phone.server.duringSave = { during = phone.draft }
+        phone.server.duringSave = { during = phone.page }
         await phone.shot().start()
-        #expect(during?.draft.name == "Lake" && during?.snap != nil)
-        #expect(phone.draft == page)
+        #expect(during == page && phone.page == page && phone.draft == page)
         #expect(phone.server.moments.first?.payload.name == nil)
+
+        phone.server.duringSave = nil
+        phone.server.faults = [.refused("not_authorized")]
+        let refused = phone.shot()
+        await refused.start()
+        #expect(phone.draft?.snap?.id == phone.uploads.last && phone.page == page)
+        await refused.discard()?.value
+        #expect(phone.draft == page)
+    }
+
+    @Test("killed with a shot unanswered: it comes back first, the other page at the opening after, as two moments")
+    func shotFirst() async throws {
+        let phone = Phone(), page = unsavedPage(on: phone)
+        phone.server.faults = [.lostAnswer]
+        await phone.shot().start()
+
+        let shown = phone.reopen()
+        #expect(shown.page?.snap?.id == phone.uploads.first && shown.page?.draft.name == "")
+        #expect(phone.page == page)
+        // What is written on it goes to its own file.
+        var edited = try #require(shown.page)
+        edited.draft.name = "The canal"
+        shown.autosaver.schedule(edited)
+        shown.autosaver.flush()
+        #expect(phone.page == page && phone.draft?.draft.name == "The canal")
+
+        let shot = try await phone.keepRestoredPage()
+        #expect(phone.server.moments.map(\.id) == [shot])
+        #expect(phone.server.moments.first?.payload.name == "The canal")
+
+        #expect(phone.reopen().page == page)
+        let lake = try await phone.keepRestoredPage()
+        #expect(phone.server.moments.map(\.id) == [shot, lake])
+        #expect(phone.server.moments.last?.payload.name == "Lake" && phone.draft == nil)
+    }
+
+    @Test("a shot taken while an older one still waits: each has its file and its trace, the older one first")
+    func twoShots() async throws {
+        let phone = Phone()
+        phone.server.faults = [.neverArrived, .lostAnswer]
+        await phone.shot(at: Date(timeIntervalSince1970: 1_700_000_000)).start()
+        await phone.shot(at: Date(timeIntervalSince1970: 1_700_000_900)).start()
+        let sent = phone.uploads
+        #expect(sent.count == 2)
+        for expected in sent {
+            let (page, autosaver) = phone.reopen()
+            #expect(page?.snap?.id == expected)
+            #expect(autosaver.trace.attempts.flatMap(\.page.photos).map(\.id) == [expected])
+            _ = try await phone.keepRestoredPage()
+        }
+        #expect(phone.server.moments.count == 2 && phone.draft == nil)
+        #expect(Set(phone.server.moments.compactMap { $0.payload.snaps?.first?.id }) == Set(sent))
+    }
+
+    // MARK: - Signed out
+
+    @Test("without a session nothing is lost: it says so, and Retry sends it once someone is signed in")
+    func noSession() async throws {
+        let phone = Phone(), shot = phone.shot()
+        phone.session = nil
+        await shot.start()
+        #expect(shot.isFailed && shot.message == MomentWriteError.notAuthenticated.userMessage)
+        #expect(phone.uploads.isEmpty)
+        phone.session = phone.owner
+        await shot.retry()
+        #expect(phone.server.moments.count == 1)
+
+        phone.session = nil
+        let (voice, file) = try phone.recording()
+        await voice.start()
+        #expect(voice.isFailed && FileManager.default.fileExists(atPath: file.path))
+        await voice.discard()?.value
+        #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 }

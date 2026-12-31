@@ -11,6 +11,8 @@ struct SharingSheet: View {
     let opening: Opening
     /// The sharing saved, and how it reads on a row.
     let onSaved: (MomentSharing, String) -> Void
+    /// The moment was deleted meanwhile, and the sheet closes. Nil: the sheet says it.
+    var onGone: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Route] = []
@@ -64,7 +66,13 @@ struct SharingSheet: View {
     }
 
     private func save() async {
-        guard let saved = await model.save() else { return }
+        guard let saved = await model.save() else {
+            if model.isGone, let onGone {
+                onGone()
+                dismiss()
+            }
+            return
+        }
         TapHaptics.play(.selection)
         onSaved(saved, saved.summary(connections: model.connections))
         dismiss()

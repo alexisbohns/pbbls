@@ -25,9 +25,7 @@ final class PendingShares {
 
         /// "Kept for you. Léa can't see it yet", or that it could not be checked.
         var message: String {
-            guard failure == .refused else {
-                return String(localized: "Your moment is kept, but we couldn't check who can see it.")
-            }
+            guard failure == .refused else { return unansweredShareMessage }
             return ShareWords(pick: FacePick(level: sharing.level, people: Array(sharing.connectionIds)),
                               names: names).notYet
         }

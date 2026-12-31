@@ -1,5 +1,4 @@
 import SwiftUI
-import os
 
 /// The kept page (F4): the moment, who sees it, what can still be added, and
 /// Done, which is always enough. After the camera or the microphone kept it at
@@ -45,8 +44,6 @@ struct KeptPage: View {
         let happenedAt: Date
         let content: CompletingContent
     }
-
-    private static let logger = Logger(subsystem: "app.pbbls.ios", category: "kept-page")
 
     private var moment: MomentDetail { model.moment }
     private var draft: KeptFieldsSaver.Draft { model.fields.draft }
@@ -179,7 +176,7 @@ struct KeptPage: View {
                     isSmall: isBeside, isShared: false, actions: RecordPageActions())
             } else if isTyping {
                 if let voice = moment.voice {
-                    VoiceChip(durationMs: voice.durationMs, date: nil, upload: nil, action: closeKeyboard)
+                    KeptVoiceBand(voice: voice, playback: voicePlayback, date: draft.happenedAt)
                 }
             } else {
                 machine
@@ -248,7 +245,7 @@ struct KeptPage: View {
         if let voice = model.comingVoice, case .voice(let recorded, _) = voice.media {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 VoiceChip(durationMs: recorded.durationMs, date: nil,
-                          upload: voice.isFailed ? .failed : voice.isKept ? nil : .uploading) {}
+                          upload: comingUpload(voice)) {}
                     .allowsHitTesting(false)
                 if voice.isFailed {
                     if let message = voice.message { KeptNotice(text: message) }
@@ -259,6 +256,15 @@ struct KeptPage: View {
                     .buttonStyle(KeptTextButtonStyle())
                 }
             }
+        }
+    }
+
+    /// It went up when only its save failed: the line under it says what is known.
+    private func comingUpload(_ voice: PendingShot) -> AttachedVoice.UploadState? {
+        switch voice.state {
+        case .sending: .uploading
+        case .failed: voice.failure == nil ? .failed : nil
+        case .kept, .discarded: nil
         }
     }
 
@@ -378,7 +384,8 @@ struct KeptPage: View {
         func body(content: Content) -> some View {
             content
                 .sheet(item: page.$sharingSheet, onDismiss: page.sharingClosed) { sheet in
-                    SharingSheet(model: sheet, opening: .parts) { saved, _ in page.model.sharingSaved(saved) }
+                    SharingSheet(model: sheet, opening: .parts, onSaved: { saved, _ in page.model.sharingSaved(saved) },
+                                 onGone: page.model.deletedElsewhere)
                         .onAppear { page.closingSheet = sheet }
                 }
                 .sheet(item: page.$asking, onDismiss: page.peopleClosed) { detail in
@@ -400,7 +407,7 @@ struct KeptPage: View {
 
     /// A save whose answer never came: who sees the moment is no longer known.
     private func sharingClosed() {
-        if let asked = closingSheet?.unanswered { model.sharingUnsure(asked) }
+        if let asked = closingSheet?.unanswered, !model.isGone { model.sharingUnsure(asked) }
         closingSheet = nil
     }
 
@@ -410,15 +417,11 @@ struct KeptPage: View {
     }
 
     private func add(_ recorded: RecordedVoice) {
-        guard let userId = supabase.session?.user.id else {
-            Self.logger.error("voice recorded without a user: dropped")
-            try? FileManager.default.removeItem(at: recorded.fileURL)
-            return
-        }
         let service = MomentsService(client: supabase.client)
         let shot = PendingShot(
             .voice(recorded, VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))),
-            takenAt: .now, userId: userId, onto: moment.id, drafts: nil) { try await service.saveMoment($0) }
+            takenAt: .now, account: { [supabase] in supabase.session?.user.id }, onto: moment.id,
+            save: { payload, _ in try await service.saveMoment(payload) })
         Task { await model.add(shot) }
     }
 
@@ -464,11 +467,15 @@ struct KeptBar: View {
     /// Nil while it cannot be pressed.
     var onDone: (() -> Void)?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         ZStack {
             Text(title)
                 .pebblesFont(.buttonLabel)
                 .foregroundStyle(Color.pebbles.onSurface)
+                // Centred, a large Done would cover it.
+                .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
                 .opacity(showsTitle ? 1 : 0)
                 .accessibilityAddTraits(.isHeader)
             if onDone != nil || isLeaving {

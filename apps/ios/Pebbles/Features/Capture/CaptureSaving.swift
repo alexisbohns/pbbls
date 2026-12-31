@@ -29,8 +29,6 @@ struct CaptureSaving {
         var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
         // Capture never removes a voice: `removeVoice` stays unset.
         payload.voice = voices?.payloadVoice(userId: userId)
-        // A kill while it is sent brings back the page as it was sent.
-        autosaver?.flush()
         let outcome = await flow.keep(payload, sharing: sharing) { markKept() }
         switch outcome {
         case nil:

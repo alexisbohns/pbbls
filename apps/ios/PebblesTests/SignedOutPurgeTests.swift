@@ -142,13 +142,14 @@ struct SignedOutPurgeTests {
         fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: false, snap: nil), ownerId: owner)
         draft.description = "A few words"
         fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: true, snap: nil), ownerId: other)
+        fixture.captureDrafts.save(.init(draft: draft, hasEditedDate: false), ownerId: owner, .shot(UUID()))
         #expect(fixture.captureDrafts.load(ownerId: owner)?.draft.name == "Coffee")
         #expect(fixture.captureDrafts.load(ownerId: other)?.hasEditedDate == true)
 
         fixture.purge.run()
 
-        #expect(fixture.captureDrafts.load(ownerId: owner) == nil)
-        #expect(fixture.captureDrafts.load(ownerId: other) == nil)
+        #expect(fixture.captureDrafts.next(ownerId: owner) == nil)
+        #expect(fixture.captureDrafts.next(ownerId: other) == nil)
     }
 
     @Test("Souls and collections are forgotten, shared domains are kept")
