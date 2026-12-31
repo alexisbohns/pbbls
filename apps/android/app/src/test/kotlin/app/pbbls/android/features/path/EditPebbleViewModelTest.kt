@@ -300,6 +300,22 @@ class EditPebbleViewModelTest {
             assertFalse(h.state.isSaving)
         }
 
+    /** The page has just come: its lines are there to press, and the sentence has not settled. */
+    @Test
+    fun `a line pressed too early opens nothing, rather than another question`() =
+        runTest {
+            val h = opened()
+            h.time += 299.milliseconds
+            h.viewModel.openAt(SentenceQuestion.DURATION)
+            advanceUntilIdle()
+            assertFalse(h.state.isSentenceOpen)
+            h.time += 1.milliseconds
+            h.viewModel.openAt(SentenceQuestion.DURATION)
+            advanceUntilIdle()
+            assertTrue(h.state.isSentenceOpen)
+            assertEquals(SentenceQuestion.DURATION, h.state.sentence.question)
+        }
+
     @Test
     fun `leaving with a change asks first, and an answer put back is no change`() =
         runTest {

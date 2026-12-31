@@ -2037,6 +2037,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.start("m-1")
             advanceUntilIdle()
             assertEquals(SentenceDraft(), h.viewModel.uiState.value.sentence.draft)
+            assertNull(h.snapshots.stored["m-1"])
         }
 
     @Test
@@ -2079,15 +2080,101 @@ class CompleteFlowViewModelTest {
             assertTrue(h.snapshots.stored.isEmpty())
         }
 
+    /** The lists its domains are held to may take long, or never come: the answers do not wait for them. */
     @Test
-    fun `a restore never lands over an answer given while it waited`() =
+    fun `an answer given while the lists load joins the older ones, on the device too, and leaving loses nothing`() =
+        runTest {
+            for (leaves in listOf(true, false)) {
+                val h = harness()
+                val lists = CompletableDeferred<Unit>()
+                h.refs.hasLoaded = false
+                h.refs.loadGate = lists
+                h.snapshots.save("m-1", "user-1", CompleteSnapshot(positiveness = 1, emotionIds = listOf("e-1"), domainIds = listOf("d-1")))
+                h.viewModel.start("m-1")
+                h.viewModel.machine().pickDuration(3)
+                if (leaves) h.viewModel.onClose() else runCurrent()
+                val whole = CompleteSnapshot(3, 1, listOf("e-1"), listOf("d-1"))
+                assertEquals("leaves $leaves", whole, h.snapshots.stored["m-1"]?.second)
+                lists.complete(Unit)
+                advanceUntilIdle()
+                assertEquals("leaves $leaves", whole, h.snapshots.stored["m-1"]?.second)
+            }
+        }
+
+    @Test
+    fun `a draft whose only domain proves retired as it is sent makes nothing, and asks again`() =
         runTest {
             val h = harness()
-            h.snapshots.save("m-1", "user-1", CompleteSnapshot(intensity = 1, positiveness = 1, emotionIds = listOf("e-1")))
+            val lists = CompletableDeferred<Unit>()
+            h.refs.hasLoaded = false
+            h.refs.loadGate = lists
+            h.refs.domains = listOf(Domain("d-now", "pets", "Pets", ""))
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot(2, 1, listOf("e-1"), listOf("d-old")))
             h.viewModel.start("m-1")
-            h.viewModel.machine().pickDuration(3)
+            runCurrent()
+            h.viewModel.complete()
+            lists.complete(Unit)
             advanceUntilIdle()
-            assertEquals(SentenceDraft(intensity = 3), h.viewModel.uiState.value.sentence.draft)
+            assertTrue(h.write.completed.isEmpty())
+            val sentence = h.viewModel.uiState.value.sentence
+            assertEquals(emptyList<String>(), sentence.draft.domainIds)
+            assertEquals(SentenceQuestion.DOMAIN to SentencePhase.OPEN, sentence.question to sentence.phase)
+        }
+
+    // --- a pebble found on the moment: the answers kept here are for nothing ---
+
+    @Test
+    fun `the answers of a moment that has its pebble go, and are not written back`() =
+        runTest {
+            val opening = harness()
+            opening.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            opening.snapshots.save("m-1", "user-1", CompleteSnapshot(2, 1, listOf("e-1")))
+            opening.viewModel.start("m-1")
+            advanceUntilIdle()
+            opening.viewModel.onStopped()
+            assertNull("as it opens", opening.snapshots.stored["m-1"])
+
+            val sending = harness()
+            sending.viewModel.start("m-1")
+            advanceUntilIdle()
+            sending.answerEverything()
+            sending.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            sending.viewModel.complete()
+            advanceUntilIdle()
+            sending.viewModel.onStopped()
+            assertTrue(sending.write.completed.isEmpty())
+            assertNull("as it is sent", sending.snapshots.stored["m-1"])
+        }
+
+    /** Nobody added them to the moment: they are not dropped in silence (contract, point 12). */
+    @Test
+    fun `the people of that draft stay until they are written`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            h.draftWith("s-tom")
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.viewModel.onStopped()
+            assertTrue(h.write.people.isEmpty())
+            assertEquals(CompleteSnapshot(soulIds = listOf("s-tom")), h.snapshots.stored["m-1"]?.second)
+        }
+
+    /** The first read had no answer, and the one before the people's write finds the pebble. */
+    @Test
+    fun `a pebble found while adding the draft's people closes the flow and writes nobody`() =
+        runTest {
+            val h = harness()
+            val effects = recordEffects(h.viewModel.effects)
+            h.draftWith("s-tom")
+            h.read.moments = mapOf("m-1" to storedWithSkin("instant"))
+            h.read.failNext = IOException("offline")
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            effects.stop()
+            assertTrue(h.write.people.isEmpty())
+            assertEquals(1, effects.values.count { it == CompleteFlowEffect.Dismiss })
+            assertEquals(CompleteSnapshot(soulIds = listOf("s-tom")), h.snapshots.stored["m-1"]?.second)
         }
 
     @Test
@@ -2409,7 +2496,7 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
-    fun `leaving before the draft is back does not erase it, and a first answer does not lose its people`() =
+    fun `leaving while the lists load does not erase the draft, and a first answer does not lose its people`() =
         runTest {
             for (leaves in listOf(true, false)) {
                 val h = harness()
@@ -2425,7 +2512,7 @@ class CompleteFlowViewModelTest {
             }
         }
 
-    /** The draft is being read back until the gate opens. */
+    /** The draft waits for the reference lists until the gate opens. */
     private fun Harness.slowDraft(vararg soulIds: String): CompletableDeferred<Unit> {
         val gate = CompletableDeferred<Unit>()
         momentWith()
@@ -2436,7 +2523,7 @@ class CompleteFlowViewModelTest {
     }
 
     @Test
-    fun `a pebble made before the draft is back waits for it, and its people are written`() =
+    fun `a pebble made while the lists load waits for them, and its people are written`() =
         runTest {
             val h = harness()
             val gate = h.slowDraft("s-ana")
@@ -2450,7 +2537,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf("m-1" to listOf("s-ana")), h.write.people)
             assertEquals(
-                listOf("e-1"),
+                listOf("e-9", "e-1"),
                 h.write.completed
                     .single()
                     .emotionIds,

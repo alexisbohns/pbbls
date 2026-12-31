@@ -225,7 +225,7 @@ class EditPebbleViewModel
 
         fun openAt(question: SentenceQuestion) {
             page ?: return
-            model.openAt(question)
+            if (!model.openAt(question)) return
             updateContent { it.copy(isSentenceOpen = true, openedAt = question) }
         }
 

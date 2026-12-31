@@ -180,9 +180,11 @@ class CompleteFlowViewModel
 
         /** The end screen's re-read. One at a time: an older one must not bring older words back. */
         private var rereading: Job? = null
-        private var draftRestore: Job? = null
 
-        /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
+        /** The older draft's domains are being held to the lists: see [takeOffRetired]. */
+        private var draftCheck: Job? = null
+
+        /** A read found a pebble on a moment this flow did not complete: nothing here may write, nor keep the answers. */
         private var isFinishedElsewhere = false
 
         /**
@@ -237,9 +239,6 @@ class CompleteFlowViewModel
             prepareStone = prepare
         }
 
-        /** The draft has been read back; before that, saving would erase it. */
-        private var isRestored = false
-
         /** The new pebble's achievement check waits for its ceremony: nothing may come over a stone being born (#1692). */
         private var isCheckOwed = false
 
@@ -266,8 +265,7 @@ class CompleteFlowViewModel
                             // pebble this VM never made: blank questions over it would let a full payload replace its
                             // answers. Leave instead; the stack below is the origin.
                             if (detail.pebble != null && completed == null) {
-                                isFinishedElsewhere = true
-                                leave(CompleteFlowEffect.Dismiss)
+                                finishElsewhere(id)
                                 return@onSuccess
                             }
                             if (detail.pebble == null) {
@@ -285,16 +283,17 @@ class CompleteFlowViewModel
                             }
                         }.onFailure { Log.w(TAG, "moment load failed; the end screen shows no name, week or words row", it) }
                 }
-            val restoring =
-                viewModelScope.launch {
-                    restore(id)
-                    isRestored = true
-                }
-            draftRestore = restoring
+            // Silent (A-5), and at once: an answer given now joins the older ones.
+            val older = userId?.let { snapshots.load(id, it) }
+            if (older != null) model.restore(older.toSentence(knownDomainIds = null))
+            val checking = viewModelScope.launch { if (older != null) takeOffRetired(older) }
+            draftCheck = checking
             viewModelScope.launch {
-                restoring.join()
-                launch { addDraftPeople(id) }
-                // Each answer is on the device as soon as it is given.
+                checking.join()
+                addDraftPeople(id)
+            }
+            // Each answer is on the device as soon as it is given.
+            viewModelScope.launch {
                 model.state
                     .map { it.draft }
                     .distinctUntilChanged()
@@ -302,17 +301,28 @@ class CompleteFlowViewModel
             }
         }
 
-        /**
-         * Silent restore (A-5). Only a retired domain is left out: see [domainsToTrust].
-         */
-        private suspend fun restore(id: String) {
-            val owner = userId ?: return
-            val snapshot = snapshots.load(id, owner) ?: return
+        /** The one thing a draft may hold that nothing could undo: see [domainsToTrust]. It may wait for the lists. */
+        private suspend fun takeOffRetired(older: CompleteSnapshot) {
             if (!refs.hasLoaded) {
-                runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; restoring unsanitized", it) }
+                runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; the draft stays unchecked", it) }
             }
-            val knownDomainIds = refs.domainsToTrust(snapshot.domainIds)
-            model.restore(snapshot.toSentence(knownDomainIds))
+            val kept = older.toSentence(refs.domainsToTrust(older.domainIds)).domainIds
+            model.takeOffDomains(older.toSentence(knownDomainIds = null).domainIds.toSet() - kept.toSet())
+        }
+
+        /** A pebble this flow did not make. */
+        private fun isFromElsewhere(pebble: MomentPebble): Boolean = !isMade && unanswered.none { it.made(pebble) }
+
+        /**
+         * The moment has its pebble, so the answers kept here would only come back if it were deleted. The people nobody has
+         * added to the moment stay (#1871).
+         */
+        private fun finishElsewhere(id: String) {
+            isFinishedElsewhere = true
+            userId?.let { owner ->
+                snapshots.load(id, owner)?.let { snapshots.save(id, owner, CompleteSnapshot(soulIds = it.soulIds)) }
+            }
+            leave(CompleteFlowEffect.Dismiss)
         }
 
         /**
@@ -326,7 +336,15 @@ class CompleteFlowViewModel
                 peopleWriter.add(
                     momentId = id,
                     pending = { draft.pendingSoulIds },
-                    readPeople = { readWithin(id, "people", isLimited = false)?.people?.map { it.id } },
+                    readPeople = {
+                        val read = readWithin(id, "people", isLimited = false)
+                        if (read?.pebble?.let(::isFromElsewhere) == true) {
+                            finishElsewhere(id)
+                            null
+                        } else {
+                            read?.people?.map { it.id }
+                        }
+                    },
                     settle = { settleDraftPeople(id, it) },
                 )
             }
@@ -355,11 +373,11 @@ class CompleteFlowViewModel
             snapshots.load(id, owner)?.let { snapshots.save(id, owner, it.withoutPeople(settled)) }
         }
 
-        /** The sentence as it stands, on the device. Nothing before the older draft is back, which this would erase. */
+        /** The sentence as it stands, on the device. Nothing once the moment has its pebble. */
         private fun saveDraft() {
             val id = momentId ?: return
             val owner = userId ?: return
-            if (isRestored && !isMade) snapshots.save(id, owner, CompleteSnapshot.from(draft))
+            if (!isMade && !isFinishedElsewhere) snapshots.save(id, owner, CompleteSnapshot.from(draft))
         }
 
         /** The app leaves the screen, and may not come back. */
@@ -658,16 +676,15 @@ class CompleteFlowViewModel
         private suspend fun makePebble(id: String) {
             // Never before the load has answered; a failed load answers too, and must not block making a pebble.
             momentLoad?.join()
-            // Nor before the draft is back: its people are to be written, and the pebble clears it.
-            draftRestore?.join()
+            // Nor before the draft is checked, or a retired domain would have the pebble refused.
+            draftCheck?.join()
             if (isFinishedElsewhere) {
                 model.cancelSending()
                 return
             }
-            // The flow was cleared during that wait: the draft stays for next time, whole. A restore that ran to its
-            // end has set this, whatever it found.
-            if (!isRestored) {
-                Log.w(TAG, "cleared before the draft was back; no pebble is made")
+            // The flow was cleared during that wait: the draft stays for next time, whole. Or its only domain was retired.
+            if (draftCheck?.isCancelled == true || !draft.isComplete) {
+                Log.w(TAG, "the draft is unchecked or no longer complete; no pebble is made")
                 model.cancelSending()
                 return
             }
@@ -681,10 +698,9 @@ class CompleteFlowViewModel
                     val read = fresh ?: startRead()
                     // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
                     val found = read?.pebble
-                    if (found != null && unanswered.none { it.made(found) }) {
-                        isFinishedElsewhere = true
+                    if (found != null && isFromElsewhere(found)) {
                         model.cancelSending()
-                        leave(CompleteFlowEffect.Dismiss)
+                        finishElsewhere(id)
                         return
                     }
                     lastPreWriteRead = read ?: lastPreWriteRead

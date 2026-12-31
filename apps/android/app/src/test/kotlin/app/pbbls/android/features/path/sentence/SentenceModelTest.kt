@@ -244,6 +244,30 @@ class SentenceModelTest {
         assertEquals(SentencePhase.SENDING, sending.state.value.phase)
     }
 
+    /** They were retired since the draft was kept: found out later, whatever is on screen, and while sending too. */
+    @Test
+    fun `domains are taken off silently`() {
+        val model = model(DOMAIN, answered.copy(domainIds = listOf("d1", "d2")))
+        assertTrue(model.beginSending())
+        model.takeOffDomains(setOf("d1", "d9"))
+        assertEquals(listOf("d2"), model.draft.domainIds)
+        assertTrue(haptics.isEmpty())
+        val now = model.state.value
+        model.takeOffDomains(setOf("d1"))
+        assertSame(now, model.state.value)
+    }
+
+    @Test
+    fun `opening a question says whether it did`() {
+        val model = model(DOMAIN)
+        assertTrue(model.openAt(POLARITY))
+        assertFalse("not settled", model.openAt(DURATION))
+        assertEquals(POLARITY, model.question)
+        time += SentenceModel.SETTLE
+        assertTrue(model.openAt(DURATION))
+        assertEquals(DURATION, model.question)
+    }
+
     @Test
     fun `the people left to add are the caller's to settle, while sending too`() {
         val model = model(DOMAIN, answered.copy(pendingSoulIds = listOf("s1", "s2")))

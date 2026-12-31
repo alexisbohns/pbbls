@@ -501,7 +501,6 @@ class KeptViewModelTest {
         }
 
     /** What an earlier process had typed and not saved, on a page that is not read yet. */
-
     private fun TestScope.killedWith(name: String?): SavedStateHandle {
         val page = open()
         page.server.faults += List(9) { Fault.NeverArrived }

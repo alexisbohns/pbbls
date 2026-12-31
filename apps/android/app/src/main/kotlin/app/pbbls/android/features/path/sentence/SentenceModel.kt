@@ -121,11 +121,21 @@ class SentenceModel(
         return true
     }
 
-    /** Opens the sentence at [question], over a page of its own: a new screen, even at the question it was left on. */
-    fun openAt(question: SentenceQuestion) {
-        if (!isListening) return
+    /**
+     * Opens the sentence at [question], over a page of its own: a new screen, even at the question it was left on. False when
+     * it did not, so that the page does not show another question.
+     */
+    fun openAt(question: SentenceQuestion): Boolean {
+        if (!isListening) return false
         show(current.copy(question = question, isListOpen = false), TapHaptic.ADVANCE)
         screenSince = time.markNow()
+        return true
+    }
+
+    /** Silent: retired since the draft was kept. Nothing could untick them, and the server would refuse them for ever. */
+    fun takeOffDomains(ids: Set<String>) {
+        if (current.phase == SentencePhase.DONE || current.draft.domainIds.none(ids::contains)) return
+        show(current.copy(draft = current.draft.copy(domainIds = current.draft.domainIds - ids)))
     }
 
     /**
