@@ -1974,4 +1974,49 @@ class KeptViewModelTest {
             assertEquals(people("c-2"), page.ui.seenBy)
             assertNull(page.ui.notice)
         }
+
+    @Test
+    fun `a Show that could not read the moment says so, though the network is back at once`() =
+        runTest {
+            val page = noted()
+            val gate = CompletableDeferred<Unit>()
+            page.server.readGate = gate
+            page.server.failingReads = 1
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            assertTrue("a Done that waited stays, to be read", page.ends(this) { gate.complete(Unit) }.isEmpty())
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertTrue(page.ui.isNoticeSettled)
+            assertEquals(1, page.ui.holds)
+            assertTrue(page.server.audiences.isEmpty())
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertNull(page.ui.notice)
+            assertEquals("asked again", tom, page.ui.question?.connection)
+        }
+
+    /** The other half of it: what was saved from here is still known, so the question stays and says that it did not work. */
+    @Test
+    fun `a Show that could not read a moment shared from here keeps the question, with its error`() =
+        runTest {
+            val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            page.vm.onPerson("c-1")
+            // The save is what is known of it, and no read has come after it.
+            page.server.readsFail = true
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+            page.vm.onPeople(page.id, listOf(tommy))
+            page.vm.onAdded(page.id, listOf("s-tom"))
+            advanceUntilIdle()
+            assertEquals(withLea, page.ui.seenBy)
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertEquals(tom, page.ui.question?.connection)
+            assertTrue(page.ui.hasQuestionProblem)
+            assertNull(page.ui.notice)
+            assertEquals(1, page.server.audiences.size)
+        }
 }

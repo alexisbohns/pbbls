@@ -935,8 +935,9 @@ class KeptViewModel
                     is ShowOutcome.Sheet -> effectsOut.emit(KeptEffect.ChangeSharing(outcome.detail, outcome.picked))
                     ShowOutcome.Nothing -> Unit
                 }
-                // A lost answer is settled by Check again. A refusal may be of a moment that is gone.
-                val isReadLater = outcome == ShowOutcome.Unchecked || outcome == ShowOutcome.Gone
+                // A lost answer is settled by Check again, and so is a read that has just failed: another one, unasked for,
+                // would take back the line that says it. A refusal may be of a moment that is gone.
+                val isReadLater = outcome == ShowOutcome.Unchecked || outcome == ShowOutcome.Gone || audiences.isUnsure(momentId)
                 if (!isReadLater) readAfterShare()
             }
         }
