@@ -58,9 +58,10 @@ struct SoulChooser<Header: View>: View {
                         .overlay(alignment: .top) {
                             VStack(alignment: .leading, spacing: 0) { list }
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .clipped()
-                    bottomBar
+                    bottomBar.fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

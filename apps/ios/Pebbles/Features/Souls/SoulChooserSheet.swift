@@ -23,6 +23,7 @@ struct SoulChooserSheet: View {
 
     @Environment(ReferenceDataService.self) private var refs
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SoulChooserModel?
 
     var body: some View {
@@ -36,7 +37,8 @@ struct SoulChooserSheet: View {
             }
         }
         .background(Color.pebbles.surface)
-        .presentationDetents(detents)
+        // At half height the largest types leave no room for a question and Done.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.pebbles.surface)
         .interactiveDismissDisabled(isConfirming || linking?.isSaving == true)

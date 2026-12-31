@@ -138,7 +138,7 @@ struct SoulAddRow: View {
                     .frame(width: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     title.pebblesFont(.bodyEmphasized)
-                    detail.pebblesFont(.subhead)
+                    detail.pebblesFont(.subhead).fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(ink)
                 .multilineTextAlignment(.leading)
@@ -173,8 +173,8 @@ struct SoulAddRow: View {
     private var title: some View {
         switch kind {
         case .plain: Text("Add \(name)").lineLimit(1)
-        case .linked: Text("Add \(name) and link")
-        case .apart: Text("Add \(name) without linking")
+        case .linked: Text("Add \(name) and link").fixedSize(horizontal: false, vertical: true)
+        case .apart: Text("Add \(name) without linking").fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -21,7 +21,8 @@ struct PeopleQuestionLine<Drawing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(spacing: Spacing.md) {
-                drawing().accessibilityHidden(true)
+                // The words need the whole width there.
+                if !typeSize.isAccessibilitySize { drawing().accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: question)
                         .pebblesFont(.bodyEmphasized)
@@ -47,9 +48,7 @@ struct PeopleQuestionLine<Drawing: View>: View {
     }
 
     private var answers: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Spacing.xs)) : AnyLayout(HStackLayout(spacing: Spacing.sm))
-        return layout {
+        HStack(spacing: Spacing.sm) {
             Button { answer(onYes) } label: {
                 Text(yes)
                     .opacity(isSending ? 0 : 1)
@@ -62,7 +61,8 @@ struct PeopleQuestionLine<Drawing: View>: View {
                 Text("No")
                     .pebblesFont(.buttonLabel)
                     .foregroundStyle(Color.pebbles.primary)
-                    .padding(.horizontal, Spacing.xl)
+                    .fixedSize()
+                    .padding(.horizontal, typeSize.isAccessibilitySize ? Spacing.md : Spacing.xl)
                     .frame(minHeight: 48)
                     .contentShape(Rectangle())
             }
