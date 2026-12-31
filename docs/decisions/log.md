@@ -2644,3 +2644,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** A new privileged `profiles` column goes into both guard functions, the update trigger's column list and `PINNED` in `verify-profiles-privileged-guard.ts`. A denial harness that probes strangers cannot see this class: probe as the owner, on update, insert, upsert and delete.
 - **Supersedes / Superseded-by:** extends the entry on #739; it does not replace it.
 - **Refs:** #739, `packages/supabase/supabase/migrations/20270104090000_profiles_insert_delete_guard.sql`.
+
+## 2026-12-31 — The admin analytics leave out test accounts and Google Play robots
+
+- **Status:** taken
+- **Scope:** db, admin
+- **Context:** Google Play signs a robot in with a throwaway Google account to try each build we upload. With the accounts our own tests leave, they inflated users, sign-ups, retention and pebbles.
+- **Decision:** Every analytics view reads `private.analytics_users` and `private.analytics_pebbles` instead of `auth.users` and `public.pebbles`. They leave out reserved and "test" addresses, the store-review accounts, and Google accounts shaped `letters.12345@gmail.com` with no pebble made more than two days after sign-up. Nothing is deleted.
+- **Why:** Each upload brings new robots, so deleting them never ends. A rule computed on read needs no list to maintain and publishes no address in this repository. The two-day condition gives a real person with such an address back to the figures.
+- **Consequences:** The past figures change too. A new analytics view must read the two filtered views; `scripts/sql/analytics-accounts.sql` fails in CI if one reads the raw tables. If Google changes the shape of its accounts, the rule needs a new look.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** `packages/supabase/supabase/migrations/20270105090000_analytics_exclude_test_accounts.sql`.
