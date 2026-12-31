@@ -91,12 +91,12 @@ class SoulConnectionViewModelTest {
             val server = server(linkedTo = "c-lea")
             val vm = page(server)
             server.linkFaults += LinkFault.NEVER_ARRIVED
-            vm.unlink()
+            vm.unlink(lea)
             advanceUntilIdle()
             assertEquals(lea, vm.ui.linked)
             assertEquals(R.string.soul_link_undo_error, vm.ui.unlinkErrorRes)
             assertEquals(1, vm.ui.failures)
-            vm.unlink()
+            vm.unlink(lea)
             advanceUntilIdle()
             assertEquals(listOf("soul" to null, "soul" to null), server.linkWrites)
             assertNull(vm.ui.linked)
@@ -216,5 +216,22 @@ class SoulConnectionViewModelTest {
             vm.onResumed()
             advanceUntilIdle()
             assertFalse("once", vm.ui.isPicking)
+        }
+
+    @Test
+    fun `an undo drawn for one connection does not undo the link to another`() =
+        runTest {
+            val server = server(linkedTo = "c-lea")
+            val vm = page(server)
+            server.links = listOf(SoulLink("soul", "Léa", "c-tom"))
+            repeat(2) { vm.onResumed() }
+            advanceUntilIdle()
+            assertEquals(tom, vm.ui.linked)
+            vm.unlink(lea)
+            advanceUntilIdle()
+            assertTrue(server.linkWrites.isEmpty())
+            vm.unlink(tom)
+            advanceUntilIdle()
+            assertEquals(listOf("soul" to null), server.linkWrites)
         }
 }

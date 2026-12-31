@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.PbblsGlyph
@@ -81,7 +82,7 @@ internal fun SoulConnectionRow(
     state: SoulConnectionState,
     name: String,
     onChoose: () -> Unit,
-    onUndo: () -> Unit,
+    onUndo: (Connection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!state.showsRow) return
@@ -122,8 +123,8 @@ internal fun SoulConnectionRow(
                         )
                     }
                 }
-                if (linkedName != null) {
-                    UndoLinkButton(linkedName, state.isSaving, onUndo, Modifier.padding(end = space.xs))
+                if (linked != null && linkedName != null) {
+                    UndoLinkButton(linkedName, state.isSaving, { onUndo(linked) }, Modifier.padding(end = space.xs))
                 }
             }
         }

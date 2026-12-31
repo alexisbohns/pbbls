@@ -149,8 +149,9 @@ class SoulConnectionViewModel
             }
         }
 
-        fun unlink() {
-            if (state.isSaving || state.linked == null) return
+        /** Undo, on the line that names [connection]: the link to anyone else is not its own to undo. */
+        fun unlink(connection: Connection) {
+            if (state.isSaving || state.linked?.connectionId != connection.connectionId) return
             write(null) { failure ->
                 Log.e(TAG, "link_soul failed to undo", failure)
                 _uiState.update {
