@@ -385,7 +385,7 @@ private fun FieldsPage(
                 },
                 canKeep = uiState.canShow,
                 isKeeping = uiState.isSharing,
-                onKeep = actions.onShow,
+                onKeep = { actions.onShow(uiState.choice) },
                 isFolded = typing != null,
                 nameOnly = nameOnly,
                 // Over the keyboard the page's own line is out of sight.
@@ -519,7 +519,11 @@ private fun noticeText(
             val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
             listOfNotNull(words.notYetText(resources), why).joinToString(". ")
         }
-        is ShareNotice.NotAdded -> stringResource(R.string.kept_not_added, notice.name ?: stringResource(R.string.connections_unnamed_peer))
+        is ShareNotice.NotAdded ->
+            stringResource(
+                R.string.kept_not_added,
+                notice.person.name ?: stringResource(R.string.connections_unnamed_peer),
+            )
         ShareNotice.Unchecked -> stringResource(R.string.sharing_unchecked)
         ShareNotice.StaysWithYou -> stringResource(R.string.sharing_stays_with_you)
         ShareNotice.SomeoneGone -> stringResource(R.string.sharing_someone_gone)
@@ -539,7 +543,9 @@ private fun Notice(
                 button = stringResource(R.string.action_retry),
                 isBusy = uiState.isSharing,
                 enabled = uiState.canRetryShare,
-                onPress = actions.onShow,
+                onPress = {
+                    if (notice is ShareNotice.NotAdded) actions.onShowAgain(notice.person) else actions.onShow(uiState.choice)
+                },
             )
         ShareNotice.Unchecked ->
             FailedLine(

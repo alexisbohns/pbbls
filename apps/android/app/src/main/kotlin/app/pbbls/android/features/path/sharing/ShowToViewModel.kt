@@ -81,8 +81,8 @@ class ShowToViewModel
             if (oneMore.begin(proposal, moment)) send()
         }
 
-        fun retry() {
-            if (oneMore.beginRetry()) send()
+        fun retry(person: AddedPerson) {
+            if (oneMore.beginRetry(person)) send()
         }
 
         fun decline(proposal: ShowProposal) = oneMore.decline(proposal)

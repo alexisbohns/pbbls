@@ -183,10 +183,10 @@ class ShowToOneMore internal constructor(
         return true
     }
 
-    /** As [begin], for whom a share was refused. Lost, only a check may settle it. */
-    fun beginRetry(): Boolean {
+    /** As [begin], for [person], whom a share was refused and whom the line names. Lost, only a check may settle it. */
+    fun beginRetry(person: AddedPerson): Boolean {
         val now = state.value
-        if (now.isRunning || now.owed == null || now.isOwedUnsure) return false
+        if (now.isRunning || now.owed != person || now.isOwedUnsure) return false
         mutableState.update { it.copy(isRunning = true, isSomeoneGone = false, hasProblem = false) }
         return true
     }

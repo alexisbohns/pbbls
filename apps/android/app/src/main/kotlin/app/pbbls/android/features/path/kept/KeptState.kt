@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.ShowProposal
 
@@ -15,7 +16,7 @@ sealed interface ShareNotice {
 
     /** As [Refused], for the one person who was to be added to those who see it. */
     data class NotAdded(
-        val name: String?,
+        val person: AddedPerson,
     ) : ShareNotice
 
     /** The answer was lost: nobody is named, and Check again reads the moment. */

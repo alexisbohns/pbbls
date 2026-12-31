@@ -27,8 +27,10 @@ import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.DeleteErrorDialog
 import app.pbbls.android.features.path.people.WhoWasThereSheet
 import app.pbbls.android.features.path.people.WhoWasThereViewModel
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.FaceActions
 import app.pbbls.android.features.path.sharing.PeopleFacesSheet
+import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheet
 import app.pbbls.android.features.path.sharing.SharingViewModel
@@ -48,7 +50,10 @@ class KeptActions(
     val onDoor: (KeptDoor) -> Unit = {},
     val onPeople: () -> Unit = {},
     val onSharing: () -> Unit = {},
-    val onShow: () -> Unit = {},
+    /** The bar's button, and Try again on what it asked for: with the choice it was drawn from. */
+    val onShow: (SharingChoiceState) -> Unit = {},
+    /** Try again, on the line that names this person. */
+    val onShowAgain: (AddedPerson) -> Unit = {},
     val onShowToo: (ShowProposal) -> Unit = {},
     val onNotToo: (ShowProposal) -> Unit = {},
     val onCheckAgain: () -> Unit = {},
@@ -148,7 +153,8 @@ fun KeptScreen(
                 onDoor = { door -> leaving { viewModel.onDoor(door) } },
                 onPeople = { leaving(viewModel::onPeopleRow) },
                 onSharing = { leaving(viewModel::onSharingRow) },
-                onShow = { leaving(viewModel::onShow) },
+                onShow = { said -> leaving { viewModel.onShow(said) } },
+                onShowAgain = { person -> leaving { viewModel.onShowAgain(person) } },
                 onShowToo = viewModel::onShowToo,
                 onNotToo = viewModel::onNotToo,
                 onCheckAgain = viewModel::onCheckAgain,

@@ -48,6 +48,7 @@ import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.ShareNotice
 import app.pbbls.android.features.path.sentence.SentenceModel
 import app.pbbls.android.features.path.sentence.SentenceState
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingActions
@@ -121,7 +122,7 @@ class SpokenFailuresTest {
 
     @Test
     fun `the kept page says a share that failed once the moment is known to be there`() {
-        val refused = kept.copy(notice = ShareNotice.NotAdded("Léa"), failures = KeptFailures(share = 1))
+        val refused = kept.copy(notice = ShareNotice.NotAdded(AddedPerson("s-lea", "c-1", "Léa")), failures = KeptFailures(share = 1))
         assertSaid(
             keptPage,
             refused.copy(isNoticeSettled = false) to emptyList(),

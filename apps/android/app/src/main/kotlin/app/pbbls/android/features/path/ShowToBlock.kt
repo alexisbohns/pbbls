@@ -17,6 +17,7 @@ import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.card.CardLayout
 import app.pbbls.android.features.path.kept.FailedLine
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.sharing.ShowToQuestion
 import app.pbbls.android.features.path.sharing.ShowToState
@@ -27,7 +28,7 @@ import app.pbbls.android.features.path.sharing.showToQuestion
 internal class ShowToActions(
     val onShow: (ShowProposal, MomentDetail) -> Unit = { _, _ -> },
     val onNo: (ShowProposal) -> Unit = {},
-    val onRetry: () -> Unit = {},
+    val onRetry: (AddedPerson) -> Unit = {},
 )
 
 /** What stands under who was there, at most a line of what did not go through and one question. */
@@ -96,7 +97,7 @@ internal fun ShowToBlock(
                 text = it,
                 button = stringResource(R.string.action_retry),
                 isBusy = state.isRunning,
-                onPress = actions.onRetry,
+                onPress = { state.owed?.let(actions.onRetry) },
             )
         }
         line.gone?.let { FailedLine(it) }

@@ -35,6 +35,7 @@ import app.pbbls.android.features.path.PathChange
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.PendingShare
 import app.pbbls.android.features.path.sharing.PendingShares
@@ -42,6 +43,7 @@ import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.ShareOutcome
 import app.pbbls.android.features.path.sharing.SharingChoice
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
+import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.ShowOutcome
 import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.sharing.ShowToOneMore
@@ -805,7 +807,7 @@ class KeptViewModel
             return when {
                 choice.state.value.isUnchecked -> ShareNotice.Unchecked
                 pending != null -> ShareNotice.Refused
-                showing.owed != null && !showing.isOwedUnsure -> ShareNotice.NotAdded(showing.owed.name)
+                showing.owed != null && !showing.isOwedUnsure -> ShareNotice.NotAdded(showing.owed)
                 audiences.isUnsure(momentId) -> ShareNotice.Unchecked
                 showing.isSomeoneGone -> ShareNotice.SomeoneGone
                 else -> lastWord
@@ -823,26 +825,34 @@ class KeptViewModel
         }
 
         /**
-         * The bar's button and Try again: the only way to show the moment to anyone, and to who is picked at this tap.
+         * The bar's button, and Try again when it was refused: the moment is shown to who the button names, and to nobody
+         * else. [said] is the choice it was drawn from: one that has changed since sends nothing, the new words are there.
          * When the line cannot name them all, this tap only reads the people, and the next one shares. They are shown
          * what is on screen: nothing leaves before the last text is saved.
          */
-        fun onShow() {
+        fun onShow(said: SharingChoiceState) {
             val now = choice.state.value
+            if (now.pick != said.pick || now.sharing != said.sharing) return
             if (isOver || shareJob?.isActive == true || leaving?.isActive == true || now.isUnchecked) return
-            if (oneMore.state.value.owed != null) {
-                if (oneMore.beginRetry()) showToOneMore()
-                return
-            }
             runShare {
                 when {
                     // The moment first: the share may have landed since, or been made elsewhere.
                     now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople() else countShareFailure()
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
-                    flushOrHold() -> share()
+                    flushOrHold() -> {
+                        // Whoever else was to be added is given up: who sees the moment is chosen anew.
+                        oneMore.forget()
+                        share()
+                    }
                     else -> choice.release()
                 }
             }
+        }
+
+        /** Try again, on the line that names [person]: they alone are asked for again. */
+        fun onShowAgain(person: AddedPerson) {
+            if (isOver || shareJob?.isActive == true || leaving?.isActive == true) return
+            if (oneMore.beginRetry(person)) showToOneMore()
         }
 
         private fun runShare(block: suspend () -> Unit) {

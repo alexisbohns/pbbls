@@ -22,6 +22,7 @@ import app.pbbls.android.features.path.kept.KeptFields
 import app.pbbls.android.features.path.kept.KeptUiState
 import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.ShareNotice
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
@@ -332,5 +333,5 @@ fun Kept_ShowToProblem() {
 @Preview(name = "night", showBackground = true, widthDp = 390, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun Kept_ShowToRefused() {
-    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, notice = ShareNotice.NotAdded("Tom")) }
+    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, notice = ShareNotice.NotAdded(AddedPerson("Sam", "c-tom", "Tom"))) }
 }

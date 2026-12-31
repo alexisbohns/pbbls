@@ -224,11 +224,11 @@ class SoulLinking(
     }
 
     /**
-     * Takes back the last link made here, unless it was changed elsewhere since. Not asked about again: it was answered
+     * Takes back [link], the last one made here, unless it was changed elsewhere since. Not asked about again: it was answered
      * twice.
      */
-    fun undo() {
-        val link = made ?: return
+    fun undo(link: LinkQuestion) {
+        if (link != made) return
         saving {
             failure = null
             runCatchingCancellable { if (isStanding(link)) send(link.soulId, null) }

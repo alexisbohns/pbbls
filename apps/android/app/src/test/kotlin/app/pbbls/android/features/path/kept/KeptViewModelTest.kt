@@ -150,6 +150,13 @@ class KeptViewModelTest {
         return effects.values
     }
 
+    /** The bar's button, or Try again, as the page draws it now. */
+    private fun KeptViewModel.onShow() {
+        val shown = uiState.value as KeptUiState.Content
+        val notice = shown.notice
+        if (notice is ShareNotice.NotAdded && !shown.showsBar) onShowAgain(notice.person) else onShow(shown.choice)
+    }
+
     private fun Page.name(value: String) = MomentSavePayload(id = id, name = value)
 
     // ---- The fields (contract 14) ----
@@ -1165,7 +1172,7 @@ class KeptViewModelTest {
             page.server.readsFail = false
             page.vm.retry()
             advanceUntilIdle()
-            assertEquals(ShareNotice.NotAdded("Léa"), page.ui.notice)
+            assertEquals(ShareNotice.NotAdded(AddedPerson("s-lea", "c-1", "Léa")), page.ui.notice)
             assertEquals("who sees it is still said", people("c-2"), page.ui.seenBy)
             page.vm.onShow()
             advanceUntilIdle()
@@ -1783,7 +1790,7 @@ class KeptViewModelTest {
             advanceUntilIdle()
             page.vm.onDone()
             assertTrue(page.ends(this) { gate.complete(Unit) }.isEmpty())
-            assertEquals(ShareNotice.NotAdded("Tom"), page.ui.notice)
+            assertEquals(ShareNotice.NotAdded(AddedPerson("s-tom", "c-2", "Tom")), page.ui.notice)
             assertEquals(1, page.ui.holds)
             assertEquals(1, page.ui.failures.share)
             assertEquals(withLea, page.ui.seenBy)
@@ -1871,5 +1878,73 @@ class KeptViewModelTest {
             assertTrue(page.ui.hasQuestionProblem)
             assertEquals(1, page.ui.failures.share)
             assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+        }
+
+    /** Léa was shown it from the bar, Tom was refused, then another device put the moment back to Only me. */
+    private fun TestScope.backAtMeWithTomRefused(): Page {
+        val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+        page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+        page.vm.onPerson("c-1")
+        page.vm.onShow()
+        advanceUntilIdle()
+        page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+        page.vm.onPeople(page.id, listOf(tommy))
+        page.vm.onAdded(page.id, listOf("s-tom"))
+        advanceUntilIdle()
+        page.server.audienceFaults += Fault.Refused("rate_limited")
+        page.vm.onShowToo(page.ui.question!!)
+        advanceUntilIdle()
+        page.server.change(page.id) { it.withSharing(MomentSharing.ONLY_ME) }
+        repeat(2) { page.vm.onResumed() }
+        advanceUntilIdle()
+        assertTrue(page.ui.showsBar)
+        assertEquals(listOf("c-1"), page.ui.choice.pick.connectionIds)
+        assertEquals(ShareNotice.NotAdded(AddedPerson("s-tom", "c-2", "Tom")), page.ui.notice)
+        return page
+    }
+
+    @Test
+    fun `the bar shows it to who it names, though someone else is still to be shown it`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(people("c-1"), page.server.audiences.last())
+            assertEquals(people("c-1"), page.stored.sharing)
+            assertNull("given up: the bar's share came after", page.ui.notice)
+        }
+
+    @Test
+    fun `Try again adds the person its line names, and not who the bar has picked`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            page.vm.onShowAgain((page.ui.notice as ShareNotice.NotAdded).person)
+            advanceUntilIdle()
+            assertEquals(people("c-2"), page.server.audiences.last())
+        }
+
+    @Test
+    fun `a button drawn before the choice changed sends nothing`() =
+        runTest {
+            val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+            page.vm.onPerson("c-1")
+            val drawn = page.ui.choice
+            page.vm.onPerson("c-2")
+            page.vm.onShow(drawn)
+            advanceUntilIdle()
+            assertTrue(page.server.audiences.isEmpty())
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(listOf(people("c-1", "c-2")), page.server.audiences)
+        }
+
+    @Test
+    fun `a line drawn for someone else sends nothing`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            val sent = page.server.audiences.size
+            page.vm.onShowAgain(AddedPerson("s-lea", "c-1", "Léa"))
+            advanceUntilIdle()
+            assertEquals(sent, page.server.audiences.size)
         }
 }

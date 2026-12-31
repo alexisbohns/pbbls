@@ -52,7 +52,7 @@ internal fun LinkQuestionLine(
             )
         }
     } else if (made != null) {
-        MadeLine(made, isSaving = linking.isSaving || !isEnabled, onUndo = linking::undo)
+        MadeLine(made, isSaving = linking.isSaving || !isEnabled, onUndo = { linking.undo(made) })
     }
     failure?.takeIf { it.soulId != question?.soulId }?.let { PeopleQuestionError(stringResource(it.messageRes)) }
 }

@@ -30,6 +30,7 @@ class ShowToOneMoreTest {
     private val tom = connection("c-tom", "Tom")
     private val ines = connection("c-ines", "Inès Moreau")
     private val lea = connection("c-lea", "Léa")
+    private val tomOwed = AddedPerson("s-tom", "c-tom", "Tom")
     private val photo = MomentSnap("snap-1", "user-1/snap-1")
 
     private fun people(
@@ -79,7 +80,7 @@ class ShowToOneMoreTest {
         }
 
         suspend fun retry(): ShowOutcome {
-            assertTrue(model.beginRetry())
+            assertTrue(model.beginRetry(state.owed!!))
             return model.send()
         }
 
@@ -377,7 +378,7 @@ class ShowToOneMoreTest {
             assertTrue(gone.state.isSomeoneGone)
             val off = refused()
             off.model.peopleSaved(listOf("s-ines"))
-            assertFalse(off.model.beginRetry())
+            assertFalse(off.model.beginRetry(tomOwed))
             assertNull(off.pendings.get(off.id))
             assertFalse(off.state.isSomeoneGone)
         }
@@ -390,7 +391,7 @@ class ShowToOneMoreTest {
             assertEquals(ShowOutcome.Unchecked, rig.show())
             assertTrue(rig.audiences.isUnsure(rig.id))
             assertNull(rig.question())
-            assertFalse(rig.model.beginRetry())
+            assertFalse(rig.model.beginRetry(tomOwed))
             rig.read(isAsked = true)
             assertNull(rig.state.owed)
             assertEquals(people("c-lea", "c-tom"), rig.audiences.of(rig.id))
