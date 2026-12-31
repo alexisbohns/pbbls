@@ -124,11 +124,13 @@ struct CompleteFlowModelTests {
         saved.valence = .neutralSmall
         saved.emotionId = UUID()
         saved.soulIds = [UUID()]
-        model.restore(saved, known: .init(soulIds: [], collectionIds: []))
+        saved.collectionId = UUID()
+        model.restore(saved, known: .init(collectionIds: []))
         #expect(model.step == .life)
-        #expect(model.draft.soulIds.isEmpty)
+        #expect(model.draft.collectionId == nil)
+        #expect(model.draft.soulIds == saved.soulIds)
         saved.domainIds = [UUID()]
-        model.restore(saved, known: .init(soulIds: [], collectionIds: []))
+        model.restore(saved, known: .init(collectionIds: []))
         #expect(model.step == .life)
     }
 
@@ -147,7 +149,7 @@ struct CompleteFlowModelTests {
         var noValence = CompleteDraft()
         noValence.soulIds = [UUID()]
         let soul = noValence.soulIds[0]
-        model.restore(noValence, known: .init(soulIds: [soul], collectionIds: []))
+        model.restore(noValence, known: .init(collectionIds: []))
         #expect(model.step == .valence)
         #expect(model.draft.valence == nil)
         #expect(model.draftToAutosave.soulIds == [soul])
@@ -309,7 +311,7 @@ extension CompleteFlowModelTests {
         var saved = CompleteDraft()
         saved.valence = .neutralSmall
         saved.soulIds = [ana, tom]
-        model.restore(saved, known: .init(soulIds: [ana, tom], collectionIds: []))
+        model.restore(saved, known: .init(collectionIds: []))
         #expect(model.draft.soulIds == [lea, tom, ana])
 
         var writes: [[UUID]] = []
@@ -326,7 +328,7 @@ extension CompleteFlowModelTests {
         let (model, _) = model()
         var saved = CompleteDraft()
         saved.soulIds = [ana]
-        model.restore(saved, known: .init(soulIds: [ana], collectionIds: []))
+        model.restore(saved, known: .init(collectionIds: []))
         model.start(people: [lea])
         #expect(model.draft.soulIds == [lea, ana])
     }
@@ -428,7 +430,7 @@ extension CompleteFlowModelTests {
         model.start(people: [lea, tom])
         var saved = CompleteDraft()
         saved.soulIds = [ana]
-        model.restore(saved, known: .init(soulIds: [ana], collectionIds: []))
+        model.restore(saved, known: .init(collectionIds: []))
         model.toggleSoul(lea)
         var writes: [[UUID]] = []
         let wrote = try await model.savePeople(read: { [lea, tom, zoe] }, write: { writes.append($0) })
@@ -452,5 +454,34 @@ extension CompleteFlowModelTests {
         #expect(model.draft.soulIds == [lea, ana])
         #expect(model.draftToAutosave.soulIds == [ana])
         #expect(!model.peopleUnsure)
+    }
+
+    @Test("a list without someone of the draft drops nobody; the refusal and a fresh list do")
+    func oldListKeepsTheDraft() async throws {
+        let lea = UUID(), tom = UUID()
+        let (model, _) = model()
+        model.start(people: [lea])
+        var saved = CompleteDraft()
+        saved.soulIds = [tom]
+        // Tom was created inline and the refresh after it failed: the list is without him.
+        model.restore(saved, known: .init(collectionIds: []))
+        #expect(model.draft.soulIds == [lea, tom])
+        #expect(model.draftToAutosave.soulIds == [tom])
+        model.keepSouls(among: [lea])
+        #expect(model.draftToAutosave.soulIds.isEmpty)
+    }
+
+    @Test("with the people unknown, someone of the draft taken off the strip is taken off the moment too")
+    func takenOffWhileUnknown() async throws {
+        let lea = UUID(), ana = UUID(), tom = UUID()
+        let (model, _) = model()
+        model.start(people: nil)
+        var saved = CompleteDraft()
+        saved.soulIds = [ana, tom]
+        model.restore(saved, known: .init(collectionIds: []))
+        model.toggleSoul(ana)
+        var writes: [[UUID]] = []
+        try await model.savePeople(read: { [lea, ana] }, write: { writes.append($0) })
+        #expect(writes == [[lea, tom]])
     }
 }

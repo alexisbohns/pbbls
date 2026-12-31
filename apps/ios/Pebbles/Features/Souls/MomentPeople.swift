@@ -40,34 +40,35 @@ enum MomentPeople {
 final class MomentPeopleWriter {
     /// Who the choice started from: as given, then as last written. Nil until known.
     private(set) var start: [UUID]?
-    /// The choice behind a write that failed, perhaps only its answer. Not the set
-    /// sent: whoever else was in it was not changed here.
-    private var lost: [UUID]?
+    /// The choices behind the writes that failed, perhaps only their answers, since
+    /// the last one confirmed. Not the sets sent: whoever else was in those was not
+    /// changed here.
+    private var lost: [[UUID]] = []
 
-    /// A write failed and nothing has settled it since: the moment may hold it.
-    var isUnsure: Bool { lost != nil }
+    /// A write failed and none was confirmed since: the moment may hold it, now or later.
+    var isUnsure: Bool { !lost.isEmpty }
 
     init(start: [UUID]? = nil) { self.start = start }
 
     func start(from people: [UUID]) { start = people }
 
     /// The people the moment holds once `chosen` is applied; nil when nothing was
-    /// changed here, so there was nothing to read or send.
-    func write(_ chosen: [UUID], read: () async throws -> [UUID],
+    /// changed here, so there was nothing to read or send. `offered` were shown as
+    /// chosen beside `start`: off the choice, they are taken off here too.
+    ///
+    /// After a lost write the set is sent even when the moment already has it: that
+    /// write may still be on its way, and only an answer settles who is there.
+    func write(_ chosen: [UUID], offered: [UUID] = [], read: () async throws -> [UUID],
                send: ([UUID]) async throws -> Void) async throws -> [UUID]? {
-        if let start, lost == nil, Set(chosen) == Set(start) { return nil }
+        if let start, !isUnsure, Set(chosen) == Set(start) { return nil }
         let now = try await read()
-        var from = start ?? []
-        if let sent = lost {
-            from = MomentPeople.settled(from: from, sent: sent, now: now)
-            start = from
-            lost = nil
-        }
-        let people = MomentPeople.changed(from: from, to: chosen, now: now)
-        if Set(people) != Set(now) {
-            lost = chosen
+        let from = lost.reduce(start ?? []) { MomentPeople.settled(from: $0, sent: $1, now: now) }
+        let refused = Set(offered).subtracting(chosen)
+        let people = MomentPeople.changed(from: from, to: chosen, now: now.filter { !refused.contains($0) })
+        if isUnsure || Set(people) != Set(now) {
+            lost.append(chosen)
             try await send(people)
-            lost = nil
+            lost = []
         }
         start = people
         return people

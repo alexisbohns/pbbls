@@ -36,15 +36,14 @@ struct CompleteDraft: Equatable {
     }
 
     struct KnownIds {
-        let soulIds: Set<UUID>
         let collectionIds: Set<UUID>
     }
 
-    /// Souls and collections are deletable; a restored draft can outlive
-    /// them. Dropping them here costs a chip, not a `soul_not_owned` later.
+    /// A collection can be deleted while a draft waits: dropping it here costs a
+    /// chip, not a refusal later. People stay: the list on this phone may be older
+    /// than someone just created, and only the server's refusal proves them gone.
     func sanitized(known: KnownIds) -> CompleteDraft {
         var copy = self
-        copy.soulIds = soulIds.filter { known.soulIds.contains($0) }
         if let collectionId, !known.collectionIds.contains(collectionId) { copy.collectionId = nil }
         return copy
     }

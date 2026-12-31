@@ -23,6 +23,12 @@ final class WhoWasThereModel {
     /// A write failed, perhaps only its answer: the moment may hold it.
     var isUnsure: Bool { writer.isUnsure }
 
+    /// The moment's unfinished pebble lets go of these people (F23): those taken off,
+    /// as the write leaves, whatever its answer; everyone it dealt with once confirmed.
+    @ObservationIgnored var forget: (Set<UUID>) -> Void = { _ in }
+    /// Everyone this sheet has shown as chosen.
+    private var shown: Set<UUID>
+
     private let writer: MomentPeopleWriter
     private let read: (UUID) async throws -> [UUID]
     private let write: (UUID, [UUID]) async throws -> Void
@@ -39,6 +45,7 @@ final class WhoWasThereModel {
         self.momentId = momentId
         writer = MomentPeopleWriter(start: saved)
         selection = saved
+        shown = Set(saved)
         self.read = read
         self.write = write
         self.reloadSouls = reloadSouls
@@ -50,12 +57,20 @@ final class WhoWasThereModel {
         guard !isSaving else { return false }
         saveError = nil
         written = nil
+        shown.formUnion(selection)
+        let takenOff = shown.subtracting(selection)
         isSaving = true
         defer { isSaving = false }
         do {
             written = try await writer.write(selection, read: { try await read(momentId) },
-                                             send: { try await write(momentId, $0) })
-            if let written { selection = written }
+                                             send: {
+                                                 forget(takenOff)
+                                                 try await write(momentId, $0)
+                                             })
+            if let written {
+                selection = written
+                forget(shown.union(written))
+            }
             return true
         } catch {
             logger.error("saving who was there failed: \(error.localizedDescription, privacy: .private)")

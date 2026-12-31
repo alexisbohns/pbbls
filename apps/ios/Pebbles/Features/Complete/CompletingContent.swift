@@ -22,10 +22,11 @@ struct CompletingContent: Equatable {
         self.people = people
     }
 
-    init(detail: MomentDetail) {
+    /// `peopleInDoubt`: the detail's people may be old, so the host does not know them.
+    init(detail: MomentDetail, peopleInDoubt: Bool = false) {
         self.init(description: detail.description, photoPath: detail.snaps.first?.storagePath,
                   hasVoice: detail.voice != nil, secondEmotion: detail.pebble?.secondaryEmotion,
-                  people: detail.people.map(\.id))
+                  people: peopleInDoubt ? nil : detail.people.map(\.id))
     }
 
     /// The same content, with the second emotion the pebble was just read with.

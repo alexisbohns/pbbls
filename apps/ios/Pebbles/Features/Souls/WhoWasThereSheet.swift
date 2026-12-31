@@ -36,9 +36,11 @@ struct WhoWasThereSheet: View {
                          confirmError: model?.saveError, gone: model?.goneSouls ?? [], onConfirm: confirm)
             .task {
                 guard model == nil else { return }
-                model = WhoWasThereModel(momentId: detail.id, saved: people, read: read, write: save, reloadSouls: {
+                let model = WhoWasThereModel(momentId: detail.id, saved: people, read: read, write: save, reloadSouls: {
                     await refs.refreshSouls() ? refs.souls.map(\.id) : nil
                 })
+                model.forget = forget
+                self.model = model
             }
     }
 
@@ -59,7 +61,7 @@ struct WhoWasThereSheet: View {
             if model.isUnsure { onUnsure() }
             return false
         }
-        if let written = model.written { settle(written, chosen: ids) }
+        if let written = model.written { settle(written) }
         return true
     }
 
@@ -73,15 +75,17 @@ struct WhoWasThereSheet: View {
     }
 
     /// The moment holds `written`, by this Done or by one whose answer was lost.
-    private func settle(_ written: [UUID], chosen: [UUID]) {
+    private func settle(_ written: [UUID]) {
         if detail.pebble != nil { achievements.fireCheck() }
-        // An unfinished pebble must not bring back someone just removed. Those
-        // this choice never saw stay in it until they are saved (F23).
-        if let owner = supabase.session?.user.id {
-            completeDrafts.forgetPeople(Set(people + chosen + written), momentId: detail.id, ownerId: owner)
-        }
         onSaved(MomentPeople.named(
             written, in: readPeople + detail.people + refs.souls.map { .init(id: $0.id, name: $0.name) }))
+    }
+
+    /// An unfinished pebble must not bring back someone just taken off. Those this
+    /// choice never saw stay in it until they are saved.
+    private func forget(_ people: Set<UUID>) {
+        guard let owner = supabase.session?.user.id else { return }
+        completeDrafts.forgetPeople(people, momentId: detail.id, ownerId: owner)
     }
 
     /// What the moment's pebble has earned; nil when there is nothing to

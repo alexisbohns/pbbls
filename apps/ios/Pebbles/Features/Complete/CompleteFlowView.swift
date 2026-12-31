@@ -24,6 +24,9 @@ struct CompleteFlowView: View {
     /// "Record another" on the end screen; nil where the host cannot start a
     /// fresh capture (the held card, Home's chained Complete).
     var onRecordAnother: (() -> Void)?
+    /// The people are being written. ✕ can close the flow before the answer; one of
+    /// `onPeopleSaved`, `onPeopleUnsure` and `onCompleted` follows.
+    var onPeopleSending: () -> Void = {}
     /// The people were written but the pebble was not made: the host's copy of
     /// the moment is behind. A success says so through `onCompleted`.
     var onPeopleSaved: ([MomentDetail.SoulRef]) -> Void = { _ in }
@@ -249,10 +252,10 @@ struct CompleteFlowView: View {
         guard model.draftToAutosave.isEmpty, model.step == .valence else { return }
         guard let owner = supabase.session?.user.id,
               let saved = drafts.load(momentId: momentId, ownerId: owner) else { return }
-        model.restore(saved, known: .init(
-            soulIds: Set(refs.souls.map(\.id)),
-            collectionIds: Set(refs.collections.map(\.id))
-        ))
+        model.restore(saved, known: .init(collectionIds: Set(refs.collections.map(\.id))))
+        // People the moment holds by now leave the file, or taking one of them off
+        // the strip would never reach it.
+        autosave?.schedule(model.draftToAutosave)
     }
 
     /// ✕ never asks (A1): the answers are already on disk.
@@ -350,7 +353,10 @@ struct CompleteFlowView: View {
                 readPeople = try await service.people(momentId: momentId)
                 return readPeople.map(\.id)
             },
-            write: { try await service.setSouls(momentId: momentId, soulIds: $0) }
+            write: {
+                onPeopleSending()
+                try await service.setSouls(momentId: momentId, soulIds: $0)
+            }
         )
     }
 

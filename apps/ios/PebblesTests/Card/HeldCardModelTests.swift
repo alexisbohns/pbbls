@@ -267,3 +267,119 @@ struct HeldCardModelTests {
         #expect(model.completion == nil)
     }
 }
+
+/// #1914: after a write of the people whose answer was lost, nothing opens on
+/// the old list, neither the chooser nor the Complete flow.
+@Suite("HeldCardModel, people in doubt")
+@MainActor
+struct HeldCardPeopleDoubtTests {
+    private struct Failure: Error {}
+
+    /// Léa and Tom on a bare moment, and the same without Tom.
+    private func details() throws -> (old: MomentDetail, fresh: MomentDetail) {
+        let rows = try JSONDecoder().decode([MomentDetail].self, from: MomentFixtures.Web.momentsWithPeople)
+        let old = try #require(rows.first { $0.pebble == nil })
+        var fresh = old
+        fresh.souls = old.people.filter { $0.name == "Léa" }
+        return (old, fresh)
+    }
+
+    private func opened(on detail: MomentDetail) async -> HeldCardModel {
+        let model = HeldCardModel(momentId: detail.id, origin: .path, onChanged: {})
+        await model.load { detail }
+        return model
+    }
+
+    @Test("sure of its people, the page opens the chooser and the flow on them, without a read")
+    func sure() async throws {
+        let (old, _) = try details()
+        let model = await opened(on: old)
+        #expect(await model.peopleToAsk { throw Failure() } == .ask(old))
+        #expect(model.completingContent.people == old.people.map(\.id))
+    }
+
+    @Test("reload succeeded: both open on what it read")
+    func reloaded() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.doubtPeople()
+        #expect(model.completingContent.people == nil)
+        await model.load { fresh }
+        #expect(await model.peopleToAsk { throw Failure() } == .ask(fresh))
+        #expect(model.completingContent.people == fresh.people.map(\.id))
+    }
+
+    @Test("reload failed: the chooser reads first, stays closed while it cannot, and the flow gets nobody known")
+    func reloadFailed() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.doubtPeople()
+        await model.load { throw Failure() }
+        #expect(model.completingContent.people == nil)
+        #expect(await model.peopleToAsk { throw Failure() } == .unreadable)
+        #expect(await model.peopleToAsk { fresh } == .ask(fresh))
+    }
+
+    @Test("reload running: a tap reads for itself, and the slow reload changes nothing after it")
+    func reloadRunning() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.doubtPeople()
+        let gate = AsyncStream<Void>.makeStream()
+        async let slow: Void = model.load {
+            for await _ in gate.stream { break }
+            return old
+        }
+        while !model.isLoading { await Task.yield() }
+        #expect(model.completingContent.people == nil)
+        #expect(await model.peopleToAsk { fresh } == .ask(fresh))
+        gate.continuation.yield()
+        await slow
+        #expect(model.detail == fresh)
+    }
+
+    @Test("a second tap while the first one reads does nothing")
+    func secondTap() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.doubtPeople()
+        let first = await model.peopleToAsk {
+            #expect(await model.peopleToAsk { fresh } == .busy)
+            return fresh
+        }
+        #expect(first == .ask(fresh))
+    }
+
+    @Test("a load begun before the doubt does not end it")
+    func earlierLoad() async throws {
+        let (old, _) = try details()
+        let model = await opened(on: old)
+        await model.load {
+            model.doubtPeople()
+            return old
+        }
+        #expect(model.completingContent.people == nil)
+    }
+
+    @Test("the flow closed while its write runs: no read counts before the write ends")
+    func writeUnderway() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.peopleWriteStarted()
+        #expect(await model.peopleToAsk { old } == .unreadable)
+        await model.load { old }
+        #expect(model.completingContent.people == nil)
+        model.doubtPeople()
+        #expect(await model.peopleToAsk { fresh } == .ask(fresh))
+    }
+
+    @Test("a write that went through ends the doubt, even if the reload then fails")
+    func confirmed() async throws {
+        let (old, fresh) = try details()
+        let model = await opened(on: old)
+        model.peopleWriteStarted()
+        model.peopleSaved(fresh.people)
+        await model.load { throw Failure() }
+        #expect(await model.peopleToAsk { throw Failure() } == .ask(fresh))
+    }
+}

@@ -218,7 +218,7 @@ struct WhoWasThereModelTests {
         #expect(server.writes == [[lea, zoe, tom]])
     }
 
-    @Test("a lost write that landed is not sent twice, and erases nobody it brought along")
+    @Test("a lost write that landed is confirmed by the same set, and erases nobody it brought along")
     func lostThenRetried() async {
         let server = Server(people: [lea, zoe])
         server.failure = URLError(.networkConnectionLost)
@@ -226,8 +226,9 @@ struct WhoWasThereModelTests {
         let model = model(server, saved: [lea])
         model.selection = [lea, tom]
         #expect(await !model.done())
-        #expect(await model.done(), "the read says it landed")
-        #expect(server.writes == [[lea, zoe, tom]])
+        server.failure = nil
+        #expect(await model.done())
+        #expect(server.writes == [[lea, zoe, tom], [lea, zoe, tom]])
         #expect(server.people == [lea, zoe, tom])
         #expect(!model.isUnsure)
     }
@@ -262,5 +263,75 @@ struct WhoWasThereModelTests {
         #expect(await !model.done())
         #expect(model.momentIsGone)
         #expect(server.writes.isEmpty)
+    }
+
+    // MARK: Late writes and waiting drafts
+
+    @Test("a lost write still on its way is overruled: the settled set is sent, not taken for done")
+    func lateWrite() async {
+        let server = Server(people: [lea])
+        server.failure = URLError(.networkConnectionLost)
+        let model = model(server, saved: [lea])
+        model.selection = [lea, tom]
+        #expect(await !model.done())
+        // Not landed when the moment is read again; it lands afterwards.
+        server.failure = nil
+        model.selection = [lea]
+        #expect(await model.done())
+        #expect(server.writes == [[lea, tom], [lea]])
+        #expect(!model.isUnsure)
+    }
+
+    @Test("two lost writes in a row: whoever the first one added and is no longer wanted still leaves")
+    func lostTwice() async {
+        let server = Server(people: [lea])
+        server.failure = URLError(.networkConnectionLost)
+        let model = model(server, saved: [lea])
+        model.selection = [lea, tom]
+        #expect(await !model.done())
+        model.selection = [lea]
+        #expect(await !model.done())
+        // The first one lands at last, and Zoé was noted elsewhere.
+        server.people = [lea, tom, zoe]
+        server.failure = nil
+        #expect(await model.done())
+        #expect(server.people == [lea, zoe])
+    }
+
+    @Test("someone taken off leaves the waiting draft even when the answer is lost")
+    func removalReachesTheDraft() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("who-drafts-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = CompleteDraftStore(directory: dir)
+        let owner = UUID(), ana = UUID()
+        var draft = CompleteDraft()
+        draft.valence = .neutralSmall
+        draft.soulIds = [ana, zoe]
+        store.save(draft, momentId: moment, ownerId: owner)
+        let server = Server(people: [lea, ana])
+        server.failure = URLError(.networkConnectionLost)
+        server.landsAnyway = true
+        let model = model(server, saved: [lea, ana])
+        model.forget = { store.forgetPeople($0, momentId: moment, ownerId: owner) }
+        model.selection = [lea]
+        #expect(await !model.done())
+        // The sheet is closed on that. The next flow restores what waits.
+        let left = try #require(store.load(momentId: moment, ownerId: owner))
+        #expect(left.soulIds == [zoe], "Ana is gone, Zoé was never shown here")
+        let flow = CompleteFlowModel()
+        flow.start(people: server.people)
+        flow.restore(left, known: .init(collectionIds: []))
+        #expect(flow.draft.soulIds == [lea, zoe])
+    }
+
+    @Test("a write that went through takes everyone it dealt with out of the draft")
+    func successReachesTheDraft() async {
+        var forgotten: Set<UUID> = []
+        let server = Server(people: [lea, zoe])
+        let model = model(server, saved: [lea])
+        model.forget = { forgotten.formUnion($0) }
+        model.selection = [tom]
+        #expect(await model.done())
+        #expect(forgotten == [lea, tom, zoe])
     }
 }

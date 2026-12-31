@@ -24,6 +24,8 @@ final class CompleteFlowModel {
 
     var draft = CompleteDraft()
     private let people = MomentPeopleWriter()
+    /// The people a restored draft put on the strip.
+    private var offered: [UUID] = []
     /// Who the moment holds, as last read or written; nil until that is known.
     var momentPeople: [UUID]? { people.start }
     /// The last write of the people failed, perhaps only its answer.
@@ -155,7 +157,9 @@ final class CompleteFlowModel {
     /// changed here.
     @discardableResult
     func savePeople(read: () async throws -> [UUID], write: ([UUID]) async throws -> Void) async throws -> Bool {
-        guard let written = try await people.write(draft.soulIds, read: read, send: write) else { return false }
+        guard let written = try await people.write(draft.soulIds, offered: offered, read: read, send: write) else {
+            return false
+        }
         draft.soulIds = written
         return true
     }
@@ -186,6 +190,7 @@ final class CompleteFlowModel {
 
     func restore(_ saved: CompleteDraft, known: CompleteDraft.KnownIds) {
         draft = saved.sanitized(known: known)
+        offered = draft.soulIds
         draft.soulIds = MomentPeople.merged(momentPeople ?? [], adding: draft.soulIds)
         step = firstGap()
     }
