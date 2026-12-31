@@ -12,9 +12,10 @@ import os
 ///
 /// `RootView` runs this on every resolved signed-out state: a sign-out, an
 /// account deletion (which signs out once the server has erased the account),
-/// and a cold start whose persisted session is gone. It never runs while auth
-/// is still resolving, or a signed-in user's half-finished flows would be wiped on
-/// every launch.
+/// and a cold start whose persisted session is gone. An expired session is not
+/// gone: offline it stays signed in (`SupabaseService.session`). It never runs
+/// while auth is still resolving, or a signed-in user's half-finished flows would
+/// be wiped on every launch.
 @MainActor
 struct SignedOutPurge {
     /// Half-finished Complete flows, one file per moment (A3).
