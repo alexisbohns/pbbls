@@ -1828,7 +1828,7 @@ class KeptViewModelTest {
             advanceUntilIdle()
             page.vm.onDone()
             val effect = page.ends(this) { page.server.readGate?.complete(Unit) }.single() as KeptEffect.ChangeSharing
-            assertEquals("c-2", effect.picked)
+            assertEquals(tom, effect.picked)
             assertTrue(page.server.audiences.isEmpty())
         }
 

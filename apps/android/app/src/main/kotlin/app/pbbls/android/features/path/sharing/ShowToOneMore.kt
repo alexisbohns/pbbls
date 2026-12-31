@@ -41,7 +41,7 @@ sealed interface ShowOutcome {
     /** The sharing sheet opens on the moment just read, with them [picked]. */
     data class Sheet(
         val detail: MomentDetail,
-        val picked: String,
+        val picked: Connection,
     ) : ShowOutcome
 }
 
@@ -234,7 +234,7 @@ class ShowToOneMore internal constructor(
             ShowAnswer.NotConnected -> leave(id, person, isGone = true)
             is ShowAnswer.Sheet -> {
                 leave(id, person)
-                ShowOutcome.Sheet(moment, answer.connectionId)
+                ShowOutcome.Sheet(moment, answer.connection)
             }
             is ShowAnswer.Share -> share(id, answer.sharing, person)
         }

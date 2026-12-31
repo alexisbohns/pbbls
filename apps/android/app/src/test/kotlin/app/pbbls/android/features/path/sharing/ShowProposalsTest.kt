@@ -91,7 +91,7 @@ class ShowProposalsTest {
     @Test
     fun `at Only me they alone see it, and with a photo the sheet asks`() {
         assertEquals(ShowAnswer.Share(people("c-tom")), acceptShow(moment(), "c-tom", connections))
-        assertEquals(ShowAnswer.Sheet("c-tom"), acceptShow(moment(snaps = listOf(snap)), "c-tom", connections))
+        assertEquals(ShowAnswer.Sheet(tom), acceptShow(moment(snaps = listOf(snap)), "c-tom", connections))
     }
 
     @Test
@@ -122,7 +122,7 @@ class ShowProposalsTest {
     @Test
     fun `a photo made private meanwhile, with nothing else to see, is theirs to decide in the sheet`() {
         val now = moment(people("c-lea"), name = null, snaps = listOf(snap))
-        assertEquals(ShowAnswer.Sheet("c-tom"), acceptShow(now, "c-tom", connections))
+        assertEquals(ShowAnswer.Sheet(tom), acceptShow(now, "c-tom", connections))
     }
 
     @Test

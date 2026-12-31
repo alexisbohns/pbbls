@@ -101,7 +101,7 @@ class SharingViewModel
             detail: MomentDetail,
             root: SharingPage,
             /** Someone to find picked there. */
-            picked: String? = null,
+            picked: Connection? = null,
         ) {
             if (_sheet.value != null) return
             // Never from Only you by default: who sees the moment is read first.
@@ -120,7 +120,7 @@ class SharingViewModel
         fun open(
             momentId: String,
             root: SharingPage,
-            picked: String? = null,
+            picked: Connection? = null,
         ) {
             if (opening?.isActive == true) return
             opening =

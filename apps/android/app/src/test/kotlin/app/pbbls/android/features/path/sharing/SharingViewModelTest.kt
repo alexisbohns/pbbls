@@ -119,7 +119,7 @@ class SharingViewModelTest {
     @Test
     fun `opened with someone picked, they join whoever sees it, wait for the photo's answer, and nothing is sent yet`() =
         runTest {
-            vm.open(detail(), SharingPage.PARTS, picked = "c-2")
+            vm.open(detail(), SharingPage.PARTS, picked = connection("c-2", "Tom"))
             advanceUntilIdle()
             assertEquals(MomentAudience.PEOPLE, sheet.level)
             assertEquals(setOf("c-2"), sheet.selectedIds)
@@ -129,10 +129,10 @@ class SharingViewModelTest {
             vm.answerPhoto(false)
             assertTrue(sheet.canSave)
             vm.close()
-            vm.open(detail(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), SharingPage.PARTS, picked = "c-2")
+            vm.open(detail(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), SharingPage.PARTS, picked = connection("c-2", "Tom"))
             assertEquals(setOf("c-1", "c-2"), sheet.selectedIds)
             vm.close()
-            vm.open(detail(MomentSharing.of(MomentAudience.PUBLIC)), SharingPage.PARTS, picked = "c-2")
+            vm.open(detail(MomentSharing.of(MomentAudience.PUBLIC)), SharingPage.PARTS, picked = connection("c-2", "Tom"))
             assertEquals("never narrower", MomentAudience.PUBLIC, sheet.level)
         }
 
@@ -428,5 +428,24 @@ class SharingViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf(tom), held.sheet.value!!.connections)
             assertEquals(listOf(tom), held.connections.value)
+        }
+
+    /** The tap before named them, and Save would send it. */
+    @Test
+    fun `whoever the sheet was opened for keeps their name when the list does not come`() =
+        runTest {
+            connections.readsFail = true
+            vm.open(detail(), SharingPage.PARTS, picked = connection("c-2", "Tom"))
+            assertEquals(listOf("Tom"), sheet.named.map { it.peer.displayName })
+            advanceUntilIdle()
+            assertEquals(PeoplePhase.FAILED, sheet.people)
+            assertEquals(listOf("Tom"), sheet.named.map { it.peer.displayName })
+            assertTrue("no list of one", sheet.connections.isEmpty())
+            connections.readsFail = false
+            connections.connections = listOf(connection("c-1", "Léa"))
+            vm.retryPeople()
+            advanceUntilIdle()
+            assertEquals("the list says who there is", listOf("Léa"), sheet.named.map { it.peer.displayName })
+            assertTrue(sheet.selectedIds.isEmpty())
         }
 }

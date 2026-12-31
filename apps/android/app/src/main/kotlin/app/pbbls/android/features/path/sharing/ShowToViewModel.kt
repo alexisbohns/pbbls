@@ -3,6 +3,7 @@ package app.pbbls.android.features.path.sharing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.SoulRef
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +25,7 @@ sealed interface ShowToEffect {
 
     data class ChangeSharing(
         val detail: MomentDetail,
-        val picked: String,
+        val picked: Connection,
     ) : ShowToEffect
 
     /** Back was pressed while the share was on its way, and it left nothing to read. */

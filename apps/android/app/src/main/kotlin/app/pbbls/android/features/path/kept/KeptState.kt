@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.kept
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
@@ -136,6 +137,6 @@ sealed interface KeptEffect {
     data class ChangeSharing(
         val detail: MomentDetail,
         /** Someone to find picked there: the photo is to be answered for first. */
-        val picked: String? = null,
+        val picked: Connection? = null,
     ) : KeptEffect
 }

@@ -181,7 +181,7 @@ class ShowToOneMoreTest {
         runTest {
             val rig = asked(snaps = listOf(photo))
             val outcome = rig.show() as ShowOutcome.Sheet
-            assertEquals("c-tom", outcome.picked)
+            assertEquals(tom, outcome.picked)
             assertEquals(1, outcome.detail.snaps.size)
             assertTrue(rig.server.audiences.isEmpty())
             assertNull(rig.question())

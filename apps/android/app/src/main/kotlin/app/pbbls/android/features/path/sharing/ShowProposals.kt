@@ -19,9 +19,9 @@ sealed interface ShowAnswer {
         val sharing: MomentSharing,
     ) : ShowAnswer
 
-    /** The photo is theirs to decide about first: the sharing sheet opens with [connectionId] picked. */
+    /** The photo is theirs to decide about first: the sharing sheet opens with [connection] picked. */
     data class Sheet(
-        val connectionId: String,
+        val connection: Connection,
     ) : ShowAnswer
 
     data object Seen : ShowAnswer
@@ -58,11 +58,11 @@ fun acceptShow(
     // Anyone with the link, connected or not.
     if (sharing.level == MomentAudience.PUBLIC) return ShowAnswer.Seen
     val known = connections.map { it.connectionId }.toSet()
-    if (connectionId !in known) return ShowAnswer.NotConnected
+    val connection = connections.find { it.connectionId == connectionId } ?: return ShowAnswer.NotConnected
     if (sharing.level == MomentAudience.CONNECTIONS || connectionId in sharing.connectionIds) return ShowAnswer.Seen
     val mustAsk = sharing.level == MomentAudience.SECRET && moment.snaps.isNotEmpty()
     // The photo made private meanwhile, with nothing else to see: theirs to decide too.
-    if (mustAsk || !moment.canShowTo(connectionId)) return ShowAnswer.Sheet(connectionId)
+    if (mustAsk || !moment.canShowTo(connectionId)) return ShowAnswer.Sheet(connection)
     // Someone removed since is left out: the server would refuse the whole choice.
     val ids = sharing.connectionIds.intersect(known) + connectionId
     return ShowAnswer.Share(MomentSharing.of(MomentAudience.PEOPLE, ids, sharing.photosShared))
