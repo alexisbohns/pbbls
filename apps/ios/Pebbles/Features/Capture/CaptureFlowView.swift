@@ -469,6 +469,8 @@ extension CaptureFlowView {
             hasVoice: model.hasVoice,
             people: [])
         let sharing = audience.sharing
+        // The page as it is sent: the keep writes it to disk before the save leaves.
+        scheduleAutosave()
         let outcome = await keepFlow(userId: userId).keep(payload, sharing: sharing) { markKept(userId: userId) }
         switch outcome {
         case nil:
@@ -559,7 +561,10 @@ extension CaptureFlowView {
 
     private func keepFlow(userId: UUID) -> KeepFlow {
         if let keep { return keep }
-        let once = KeepOnce(store: KeepStore(client: supabase.client, userId: userId))
+        // What an earlier run sent and was not answered, and from here on what this one does.
+        let once = KeepOnce(
+            store: KeepStore(client: supabase.client, userId: userId), trace: autosaver?.trace ?? KeepTrace(),
+            onTrace: { [autosaver] in autosaver?.record($0) })
         let moments = MomentsService(client: supabase.client)
         let made = KeepFlow(store: KeepFlow.Store(
             save: { try await once.save($0) },
@@ -810,6 +815,7 @@ extension CaptureFlowView {
         defer { autosaver?.enabled = true }
         guard let userId = currentUserId, let saved = drafts.load(ownerId: userId) else { return }
         model.restore(saved.draft, hasEditedDate: saved.hasEditedDate)
+        autosaver?.restore(saved)
         if let snap = saved.snap {
             snaps?.seedExisting(.pending(AttachedSnap(id: snap.id, localThumb: Data(), state: .uploaded)))
         }

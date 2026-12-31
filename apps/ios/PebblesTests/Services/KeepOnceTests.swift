@@ -185,6 +185,18 @@ struct KeepOnceTests: KeepFixtures {
         #expect(server.moments.count == 1)
     }
 
+    @Test("deleted between the look and the save: refused once, then an ordinary save")
+    func deletedInBetween() async throws {
+        server.faults = [.lostAnswer]
+        let keep = KeepOnce(store: server.store)
+        _ = await failure(keep, payload(snap: snap()))
+        server.onSave = { server.delete(server.moments[0].id) }
+        #expect(await failure(keep, payload(snap: snap())) == .refused(.momentNotFound))
+        server.onSave = {}
+        _ = try await keep.save(payload(snap: snap()))
+        #expect(server.moments.count == 1)
+    }
+
     @Test("a moment deleted meanwhile is let go: the next save is an ordinary one")
     func deletedMeanwhile() async throws {
         server.faults = [.lostAnswer, .refused("media_quota_exceeded")]
@@ -193,7 +205,6 @@ struct KeepOnceTests: KeepFixtures {
         _ = await failure(keep, payload(snap: snap()))
         server.delete(server.moments[0].id)
 
-        #expect(await failure(keep, payload(snap: snap())) == .refused(.momentNotFound))
         _ = try await keep.save(payload(snap: snap()))
         #expect(server.moments.count == 1)
     }
@@ -226,9 +237,9 @@ struct KeepOnceTests: KeepFixtures {
         #expect(server.moments.count == 1)
         #expect(server.moments[0].payload.snaps == [other])
 
-        // The photo was removed since: it goes from the moment too.
+        // Without memory of the save, a page without a photo proves nothing: it stays.
         #expect(try await KeepOnce(store: server.store).save(payload(voice: recording)) == id)
-        #expect(server.moments[0].payload.snaps == [])
+        #expect(server.moments[0].payload.snaps == [other])
     }
 
     @Test func duplicateKeyWithNoRowRethrows() async throws {

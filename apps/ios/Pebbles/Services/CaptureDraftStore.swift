@@ -68,12 +68,15 @@ struct CaptureDraftSnapshot: Codable, Equatable {
         var hasEditedDate: Bool
         var snap: Snap?
         var voice: Voice?
+        /// The saves of this page nobody answered. The page may be blank and still have some.
+        var trace = KeepTrace()
 
         var isEmpty: Bool {
             draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && draft.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && snap == nil
                 && voice == nil
+                && trace.isEmpty
         }
     }
 
@@ -85,9 +88,11 @@ struct CaptureDraftSnapshot: Codable, Equatable {
     var snap: Snap?
     /// Absent in files written before voices existed.
     var voice: Voice?
+    /// Absent when every save was answered, and in files written before it existed.
+    var trace: KeepTrace?
 
     private enum CodingKeys: String, CodingKey {
-        case name, description, snap, voice
+        case name, description, snap, voice, trace
         case ownerId = "owner_id"
         case happenedAt = "happened_at"
         case hasEditedDate = "has_edited_date"
@@ -101,6 +106,7 @@ struct CaptureDraftSnapshot: Codable, Equatable {
         hasEditedDate = saved.hasEditedDate
         snap = saved.snap
         voice = saved.voice
+        trace = saved.trace.isEmpty ? nil : saved.trace
     }
 
     var saved: Saved {
@@ -108,7 +114,8 @@ struct CaptureDraftSnapshot: Codable, Equatable {
         draft.name = name ?? ""
         draft.description = description ?? ""
         draft.happenedAt = ISO8601Flexible.parse(happenedAt) ?? Date()
-        return Saved(draft: draft, hasEditedDate: hasEditedDate, snap: snap, voice: voice)
+        return Saved(draft: draft, hasEditedDate: hasEditedDate, snap: snap, voice: voice,
+                     trace: trace ?? KeepTrace())
     }
 }
 

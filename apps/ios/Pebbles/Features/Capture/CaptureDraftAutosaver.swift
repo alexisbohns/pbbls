@@ -16,6 +16,10 @@ final class CaptureDraftAutosaver {
     private var pendingOwner: UUID?
 
     var enabled = false
+    /// The saves of this page nobody answered, written with every version of it.
+    private(set) var trace = KeepTrace()
+    /// The page as last told, and the account it was written under.
+    private var page: (saved: CaptureDraftSnapshot.Saved, owner: UUID)?
 
     init(store: CaptureDraftStore, debounce: Duration = .milliseconds(800), ownerId: @escaping () -> UUID?) {
         self.store = store
@@ -55,6 +59,7 @@ final class CaptureDraftAutosaver {
         guard enabled else { return }
         pending = saved
         pendingOwner = ownerId()
+        page = pendingOwner.map { (saved, $0) }
         task?.cancel()
         // Holds `self` strongly on purpose: the debounce keeps the autosaver
         // alive until it fires, so a cover dismissed mid-debounce still
@@ -66,15 +71,32 @@ final class CaptureDraftAutosaver {
         }
     }
 
+    /// Takes over what the file held: the page, and what an earlier run sent.
+    func restore(_ saved: CaptureDraftSnapshot.Saved) {
+        trace = saved.trace
+        page = ownerId().map { (saved, $0) }
+    }
+
+    /// Writes the page and the trace at once, before a save leaves.
+    func record(_ trace: KeepTrace) {
+        guard enabled else { return }
+        self.trace = trace
+        guard let page else { return }
+        pending = page.saved
+        pendingOwner = page.owner
+        flush()
+    }
+
     func flush() {
         task?.cancel()
         task = nil
-        guard enabled, let saved = pending else { return }
+        guard enabled, var saved = pending else { return }
         let owner = pendingOwner
         pending = nil
         pendingOwner = nil
         // An edit made under one account never lands in another's file.
         guard let owner, ownerId() == owner else { return }
+        saved.trace = trace
         store.save(saved, ownerId: owner)
     }
 
@@ -85,6 +107,8 @@ final class CaptureDraftAutosaver {
         task = nil
         pending = nil
         pendingOwner = nil
+        page = nil
+        trace = KeepTrace()
         if let owner = ownerId() { store.clear(ownerId: owner) }
     }
 }

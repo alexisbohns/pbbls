@@ -115,4 +115,20 @@ struct CaptureDraftAutosaverTests {
         autosaver.flush()
         #expect(store.load(ownerId: owner)?.voice == nil)
     }
+
+    @Test("what was sent under one account is never written under another")
+    func traceStaysWithItsAccount() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = UUID(), second = UUID()
+        var current = first
+        let autosaver = CaptureDraftAutosaver(store: store, debounce: .seconds(60), ownerId: { current })
+        autosaver.enabled = true
+        autosaver.schedule(saved(name: "Lake"))
+        current = second
+        var trace = KeepTrace()
+        trace.add(.create, KeepTrace.Contents(SaveMomentPayload()))
+        autosaver.record(trace)
+        #expect(store.load(ownerId: first) == nil && store.load(ownerId: second) == nil)
+    }
 }
