@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -401,7 +403,15 @@ private fun HoldsDone(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         uiState.fieldsErrorRes?.let { FailedLine(stringResource(it), retry, onPress = actions.onRetryFields) }
-        uiState.takeErrorRes?.let { FailedLine(stringResource(it), retry, onPress = actions.onRetryTake) }
+        uiState.takeErrorRes?.let {
+            FailedLine(
+                text = stringResource(it),
+                button = retry,
+                onPress = actions.onRetryTake,
+                other = stringResource(R.string.voice_remove_confirm),
+                onOther = actions.onRemoveTake,
+            )
+        }
     }
 }
 
@@ -482,8 +492,8 @@ private fun Notice(
     }
 }
 
-/** What did not go through, said as it comes, and the one button that answers it. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** What did not go through, said as it comes, and the button that answers it, or the two of them. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FailedLine(
     text: String,
@@ -491,10 +501,12 @@ private fun FailedLine(
     isBusy: Boolean = false,
     enabled: Boolean = true,
     onPress: () -> Unit = {},
+    other: String? = null,
+    onOther: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    // In a large text the button would leave the sentence no width: it goes under it.
-    val isStacked = LocalDensity.current.fontScale >= LARGE_TEXT
+    // In a large text the button would leave the sentence no width, and so would two: they go under it.
+    val isStacked = other != null || LocalDensity.current.fontScale >= LARGE_TEXT
     val said: @Composable (Modifier) -> Unit = { at ->
         Text(
             text = text,
@@ -502,18 +514,26 @@ private fun FailedLine(
             modifier = at.padding(vertical = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
+    val press: @Composable (String, Modifier, () -> Unit) -> Unit = { name, at, act ->
+        TextButton(
+            onClick = act,
+            enabled = enabled,
+            colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
+            modifier = at.heightIn(min = MIN_TARGET),
+        ) {
+            Text(name, style = MaterialTheme.typography.labelLarge)
+        }
+    }
     val answer: @Composable (Modifier) -> Unit = { at ->
         when {
             button == null -> Unit
             isBusy -> LoadingIndicator(at.size(MIN_TARGET))
+            other == null -> press(button, at, onPress)
+            // Side by side, or one over the other.
             else ->
-                TextButton(
-                    onClick = onPress,
-                    enabled = enabled,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
-                    modifier = at.heightIn(min = MIN_TARGET),
-                ) {
-                    Text(button, style = MaterialTheme.typography.labelLarge)
+                FlowRow(at, horizontalArrangement = Arrangement.End) {
+                    press(other, Modifier, onOther)
+                    press(button, Modifier, onPress)
                 }
         }
     }

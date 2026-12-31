@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -585,6 +586,28 @@ class VoiceFormControllerTest {
             assertTrue(rig.forms.filesOnDisk.isEmpty())
             // The sheet on its way down still shows the voice it was about.
             assertEquals(5_000, rig.controller.listeningMachine.snapshot.lengthMs)
+        }
+
+    @Test
+    fun `the page may ask to remove its voice with no sheet up, and the sheet's own key only over the sheet`() =
+        voiceTest { rig ->
+            rig.controller.askToRemoveFromPage()
+            assertNull("no voice, nothing to ask", rig.question)
+            rig.keepTake()
+            rig.controller.askToRemove()
+            assertNull("a sheet on its way down", rig.question)
+
+            rig.controller.askToRemoveFromPage()
+            assertEquals(VoiceQuestion.REMOVE, rig.question)
+            rig.controller.dismissQuestion()
+            assertNotNull(rig.voice)
+            assertNull(rig.question)
+
+            rig.controller.askToRemoveFromPage()
+            rig.controller.confirmQuestion()
+            runCurrent()
+            assertNull(rig.voice)
+            assertTrue(rig.forms.filesOnDisk.isEmpty())
         }
 
     @Test

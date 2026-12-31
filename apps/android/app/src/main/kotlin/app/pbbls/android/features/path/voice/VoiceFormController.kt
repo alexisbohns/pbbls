@@ -353,6 +353,12 @@ class VoiceFormController internal constructor(
 
     fun askToRemove() = ask(VoiceQuestion.REMOVE)
 
+    /** From a button of the page itself, with no sheet up: the same question, and the same answers. */
+    fun askToRemoveFromPage() {
+        if (isLocked || voice.value == null) return
+        mutableState.update { if (it.sheet == null) it.copy(question = VoiceQuestion.REMOVE) else it }
+    }
+
     fun retryUpload() {
         if (isLocked) return
         userId()?.let(uploads::retry)
@@ -384,7 +390,7 @@ class VoiceFormController internal constructor(
 
     // ---- The questions ----
 
-    /** Only over the sheet it is about, not over one that is leaving. */
+    /** Only over the sheet it is about, not over one that is leaving. The page has [askToRemoveFromPage]. */
     private fun ask(question: VoiceQuestion) = mutableState.update { if (it.sheet == question.sheet) it.copy(question = question) else it }
 
     fun dismissQuestion() = mutableState.update { it.copy(question = null) }

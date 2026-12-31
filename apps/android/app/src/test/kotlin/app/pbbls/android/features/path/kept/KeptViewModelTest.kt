@@ -10,6 +10,7 @@ import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.SoulRef
+import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
@@ -17,6 +18,7 @@ import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.voice.VoiceQuestion
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeConnectionsService
@@ -1406,6 +1408,45 @@ class KeptViewModelTest {
             advanceUntilIdle()
             assertNull(page.ui.take)
             assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+        }
+
+    /** Contract 14: whatever a reload finds, or fails to read. */
+    @Test
+    fun `a failed voice stays said through a reload, and removing it from the page leaves offline`() =
+        runTest {
+            val saved = VoiceNote("v-other", "user-1/v-other/voice.m4a", 7_000)
+            for (keptAtOnce in listOf(true, false)) {
+                for (isFound in listOf(true, false)) {
+                    val case = "kept at once: $keptAtOnce, found: $isFound"
+                    val page = open(keptAtOnce = keptAtOnce)
+                    page.vm.onResumed()
+                    page.voices.repo.uploadResults += List(2) { IOException("offline") }
+                    record(page)
+                    advanceUntilIdle()
+                    if (isFound) page.server.change(page.id) { it.copy(voice = saved) } else page.server.readsFail = true
+                    page.vm.onResumed()
+                    advanceUntilIdle()
+                    assertEquals(case, R.string.voice_save_error_failed, page.ui.takeErrorRes)
+                    assertNotNull(case, page.ui.take)
+                    assertEquals("$case: the saved one plays too", saved.takeIf { isFound }, page.ui.detail.voice)
+
+                    page.server.readsFail = true
+                    page.vm.voiceForm.askToRemoveFromPage()
+                    assertEquals(case, VoiceQuestion.REMOVE, page.vm.voiceForm.state.value.question)
+                    page.vm.voiceForm.dismissQuestion()
+                    advanceUntilIdle()
+                    assertNotNull("$case: Cancel keeps it", page.ui.take)
+                    assertNotNull(case, page.ui.takeErrorRes)
+                    assertTrue(case, page.ends(this) { page.vm.onDone() }.isEmpty())
+
+                    page.vm.voiceForm.askToRemoveFromPage()
+                    page.vm.voiceForm.confirmQuestion()
+                    advanceUntilIdle()
+                    assertNull(case, page.ui.takeErrorRes)
+                    assertEquals(case, listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+                    assertEquals("$case: theirs is untouched", saved.takeIf { isFound }, page.stored.voice)
+                }
+            }
         }
 
     @Test
