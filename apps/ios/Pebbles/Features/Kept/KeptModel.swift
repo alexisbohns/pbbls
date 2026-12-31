@@ -36,7 +36,7 @@ final class KeptModel: Identifiable {
     let isAtOnce: Bool
 
     /// Who sees it, as last known; nil when the app cannot tell.
-    private(set) var sharing: MomentSharing?
+    var sharing: MomentSharing? { pendings.sharing(for: id, otherwise: seed.sharing) }
     /// The way being taken: its text is on its way.
     private(set) var going: Way?
     private(set) var isSharing = false
@@ -56,14 +56,10 @@ final class KeptModel: Identifiable {
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let background: BackgroundTime
     @ObservationIgnored private let onChanged: () -> Void
-    @ObservationIgnored private var readsBegun = 0
-    /// `readsBegun` when a sharing was last sent or answered, or the number of the
-    /// last read that landed: a read begun by then says nothing of who sees the moment.
-    @ObservationIgnored private var sharingKnownAt = 0
     /// The number of the read "Check again" waits for.
     @ObservationIgnored private var checkNumber: Int?
-    /// `readsBegun` when a voice nobody answered for was let go: until a later
-    /// read lands, the moment may have it, and no other is offered.
+    /// When a voice nobody answered for was let go, as reads are numbered: until a
+    /// later one lands, the moment may have it, and no other is offered.
     private var voiceDoubt: Int?
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "kept-moment")
 
@@ -78,7 +74,6 @@ final class KeptModel: Identifiable {
         self.pendings = pendings
         self.background = background
         self.onChanged = onChanged
-        sharing = moment.sharing
         fields = KeptFieldsSaver(saved: moment) { payload in
             try await store.save(payload)
             onChanged()
@@ -133,13 +128,13 @@ final class KeptModel: Identifiable {
 
     /// What was going on as a read began: it says nothing of a write it crossed.
     private struct Reading {
+        /// By `PendingShares`, as on every page.
         let number: Int
         let writes: Int
     }
 
     private func beginReading() -> Reading {
-        readsBegun += 1
-        return Reading(number: readsBegun, writes: fields.writes)
+        Reading(number: pendings.beginReading(), writes: fields.writes)
     }
 
     /// The moment as the server has it. True when it was read.
@@ -167,9 +162,6 @@ final class KeptModel: Identifiable {
         }
     }
 
-    /// A read begun since the person asked who sees it says so. Any other may come
-    /// before a sharing still on its way, so it settles an unchecked one only by
-    /// finding what was asked.
     private func land(_ fresh: MomentDetail, _ reading: Reading) {
         fields.hasMedia = !fresh.snaps.isEmpty || fresh.voice != nil
         fields.adopt(fresh, since: reading.writes)
@@ -177,12 +169,9 @@ final class KeptModel: Identifiable {
         // Only once the page draws it: the door follows what it shows.
         if let voiceDoubt, reading.number > voiceDoubt, card.detail == fresh { self.voiceDoubt = nil }
         followFields()
-        guard reading.number > sharingKnownAt, let seen = fresh.sharing else { return }
-        sharingKnownAt = reading.number
+        // A read begun since the person asked counts as the check.
         let isCheck = checkNumber.map { reading.number >= $0 } ?? false
-        guard isCheck || pending?.failure != .unchecked || seen == pending?.sharing else { return }
-        sharing = seen
-        pendings.settle(id, seenAs: seen)
+        pendings.land(id, reading.number, seen: fresh.sharing, isCheck: isCheck)
     }
 
     // MARK: - Leaving and opening
@@ -275,9 +264,7 @@ final class KeptModel: Identifiable {
         defer { isSharing = false }
         problem = nil
         guard await fields.flush(), !isGone else { return }
-        sharingKnownAt = readsBegun
         let outcome = await store.share(asked)
-        sharingKnownAt = readsBegun
         await settle(outcome, asked: asked, names: names)
         if case .kept = outcome {
             onChanged()
@@ -291,10 +278,8 @@ final class KeptModel: Identifiable {
         case .kept:
             pendings.saved(asked, for: id)
             note = nil
-            sharing = asked
             audience.rememberPhotoAnswer()
         case .keptShareRefused(_, let left):
-            sharing = .onlyMe
             if left.isShared {
                 let someoneLeft = outcome?.lostSomeone(from: asked) == true
                 note = someoneLeft ? String(localized: "Someone you picked is no longer a connection.") : nil
@@ -332,8 +317,6 @@ final class KeptModel: Identifiable {
 
     /// The sharing sheet saved.
     func sharingSaved(_ saved: MomentSharing) {
-        sharingKnownAt = readsBegun
-        sharing = saved
         note = nil
         pendings.saved(saved, for: id)
         onChanged()
@@ -342,7 +325,6 @@ final class KeptModel: Identifiable {
 
     /// The sharing sheet closed on a save nobody answered.
     func sharingUnsure(_ asked: MomentSharing) {
-        sharingKnownAt = readsBegun
         let names = (audience.connections ?? []).filter { asked.connectionIds.contains($0.id) }.map(\.displayName)
         note = nil
         pendings.set(.init(sharing: asked, failure: .unchecked, names: names), for: id)
@@ -397,7 +379,7 @@ final class KeptModel: Identifiable {
     func discardVoice() async {
         guard let voice, let files = voice.discard() else { return }
         if voice.isUnsure {
-            voiceDoubt = readsBegun
+            voiceDoubt = pendings.beginReading()
             await read()
         }
         await files.value

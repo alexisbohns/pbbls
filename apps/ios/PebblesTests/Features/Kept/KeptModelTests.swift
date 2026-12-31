@@ -270,6 +270,16 @@ struct KeptModelTests: KeepFixtures {
         #expect(check.model.sharing?.connectionIds == [Self.lea] && check.model.pending == nil)
     }
 
+    @Test("an old read of the page does not undo what the pebble's last page saved")
+    func readBegunBeforeAnotherPageSaved() async throws {
+        let rig = try await photoPage()
+        let everyone = MomentSharing(level: .public)
+        rig.server.beforeAnswer = { rig.pendings.saved(everyone, for: rig.id) }
+        await rig.model.read()
+        #expect(rig.pendings.sharing(for: rig.id, otherwise: nil) == everyone)
+        #expect(rig.model.sharing == everyone && !rig.model.isAtMe)
+    }
+
     @Test("what the page learns of who sees it is known to the next one")
     func toldToTheNextPage() async throws {
         let rig = try await photoPage()

@@ -466,7 +466,7 @@ struct CompleteRicherStep: View {
 
     /// How the sharing row reads; nil when it is not known.
     private var sharingLabel: String? {
-        PendingShares.shared.sharing(for: momentId, otherwise: result.sharing)?.summary(connections: namedConnections)
+        PendingShares.shared.sharing(for: momentId, since: result.seen)?.summary(connections: namedConnections)
     }
 
     private var sharingRow: some View {

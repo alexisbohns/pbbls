@@ -59,6 +59,9 @@ final class HeldCardModel {
     private var doubtedAt: Int?
     @ObservationIgnored private var isWritingPeople = false
     @ObservationIgnored private var isReadingPeople = false
+    @ObservationIgnored private var isCheckingSharing = false
+    /// Resumed when no load is in flight any more.
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     @ObservationIgnored let momentId: UUID
     /// Only the latest load applies: a save's reload and a pebble delete's can
@@ -80,7 +83,8 @@ final class HeldCardModel {
 
     /// The first load and every reload in place. A failed reload keeps the page
     /// it has; a cancelled load (the page left) changes nothing.
-    func load(_ fetch: () async throws -> MomentDetail) async {
+    /// `checksSharing`: the person asked who sees it (`PendingShares.land`).
+    func load(checksSharing: Bool = false, _ fetch: () async throws -> MomentDetail) async {
         loadGeneration += 1
         let generation = loadGeneration
         // A load started under a hold is the save's reload: it ends the hold with `isLoading`.
@@ -91,10 +95,12 @@ final class HeldCardModel {
             if generation == loadGeneration {
                 isLoading = false
                 if releasesHold { printHeld = false }
+                waiting.forEach { $0.resume() }
+                waiting = []
             }
         }
         do {
-            let fresh = try await read(fetch)
+            let fresh = try await read(isCheck: checksSharing, fetch)
             guard !Task.isCancelled, generation == loadGeneration else { return }
             apply(fresh)
             if let doubtedAt, generation > doubtedAt, !isWritingPeople { self.doubtedAt = nil }
@@ -106,10 +112,9 @@ final class HeldCardModel {
         }
     }
 
-    /// Begun after a sharing in doubt, it ends the doubt.
-    private func read(_ fetch: () async throws -> MomentDetail) async throws -> MomentDetail {
+    private func read(isCheck: Bool, _ fetch: () async throws -> MomentDetail) async throws -> MomentDetail {
         guard let pendings else { return try await fetch() }
-        return try await pendings.read(momentId, isCheck: true, fetch)
+        return try await pendings.read(momentId, isCheck: isCheck, fetch)
     }
 
     /// The Complete flow's card save started: the print waits for its reload.
@@ -242,11 +247,15 @@ final class HeldCardModel {
         pendings?.set(.init(sharing: asked, failure: .unchecked, names: []), for: momentId)
     }
 
-    /// May the sheet open, and on what. In doubt, the moment is read first.
+    /// May the sheet open, and on what. In doubt, the tap is the check: a read under
+    /// way is waited for, then the moment is read again unless that was enough.
     func audienceToAsk(_ fetch: () async throws -> MomentDetail) async -> Asking {
         if isAudienceInDoubt {
-            guard !isLoading else { return .busy }
-            await load(fetch)
+            guard !isCheckingSharing else { return .busy }
+            isCheckingSharing = true
+            defer { isCheckingSharing = false }
+            if isLoading { await withCheckedContinuation { waiting.append($0) } }
+            if isAudienceInDoubt { await load(checksSharing: true, fetch) }
         }
         guard !isAudienceInDoubt, let detail else { return isLoading ? .busy : .unreadable }
         return .ask(detail)

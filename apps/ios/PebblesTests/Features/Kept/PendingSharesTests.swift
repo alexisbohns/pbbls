@@ -25,9 +25,9 @@ struct PendingSharesTests: KeepFixtures {
     func settledByARead() {
         let shares = PendingShares()
         shares.set(pending([lea], ["Léa"], .unchecked), for: id)
-        shares.settle(id, seenAs: .onlyMe)
+        shares.land(id, shares.beginReading(), seen: .onlyMe, isCheck: true)
         #expect(shares.pending(for: id)?.failure == .refused)
-        shares.settle(id, seenAs: MomentSharing(level: .people, connectionIds: [lea]))
+        shares.land(id, shares.beginReading(), seen: MomentSharing(level: .people, connectionIds: [lea]), isCheck: true)
         #expect(shares.pending(for: id) == nil)
     }
 
@@ -35,7 +35,7 @@ struct PendingSharesTests: KeepFixtures {
     func backAtMe() {
         let shares = PendingShares()
         shares.set(.init(sharing: .onlyMe, failure: .unchecked, names: []), for: id)
-        shares.settle(id, seenAs: .onlyMe)
+        shares.land(id, shares.beginReading(), seen: .onlyMe, isCheck: true)
         #expect(shares.pending(for: id) == nil)
     }
 
@@ -62,25 +62,46 @@ struct PendingSharesTests: KeepFixtures {
         ])
     }
 
-    @Test("a read taken while a sharing may still be on its way names nobody, whatever it finds")
+    @Test("a read taken while a sharing may still be on its way names nobody, unless it finds what was asked")
     func readWhileUnchecked() async throws {
-        for found in [MomentSharing.onlyMe, everyone] {
+        let some = MomentSharing(level: .connections)
+        for found in [MomentSharing.onlyMe, some, everyone] {
             let shares = PendingShares()
             shares.set(.init(sharing: everyone, failure: .unchecked, names: []), for: id)
             let read = try await shares.read(id, isCheck: false) { try seen(found) }
-            #expect(shares.sharing(for: id, otherwise: read.sharing) == nil)
-            #expect(shares.pending(for: id)?.failure == .unchecked)
+            #expect(shares.sharing(for: id, otherwise: read.sharing) == (found == everyone ? found : nil))
+            #expect(shares.isUnchecked(id) == (found != everyone))
             _ = try await shares.read(id, isCheck: true) { try seen(found) }
             #expect(shares.sharing(for: id, otherwise: nil) == found, "asked for, it says")
         }
     }
 
-    @Test("a sharing known to be saved stands when the read before the pebble fails")
-    func savedThenUnread() async throws {
+    @Test("when the read before the pebble fails, a sharing saved is named, and one only read before is not")
+    func unread() async throws {
         let shares = PendingShares()
         shares.saved(everyone, for: id)
-        _ = try? await shares.read(id, isCheck: false) { throw Failure() }
-        #expect(shares.sharing(for: id, otherwise: nil) == everyone)
+        #expect(shares.whoSees(id, after: nil).sharing == everyone)
+        let old = PendingShares()
+        _ = try await old.read(id, isCheck: false) { try seen(.onlyMe) }
+        let last = old.whoSees(id, after: nil)
+        #expect(last.sharing == nil)
+        #expect(old.sharing(for: id, since: last) == nil, "nor by the page that made the pebble")
+        #expect(old.sharing(for: id, otherwise: nil) == .onlyMe, "the card that read it still says it")
+        // What is learned after that is named: a save there, or a read.
+        old.saved(everyone, for: id)
+        #expect(old.sharing(for: id, since: last) == everyone)
+    }
+
+    @Test("a newer read that does not say who sees it clears what was known")
+    func unsaid() async throws {
+        let shares = PendingShares()
+        shares.saved(.onlyMe, for: id)
+        let read = try await shares.read(id, isCheck: false) {
+            try KeepRow.make(payload("Swim"), id: id, ["audience": "circles"])
+        }
+        #expect(read.sharing == nil)
+        #expect(shares.sharing(for: id, otherwise: .onlyMe) == nil)
+        #expect(shares.whoSees(id, after: nil).sharing == nil)
     }
 
     @Test("a read begun before a save, or before a lost answer, says nothing of it")

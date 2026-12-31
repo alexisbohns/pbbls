@@ -57,7 +57,7 @@ struct HeldCardSharingTests: KeepFixtures {
         #expect(rig.model.detail?.sharing == .onlyMe, "changed elsewhere since")
     }
 
-    @Test("after a lost answer nobody is named until a read begun after it lands")
+    @Test("after a lost answer nobody is named until a read begun after it finds what was asked")
     func unsure() async throws {
         let rig = try await page()
         await rig.model.load {
@@ -71,6 +71,37 @@ struct HeldCardSharingTests: KeepFixtures {
         #expect(rig.model.isAudienceInDoubt && rig.model.detail?.sharing == nil)
         await rig.read()
         #expect(!rig.model.isAudienceInDoubt && rig.model.detail?.sharing == Self.everyone)
+    }
+
+    @Test("a read of the page's own that finds Me proves nothing: the share may still land")
+    func ownReadAtMe() async throws {
+        let rig = try await page()
+        rig.model.sharingUnsure(Self.everyone)
+        await rig.read()
+        #expect(rig.model.isAudienceInDoubt && rig.model.detail?.sharing == nil)
+        // The tap is the check.
+        let asked = await rig.model.audienceToAsk { try rig.server.detail(rig.id) }
+        #expect(asked == .ask(try #require(rig.model.detail)))
+        #expect(!rig.model.isAudienceInDoubt && rig.model.detail?.sharing == .onlyMe)
+    }
+
+    @Test("a tap while the page reads waits for that read, then opens")
+    func tapDuringARead() async throws {
+        let rig = try await page()
+        rig.model.sharingUnsure(Self.everyone)
+        var tap: Task<HeldCardModel.Asking, Never>?
+        var reads = 0
+        await rig.model.load {
+            tap = Task { await rig.model.audienceToAsk {
+                reads += 1
+                return try rig.server.detail(rig.id)
+            } }
+            for _ in 0..<20 { await Task.yield() }
+            #expect(reads == 0, "it waits")
+            return try rig.server.detail(rig.id)
+        }
+        #expect(await tap?.value == .ask(try #require(rig.model.detail)))
+        #expect(reads == 1 && !rig.model.isAudienceInDoubt)
     }
 
     @Test("in doubt, the sheet opens on what a read says, and not at all when it fails")

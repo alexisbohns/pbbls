@@ -56,7 +56,8 @@ struct MomentSharing: Hashable {
     var isShared: Bool { level != .secret }
 
     /// "Only you", "Léa and Tom", "My connections"… Names come from the caller's
-    /// connections; until they are known, "Some people".
+    /// connections, and whoever is not among them is counted: "Léa +1". With no name
+    /// at all, "Some people".
     func summary(connections: [Connection], locale: Locale = SpineStrings.appLocale) -> String {
         let names = connections.filter { connectionIds.contains($0.id) }.map(\.displayName)
         guard level == .people, let first = names.first else {
@@ -64,9 +65,11 @@ struct MomentSharing: Hashable {
             label.locale = locale
             return String(localized: label)
         }
-        if names.count == 1 { return first }
-        if names.count == 2 { return names.formatted(.list(type: .and).locale(locale)) }
-        return "\(first), \(names[1]) +\(names.count - 2)"
+        let people = connectionIds.count
+        if people == 1 { return first }
+        if people == 2, names.count == 2 { return names.formatted(.list(type: .and).locale(locale)) }
+        let said = names.prefix(2)
+        return "\(said.joined(separator: ", ")) +\(people - said.count)"
     }
 }
 

@@ -142,15 +142,20 @@ struct MomentPageBlocks<Voice: View>: View {
         }
     }
 
+    @ViewBuilder
     private func sharingLabel(_ sharing: SharingLine) -> some View {
-        let label = sharing.label ?? ""
-        return rowLabel(sharing.level?.glyph ?? .abstractKey,
-                        sharing.label.map { Text(verbatim: $0) } ?? Text("Who can see it"))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Who can see it"))
-            .accessibilityValue(sharing.photoStaysPrivate
-                                ? Text(verbatim: label + ". ") + Text("The photo stays private.")
-                                : Text(verbatim: label))
+        if let label = sharing.label {
+            rowLabel(sharing.level?.glyph ?? .abstractKey, Text(verbatim: label))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Who can see it"))
+                .accessibilityValue(sharing.photoStaysPrivate
+                                    ? Text(verbatim: label + ". ") + Text("The photo stays private.")
+                                    : Text(verbatim: label))
+        } else {
+            rowLabel(.abstractKey, Text("Who can see it"))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Who can see it"))
+        }
     }
 
     /// One line that opens a sheet: its glyph, what it says, a chevron.

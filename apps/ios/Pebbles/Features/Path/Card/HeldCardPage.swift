@@ -590,7 +590,8 @@ extension HeldCardPage {
         }
     }
 
-    /// The sheet has closed: after a lost answer the moment is read.
+    /// The sheet has closed: after a lost answer the moment is read. Finding what was
+    /// asked ends the doubt; anything else waits for a tap on the row.
     fileprivate func choseAudience() {
         if model.isAudienceInDoubt { saved() }
     }

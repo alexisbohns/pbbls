@@ -325,7 +325,7 @@ struct CompleteFlowView: View {
                 RecentDomains().record(model.draft.domainIds, owner: owner)
             }
             let result = CompletionResult(pebbleId: pebbleId, karmaDelta: karmaDelta, glyph: resolved, skin: skin,
-                                          sharing: before.sharing)
+                                          seen: before.seen)
             model.succeed(with: result, cardChoice: cardChoice(result: result, service: service), quiet: quiet)
             onCompleted(momentId)
         } catch {
@@ -367,7 +367,7 @@ struct CompleteFlowView: View {
     private struct BeforeWrite {
         let karma: Int?
         let existing: CompleteSkin.Existing
-        let sharing: MomentSharing?
+        let seen: PendingShares.Seen
         /// The host's content, with the pebble's second emotion as read now.
         let content: CompletingContent
     }
@@ -380,18 +380,18 @@ struct CompleteFlowView: View {
         do {
             // A sharing may still be on its way: this read does not say how it ended.
             let moment = try await shares.read(momentId, isCheck: false) { try await service.moment(id: momentId) }
-            let sharing = shares.sharing(for: momentId, otherwise: moment.sharing)
+            let seen = shares.whoSees(momentId, after: moment)
             guard let pebble = moment.pebble else {
-                return BeforeWrite(karma: 0, existing: .none, sharing: sharing,
+                return BeforeWrite(karma: 0, existing: .none, seen: seen,
                                    content: content.holding(second: nil))
             }
             return BeforeWrite(karma: await karmaTotal(service, refId: pebble.id),
-                               existing: .pebble(skin: pebble.skin), sharing: sharing,
+                               existing: .pebble(skin: pebble.skin), seen: seen,
                                content: content.holding(second: pebble.secondaryEmotion))
         } catch {
             logger.warning("pre-completion moment read failed: \(error.localizedDescription, privacy: .private)")
             return BeforeWrite(karma: nil, existing: .unknown,
-                               sharing: shares.sharing(for: momentId, otherwise: nil), content: content)
+                               seen: shares.whoSees(momentId, after: nil), content: content)
         }
     }
 
