@@ -61,6 +61,9 @@ final class PendingShares {
         answered(sharing, for: momentId)
     }
 
+    /// A page read who sees it, and asks for the rest itself.
+    func nothingLeftToAsk(_ momentId: UUID) { held[momentId] = nil }
+
     func isUnchecked(_ momentId: UUID) -> Bool { held[momentId]?.failure == .unchecked }
 
     /// Who may be said to see it: nobody is named after a lost answer; `read` is
