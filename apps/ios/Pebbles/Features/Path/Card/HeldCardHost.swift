@@ -74,7 +74,7 @@ struct HeldCardHost: View {
 
     /// A second Back while a close runs is ignored: `finishClose()` fires once.
     private func close() {
-        guard let id = host.request?.momentId, host.phase != .idle else { return }
+        guard let id = host.request?.momentId, host.phase != .idle, !host.isSending else { return }
         if case .closing = host.phase { return }
         beginClose(id: id)
         completeClose(width: nil)
@@ -146,7 +146,7 @@ struct HeldCardHost: View {
     /// The first change decides: from the strip, under the bar, across rather
     /// than down, while the card is open and no close runs. Taking it begins the close.
     private func claimsScrub(_ value: DragGesture.Value, width: CGFloat) -> Bool {
-        guard let id = host.request?.momentId, host.phase == .open else { return false }
+        guard let id = host.request?.momentId, host.phase == .open, !host.isSending else { return false }
         let start = value.startLocation
         let inStrip = rightToLeft ? start.x >= width - 20 : start.x <= 20
         guard inStrip, start.y >= CardLayout.turnTarget,

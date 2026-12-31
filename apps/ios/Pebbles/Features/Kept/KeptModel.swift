@@ -16,6 +16,9 @@ final class KeptModel: Identifiable {
         var save: (SaveMomentPayload) async throws -> Void
         /// `KeepFlow.share`.
         var share: (MomentSharing) async -> KeepOutcome?
+        /// Every person of the journal and the connection each one is.
+        var links: () async throws -> [SoulLink] = { [] }
+        var connections: () async throws -> [Connection] = { [] }
     }
 
     enum Way: Equatable { case done, sharing, people, pebble }
@@ -25,6 +28,8 @@ final class KeptModel: Identifiable {
         case close
         case sharing(MomentDetail)
         case people(MomentDetail)
+        /// The sharing sheet, with this connection picked.
+        case showing(MomentDetail, picked: UUID)
         case pebble(CompletingContent)
     }
 
@@ -56,6 +61,8 @@ final class KeptModel: Identifiable {
     /// A tap was taken, and waits for the keyboard.
     private var isSettling = false
     private let card: HeldCardModel
+    /// "Show this moment to Tom too?", for someone just noted (F15).
+    let oneMore: ShowToOneMore
     private let seed: MomentDetail
     private let pendings: PendingShares
     @ObservationIgnored private let store: Store
@@ -88,6 +95,7 @@ final class KeptModel: Identifiable {
             try await store.save(payload)
             onChanged()
         }
+        oneMore = ShowToOneMore(momentId: moment.id, pendings: pendings)
         card = HeldCardModel(momentId: moment.id, origin: .path, onChanged: {})
         followFields()
         fields.onFailure = { [weak self] failure in
@@ -327,7 +335,7 @@ final class KeptModel: Identifiable {
     /// Asks again for what was refused, and for nobody else. When the line could not
     /// name everyone, this tap only finds who they are, and the next one shares.
     func retryShare() async {
-        guard !isBusy, let pending, pending.failure == .refused else { return }
+        guard !isBusy, let pending, pending.failure == .refused, pending.adds == nil else { return }
         guard !pending.missesAName else { return await nameEveryone() }
         await share(pending.sharing, names: pending.names)
     }
@@ -434,10 +442,64 @@ final class KeptModel: Identifiable {
         saySharing()
     }
 
+    // MARK: - One person more (F15)
+
+    /// Not over the bar that offers to show it, nor beside a sharing left undone:
+    /// it waits, and comes once those are settled.
+    var showQuestion: ShowProposal? {
+        guard !(isAtOnce && isAtMe), pending == nil, !isGone else { return nil }
+        return oneMore.question(on: shown)
+    }
+
+    /// With what is on screen, saved or not.
+    private var shown: MomentDetail { moment.showing(sharing, fields.draft) }
+
+    /// "Who was there?" noted these people.
+    func offerToShow(_ added: [UUID]) async { await oneMore.offer(added, oneMoreStore) }
+
+    /// Show, on the question a tap named. An opening is the sharing sheet's.
+    func showToOneMore(_ proposal: ShowProposal) async -> Opening? {
+        guard showQuestion == proposal else { return nil }
+        return await sendToOneMore { await oneMore.show(proposal, on: shown, oneMoreStore) }
+    }
+
+    func retryOneMore() async -> Opening? {
+        await sendToOneMore { await oneMore.retry(oneMoreStore) }
+    }
+
+    /// As `share`: what was typed is saved first, and Done waits for the answer.
+    private func sendToOneMore(_ send: () async -> ShowToOneMore.Outcome) async -> Opening? {
+        guard !isBusy else { return nil }
+        isSharing = true
+        defer { isSharing = false }
+        problem = nil
+        note = nil
+        guard await fields.flush(), !isGone else { return nil }
+        let outcome = await send()
+        if outcome == .gone {
+            foundGone = true
+            return nil
+        }
+        if outcome == .shown { onChanged() }
+        Task { await read() }
+        guard case .sheet(let detail, let picked) = outcome else { return nil }
+        return .showing(detail.showing(detail.sharing, fields.draft), picked: picked)
+    }
+
+    private var oneMoreStore: ShowToOneMore.Store {
+        .init(links: store.links, connections: store.connections, read: { [self] in
+            let reading = beginReading()
+            let fresh = try await fetch()
+            land(fresh, reading)
+            return fresh
+        }, share: store.share)
+    }
+
     // MARK: - Who was there
 
     func peopleSaved(_ people: [MomentDetail.SoulRef]) {
         card.peopleSaved(people)
+        oneMore.peopleSaved(people.map(\.id))
         onChanged()
     }
 

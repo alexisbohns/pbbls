@@ -45,6 +45,7 @@ struct SignedOutPurgeTests {
         let cloth = ClothPictures(
             open: { FakeClothPainter() }, store: keptCloth, sleep: { [sleeper] in try await sleeper.sleep($0) })
         let pendingShares = PendingShares()
+        let defaults = UserDefaults(suiteName: "signed-out-purge-\(UUID())") ?? .standard
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -55,7 +56,8 @@ struct SignedOutPurgeTests {
             wrapCache: wrapCache,
             stonePictures: stonePictures,
             clothPictures: cloth,
-            pendingShares: pendingShares
+            pendingShares: pendingShares,
+            linkDeclines: LinkDeclineStore(defaults: defaults)
         )
         return Fixture(
             purge: purge,
@@ -75,6 +77,20 @@ struct SignedOutPurgeTests {
         fixture.purge.run()
 
         #expect(fixture.purge.pendingShares.pending(for: moment) == nil)
+    }
+
+    @Test("The links someone said No to are forgotten, for every account, and nothing else")
+    func forgetsLinkDeclines() {
+        let fixture = makeFixture(), soul = UUID(), connection = UUID(), other = UUID()
+        let declines = fixture.purge.linkDeclines
+        declines.defaults.set("dark", forKey: "theme")
+        for account in [owner, other] { declines.decline(soul, connection, ownerId: account) }
+        #expect(declines.isDeclined(soul, connection, ownerId: owner))
+
+        fixture.purge.run()
+
+        for account in [owner, other] { #expect(!declines.isDeclined(soul, connection, ownerId: account)) }
+        #expect(declines.defaults.string(forKey: "theme") == "dark")
     }
 
     @Test("The kept stones are deleted from disk")

@@ -204,6 +204,25 @@ final class FakeMomentServer {
     /// The caller's connections: a share naming anyone else is refused whole.
     var connections: [UUID] = []
 
+    /// Another device changes who sees a moment.
+    func shareElsewhere(_ sharing: MomentSharing, on id: UUID) { audiences[id] = sharing }
+
+    func sharing(of id: UUID) -> MomentSharing { audiences[id] ?? .onlyMe }
+
+    /// The names behind `connections`, and the person of the journal each one is.
+    var connectionNames: [UUID: String] = [:]
+    var links: [SoulLink] = []
+
+    func connectionList() throws -> [Connection] {
+        try read("connections")
+        return connections.map { SharedMomentFixtures.connection($0, name: connectionNames[$0]) }
+    }
+
+    func linkList() throws -> [SoulLink] {
+        try read("links")
+        return links
+    }
+
     /// The flow of one moment page, with its own `KeepOnce`.
     func flow(trace: KeepTrace = KeepTrace(), onTrace: @escaping (KeepTrace) -> Void = { _ in }) -> KeepFlow {
         let once = KeepOnce(store: store, trace: trace, onTrace: onTrace)

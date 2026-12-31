@@ -119,35 +119,71 @@ struct SoulChooserBottomBar: View {
 }
 
 /// "Add <name> · A drawing can wait": the first result slot when the query
-/// names nobody (souls spec S3).
+/// names nobody (souls spec S3). When a connection has that name there are two:
+/// "Add <name> and link", and "Add <name> without linking" (F16).
 struct SoulAddRow: View {
+    enum Kind {
+        case plain, apart
+        case linked(Connection)
+    }
+
     let name: String
+    var kind = Kind.plain
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: Spacing.md) {
-                PbblsGlyphView(.plusCircle, size: 32, style: AnyShapeStyle(Color.pebbles.onPrimaryContainer))
+                PbblsGlyphView(isApart ? .plusCircle : glyph, size: isApart ? 26 : 32, style: AnyShapeStyle(ink))
+                    .frame(width: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Add \(name)")
-                        .pebblesFont(.bodyEmphasized)
-                        .foregroundStyle(Color.pebbles.onPrimaryContainer)
-                        .lineLimit(1)
-                    Text("A drawing can wait")
-                        .pebblesFont(.subhead)
-                        .foregroundStyle(Color.pebbles.onPrimaryContainer)
+                    title.pebblesFont(.bodyEmphasized)
+                    detail.pebblesFont(.subhead)
                 }
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, Spacing.sm)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Spacing.md)
             .frame(minHeight: 64)
             .frame(maxWidth: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.pebbles.primary.opacity(0.20))
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(isApart ? Color.pebbles.surfaceContainerLow : Color.pebbles.primary.opacity(0.20))
             )
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    private var isApart: Bool {
+        if case .apart = kind { return true }
+        return false
+    }
+
+    private var ink: Color { isApart ? Color.pebbles.onSurface : Color.pebbles.onPrimaryContainer }
+
+    private var glyph: PbblsGlyph {
+        if case .linked = kind { return .link }
+        return .plusCircle
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        switch kind {
+        case .plain: Text("Add \(name)").lineLimit(1)
+        case .linked: Text("Add \(name) and link")
+        case .apart: Text("Add \(name) without linking")
+        }
+    }
+
+    private var detail: Text {
+        switch kind {
+        case .plain: Text("A drawing can wait")
+        case .linked(let connection): Text("To your connection \(connection.displayName), only you know")
+        case .apart: Text("It’s someone else")
+        }
     }
 }
 

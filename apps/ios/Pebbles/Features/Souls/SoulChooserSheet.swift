@@ -16,6 +16,8 @@ struct SoulChooserSheet: View {
     var confirmError: String?
     /// People who no longer exist: they leave the choice.
     var gone: Set<UUID> = []
+    /// Asks whether someone picked is also a connection (F16); nil asks nothing.
+    var linking: SoulLinking?
     /// True closes the sheet; false keeps it open, with its choice.
     let onConfirm: ([UUID]) async -> Bool
 
@@ -28,7 +30,7 @@ struct SoulChooserSheet: View {
             if let model {
                 SoulChooser(model: model, title: title, onConfirm: {
                     Task { if await onConfirm(model.selection) { dismiss() } }
-                }, isConfirming: isConfirming, confirmError: confirmError)
+                }, isConfirming: isConfirming, confirmError: confirmError, linking: linking)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -37,7 +39,7 @@ struct SoulChooserSheet: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.pebbles.surface)
-        .interactiveDismissDisabled(isConfirming)
+        .interactiveDismissDisabled(isConfirming || linking?.isSaving == true)
         .onChange(of: gone) { _, gone in model?.drop(gone) }
         .task {
             if model == nil {

@@ -17,6 +17,8 @@ final class WhoWasThereModel {
 
     /// The people the last Done left on the moment; nil when it changed nothing.
     private(set) var written: [UUID]?
+    /// Those the last Done noted, in the order chosen; nobody who was there before.
+    private(set) var added: [UUID] = []
     /// People added here that no longer exist: the server refused the set, and a
     /// fresh list is without them.
     private(set) var goneSouls: Set<UUID> = []
@@ -29,6 +31,8 @@ final class WhoWasThereModel {
     /// Everyone this sheet has shown as chosen.
     private var shown: Set<UUID>
 
+    /// Who was there when the sheet opened.
+    private let before: Set<UUID>
     private let writer: MomentPeopleWriter
     private let read: (UUID) async throws -> [UUID]
     private let write: (UUID, [UUID]) async throws -> Void
@@ -48,6 +52,7 @@ final class WhoWasThereModel {
         writer = MomentPeopleWriter(start: saved)
         selection = saved
         shown = Set(saved)
+        before = Set(saved)
         self.read = read
         self.write = write
         self.reloadSouls = reloadSouls
@@ -60,6 +65,7 @@ final class WhoWasThereModel {
         guard !isSaving else { return false }
         saveError = nil
         written = nil
+        added = []
         shown.formUnion(selection)
         let takenOff = shown.subtracting(selection)
         isSaving = true
@@ -71,6 +77,7 @@ final class WhoWasThereModel {
                                                  try await write(momentId, $0)
                                              })
             if let written {
+                added = selection.filter { !before.contains($0) && written.contains($0) }
                 selection = written
                 forget(shown.union(written))
             }

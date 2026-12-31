@@ -138,4 +138,70 @@ struct HeldCardSharingTests: KeepFixtures {
         rig.model.sharingUnsure(.onlyMe)
         #expect(rig.model.sharing(of: seed) == nil && rig.model.isAudienceInDoubt)
     }
+
+    // MARK: - One more person (F15)
+
+    private static let tom = UUID(), lea = UUID(), sTom = UUID()
+
+    /// The page of a moment shown to Léa, on which Tommy was just noted.
+    private func noted() async throws -> (rig: Rig, store: ShowToOneMore.Store) {
+        let rig = try Rig(payload("Swim"))
+        rig.server.connections = [Self.tom, Self.lea]
+        rig.server.connectionNames = [Self.tom: "Tom", Self.lea: "Léa"]
+        rig.server.links = [SoulLink(id: Self.sTom, name: "Tommy", connectionId: Self.tom)]
+        rig.server.shareElsewhere(people(Self.lea), on: rig.id)
+        await rig.read()
+        let flow = rig.server.flow()
+        let store = ShowToOneMore.Store(
+            links: { try rig.server.linkList() }, connections: { try rig.server.connectionList() },
+            read: { try rig.server.detail(rig.id) }, share: { await flow.share(rig.id, $0) })
+        rig.server.souls[rig.id] = [.init(id: Self.sTom, name: "Tommy")]
+        rig.model.peopleSaved([.init(id: Self.sTom, name: "Tommy")])
+        #expect(rig.model.showQuestion == nil)
+        await rig.model.offerToShow([Self.sTom], store)
+        return (rig, store)
+    }
+
+    private func people(_ ids: UUID...) -> MomentSharing { MomentSharing(level: .people, connectionIds: Set(ids)) }
+
+    @Test("someone noted is offered, and shown on a tap")
+    func showsToOneMore() async throws {
+        let (rig, store) = try await noted()
+        let question = try #require(rig.model.showQuestion)
+        #expect(question.name == "Tom" && rig.server.shares.isEmpty)
+        var isSending = false
+        rig.server.onShare = { isSending = rig.model.isShowing }
+        #expect(await rig.model.showToOneMore(question, store) == .shown)
+        #expect(isSending && !rig.model.isShowing)
+        #expect(rig.model.detail?.sharing == people(Self.lea, Self.tom) && rig.model.showQuestion == nil)
+    }
+
+    @Test("refused, the page says so, still names who sees it, and Retry shows it")
+    func showRefused() async throws {
+        let (rig, store) = try await noted()
+        rig.server.shareFaults = [.refused("rate_limited")]
+        #expect(await rig.model.showToOneMore(try #require(rig.model.showQuestion), store) == .nothing)
+        #expect(rig.model.oneMore?.pending?.failure == .refused)
+        #expect(rig.model.detail?.sharing == people(Self.lea) && rig.model.showQuestion == nil)
+        #expect(await rig.model.retryOneMore(store) == .shown)
+        #expect(rig.model.detail?.sharing == people(Self.lea, Self.tom) && rig.model.oneMore?.pending == nil)
+    }
+
+    @Test("not answered, nobody is named; the check finds them, or offers Retry", arguments: [true, false])
+    func showUnanswered(hasLanded: Bool) async throws {
+        let (rig, store) = try await noted()
+        rig.server.shareFaults = [hasLanded ? .lostAnswer : .neverArrived]
+        _ = await rig.model.showToOneMore(try #require(rig.model.showQuestion), store)
+        #expect(rig.model.isAudienceInDoubt && rig.model.detail?.sharing == nil)
+        _ = await rig.model.audienceToAsk { try rig.server.detail(rig.id) }
+        #expect(rig.model.detail?.sharing == (hasLanded ? people(Self.lea, Self.tom) : people(Self.lea)))
+        #expect(rig.model.oneMore?.pending?.failure == (hasLanded ? nil : .refused))
+    }
+
+    @Test("taken off here, the question goes")
+    func showTakenOff() async throws {
+        let (rig, _) = try await noted()
+        rig.model.peopleSaved([])
+        #expect(rig.model.showQuestion == nil)
+    }
 }

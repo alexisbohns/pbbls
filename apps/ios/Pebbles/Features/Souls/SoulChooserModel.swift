@@ -135,6 +135,9 @@ final class SoulChooserModel {
 
     // MARK: Selection (S2)
 
+    /// The people chosen, in the order chosen.
+    var staged: [SoulWithGlyph] { selection.compactMap { id in souls.first { $0.id == id } } }
+
     func isSelected(_ id: UUID) -> Bool { selection.contains(id) }
 
     func toggle(_ id: UUID) {

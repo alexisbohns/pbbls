@@ -8,6 +8,8 @@ struct SoulTile: View {
     let isSelected: Bool
     /// Browse mode: no selection, the tile opens the person.
     var showsSelection = true
+    /// They are one of the owner's connections (F16).
+    var isLinked = false
     let onTap: () -> Void
 
     @ScaledMetric(relativeTo: .subheadline) private var tileHeight: CGFloat = 88
@@ -19,7 +21,10 @@ struct SoulTile: View {
                 GlyphThumbnail(strokes: soul.glyph.strokes, side: 44,
                                strokeColor: chosen ? Color.pebbles.onPrimaryContainer : Color.pebbles.onSurface)
                     .overlay(alignment: .topTrailing) {
-                        if chosen { badge }
+                        if chosen { badge(.checkmarkDot).offset(x: 8, y: -4) }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if isLinked { badge(.link).offset(x: 8, y: 2) }
                     }
                 Text(verbatim: soul.name)
                     .pebblesFont(chosen ? .subheadEmphasized : .subhead)
@@ -36,16 +41,22 @@ struct SoulTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: soul.name))
+        .accessibilityLabel(soul.label(isLinked: isLinked))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
-    private var badge: some View {
-        PbblsGlyphView(.checkmarkDot, size: 13, style: AnyShapeStyle(Color.pebbles.onPrimary))
+    private func badge(_ glyph: PbblsGlyph) -> some View {
+        PbblsGlyphView(glyph, size: 13, style: AnyShapeStyle(Color.pebbles.onPrimary))
             .frame(width: 20, height: 20)
             .background(Circle().fill(Color.pebbles.primary))
-            .offset(x: 8, y: -4)
             .accessibilityHidden(true)
+    }
+}
+
+extension SoulWithGlyph {
+    /// "Inès", or "Inès, one of your connections".
+    func label(isLinked: Bool) -> Text {
+        isLinked ? Text("\(name), one of your connections") : Text(verbatim: name)
     }
 }
 

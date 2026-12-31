@@ -37,6 +37,8 @@ final class HeldCardHostModel {
     private(set) var returnFocus: UUID?
     /// Set by the page before the close a delete triggers.
     private(set) var leaving = false
+    /// The page is showing the moment to someone: it stays until that is answered.
+    var isSending = false
 
     // MARK: - Open
 
@@ -50,6 +52,7 @@ final class HeldCardHostModel {
         self.sourceRect = flies ? sourceRect : nil
         restRect = nil
         leaving = false
+        isSending = false
         returnFocus = nil
         phase = .opening
         flight = flies ? 0 : 1

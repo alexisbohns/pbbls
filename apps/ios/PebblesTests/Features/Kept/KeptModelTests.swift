@@ -49,7 +49,8 @@ struct KeptModelTests: KeepFixtures {
                     await waits?()
                     return seen
                 }, save: { _ = try await store.save($0) },
-                             share: { await flow.share(id, $0) }),
+                             share: { await flow.share(id, $0) },
+                             links: { try server.linkList() }, connections: { try server.connectionList() }),
                 pendings: pendings,
                 background: BackgroundTime {
                     log("begin")

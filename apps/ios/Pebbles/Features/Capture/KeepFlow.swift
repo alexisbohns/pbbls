@@ -49,6 +49,14 @@ final class KeepFlow {
         self.store = store
     }
 
+    /// For a moment kept already: it only shares.
+    convenience init(sharingWith moments: MomentsService, connections: ConnectionsService) {
+        self.init(store: Store(
+            save: { _ in throw CancellationError() },
+            share: { try await moments.setAudience(momentId: $0, sharing: $1) },
+            connections: { try await connections.list().map(\.id) }))
+    }
+
     /// Nil when nothing was started: a press is still running. The page keeps
     /// what is on it, and says nothing.
     ///

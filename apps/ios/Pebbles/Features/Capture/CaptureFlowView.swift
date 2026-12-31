@@ -499,7 +499,9 @@ extension CaptureFlowView {
             store: KeptModel.Store(
                 read: { try await moments.momentIfThere(id: id) },
                 save: { _ = try await moments.saveMoment($0) },
-                share: { await flow.share(id, $0) }),
+                share: { await flow.share(id, $0) },
+                links: { [connections] in try await connections.soulLinks() },
+                connections: { [connections] in try await connections.list() }),
             onChanged: { [onMomentChanged] in onMomentChanged(id) }, onPebbleMade: onPebbleMade)
         kept = page
         onMomentChanged(id)

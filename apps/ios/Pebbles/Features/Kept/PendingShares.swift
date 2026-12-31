@@ -11,7 +11,7 @@ final class PendingShares {
     static let shared = PendingShares()
 
     enum Failure: Equatable {
-        /// The server said no: the moment is still at Me. Retry.
+        /// The server said no: the moment is as it was, at Me but for `adds`. Retry.
         case refused
         /// No answer: nobody knows who sees it. Only a read may settle it.
         case unchecked
@@ -23,16 +23,26 @@ final class PendingShares {
         var failure: Failure
         /// Whom it is for, in the order picked.
         var names: [String]
+        /// Set for one person more on a moment that says who sees it already (F15).
+        var adds: Adds?
 
         /// Three people, all named, are counted by design: that is not a missing name.
-        var missesAName: Bool { sharing.level == .people && names.count < sharing.connectionIds.count }
+        var missesAName: Bool { adds == nil && sharing.level == .people && names.count < sharing.connectionIds.count }
 
         /// "Kept for you. Léa can't see it yet", or that it could not be checked.
         var message: String {
             guard failure == .refused else { return unansweredShareMessage }
+            if let adds { return String(localized: "\(adds.name) can’t see this moment yet") }
             return ShareWords(pick: FacePick(level: sharing.level, people: Array(sharing.connectionIds)),
                               names: names).notYet
         }
+    }
+
+    /// The person a "Show" was for.
+    struct Adds: Equatable {
+        let soulId: UUID
+        let connectionId: UUID
+        let name: String
     }
 
     private struct Known {
@@ -55,6 +65,8 @@ final class PendingShares {
 
     func set(_ pending: Pending, for momentId: UUID) {
         held[momentId] = pending
+        // One person more, refused: who sees it is what was read just before.
+        if pending.adds != nil, pending.failure == .refused { return }
         answered(pending.failure == .refused ? .onlyMe : nil, for: momentId)
     }
 
@@ -107,12 +119,17 @@ final class PendingShares {
         if let seen { settle(momentId, seenAs: seen) }
     }
 
-    /// Shared, nothing is left to ask; still at Me, the share did not land and may
-    /// be asked again.
+    /// Shared, nothing is left to ask; still at Me, or the one person to add still
+    /// left out, the share did not land and may be asked again.
     private func settle(_ momentId: UUID, seenAs sharing: MomentSharing) {
         guard let pending = held[momentId] else { return }
-        // Asked for Me, and found at Me: nothing is missing either.
-        if sharing.isShared || !pending.sharing.isShared {
+        let isSettled = if let adds = pending.adds {
+            sharing.reaches(adds.connectionId)
+        } else {
+            // Asked for Me, and found at Me: nothing is missing either.
+            sharing.isShared || !pending.sharing.isShared
+        }
+        if isSettled {
             held[momentId] = nil
         } else {
             held[momentId]?.failure = .refused
