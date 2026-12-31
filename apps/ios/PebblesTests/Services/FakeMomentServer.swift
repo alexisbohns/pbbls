@@ -2,9 +2,11 @@ import Foundation
 import Supabase
 @testable import Pebbles
 
-/// `save_moment` and the reads around it, with the real primary keys: a photo or
-/// a voice id is written once, an unknown moment id is refused, and any answer
-/// can be lost after its write landed.
+/// `save_moment` (20270102090000_karma_scale.sql) and the reads around it: an
+/// absent key keeps, "" clears a text, `snaps` replaces the whole set, a photo or
+/// a voice id is written once, a moment needs a name, a photo or a voice, and a
+/// refusal writes nothing. Any answer can be lost after its write landed. Not
+/// here: the checks of a voice's path and length, and of a photo's path.
 @MainActor
 final class FakeMomentServer {
     enum Fault { case lostAnswer, neverArrived, refused(String) }
@@ -12,6 +14,9 @@ final class FakeMomentServer {
     private(set) var moments: [(id: UUID, payload: SaveMomentPayload)] = []
     private(set) var saves: [SaveMomentPayload] = []
     private(set) var lookups: [String] = []
+    private(set) var contentReads = 0
+    /// Runs as a save leaves the phone, before it reaches the server or not.
+    var onSave: () -> Void = {}
     /// One per save, in order; an empty queue answers.
     var faults: [Fault?] = []
     var readsFail = false
@@ -36,7 +41,46 @@ final class FakeMomentServer {
                     $0.element.payload.name == name
                         && $0.element.payload.happenedAt.map(ISO8601Flexible.string(from:)) == stamp
                 }.map { try KeepRow.make($0.element.payload, id: $0.element.id, order: $0.offset, self.rowExtras) }
+            },
+            contents: { id in
+                self.contentReads += 1
+                if self.readsFail { throw URLError(.notConnectedToInternet) }
+                return self.moments.first { $0.id == id }.map { KeepTrace.Contents($0.payload) }
             })
+    }
+
+    // MARK: Who sees it
+
+    private(set) var shares: [(id: UUID, sharing: MomentSharing)] = []
+    /// One per share, in order; an empty queue answers.
+    var shareFaults: [Fault?] = []
+    /// Runs as a share reaches the server: the last thing a killed app did.
+    var onShare: () -> Void = {}
+    /// The caller's connections: a share naming anyone else is refused whole.
+    var connections: [UUID] = []
+
+    /// The flow of one moment page, with its own `KeepOnce`.
+    func flow() -> KeepFlow {
+        let once = KeepOnce(store: store)
+        return KeepFlow(store: KeepFlow.Store(
+            save: { try await once.save($0) },
+            share: { try self.share($0, $1) },
+            connections: {
+                try self.read("connections")
+                return self.connections
+            }))
+    }
+
+    private func share(_ id: UUID, _ sharing: MomentSharing) throws {
+        shares.append((id, sharing))
+        onShare()
+        let fault = shareFaults.isEmpty ? nil : shareFaults.removeFirst()
+        if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
+        if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }
+        guard sharing.connectionIds.isSubset(of: connections) else {
+            throw PostgrestError(code: "P0002", message: "connection_not_found")
+        }
+        if case .lostAnswer = fault { throw URLError(.networkConnectionLost) }
     }
 
     private func read(_ lookup: String) throws {
@@ -46,6 +90,7 @@ final class FakeMomentServer {
 
     private func save(_ payload: SaveMomentPayload) throws -> UUID {
         saves.append(payload)
+        onSave()
         let fault = faults.isEmpty ? nil : faults.removeFirst()
         if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
         if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }
@@ -55,28 +100,45 @@ final class FakeMomentServer {
     }
 
     private func write(_ payload: SaveMomentPayload) throws -> UUID {
-        let others = moments.filter { $0.id != payload.id }
-        let taken = payload.snaps?.contains { snap in others.contains { $0.payload.snaps?.contains(snap) == true } }
-        if taken == true || (payload.voice != nil && others.contains { $0.payload.voice?.id == payload.voice?.id }) {
-            throw PostgrestError(code: "23505", message: "duplicate key value violates unique constraint")
-        }
-        guard let id = payload.id else {
-            let new = UUID()
-            moments.append((new, payload))
-            return new
-        }
-        guard let index = moments.firstIndex(where: { $0.id == id }) else {
-            throw PostgrestError(code: "P0002", message: "moment_not_found")
-        }
-        var row = moments[index].payload
-        if let name = payload.name { row.name = name.isEmpty ? nil : name }
+        let id = payload.id ?? UUID()
+        let index = moments.firstIndex { $0.id == id }
+        if payload.id != nil, index == nil { throw PostgrestError(code: "P0002", message: "moment_not_found") }
+        var row = index.map { moments[$0].payload } ?? SaveMomentPayload()
+        if let name = payload.name { row.name = MomentName.display(name) }
         if let words = payload.description { row.description = words.isEmpty ? nil : words }
-        row.happenedAt = payload.happenedAt ?? row.happenedAt
-        row.snaps = payload.snaps ?? row.snaps
-        row.voice = payload.removeVoice == true ? nil : payload.voice ?? row.voice
-        moments[index].payload = row
+        row.happenedAt = payload.happenedAt.flatMap { ISO8601Flexible.parse(ISO8601Flexible.string(from: $0)) }
+            ?? row.happenedAt ?? .now
+        let others = moments.filter { $0.id != id }
+        if let snaps = payload.snaps {
+            if snaps.count > quota { throw PostgrestError(code: "P0001", message: "media_quota_exceeded") }
+            let taken = Set(others.flatMap { ($0.payload.snaps ?? []).map(\.id) })
+            guard taken.isDisjoint(with: snaps.map(\.id)) else { throw Self.duplicate }
+            row.snaps = snaps
+        }
+        if let voice = payload.voice {
+            if payload.removeVoice == true { throw PostgrestError(code: "22023", message: "invalid_payload") }
+            guard !others.contains(where: { $0.payload.voice?.id == voice.id }) else { throw Self.duplicate }
+            row.voice = voice
+        } else if payload.removeVoice == true {
+            row.voice = nil
+        }
+        if row.name == nil, row.snaps?.isEmpty != false, row.voice == nil {
+            throw PostgrestError(code: "P0001", message: "moment_empty")
+        }
+        if let index { moments[index].payload = row } else { moments.append((id, row)) }
         return id
     }
+
+    /// Photos a moment may hold (`max_media_per_pebble`).
+    var quota = 1
+    private static let duplicate = PostgrestError(
+        code: "23505", message: "duplicate key value violates unique constraint")
+
+    /// A slow request reaches the server at last, whatever the phone thinks.
+    func land(_ payload: SaveMomentPayload) throws -> UUID { try write(payload) }
+
+    /// Another device changes the only moment there is.
+    func elsewhere(_ change: (inout SaveMomentPayload) -> Void) { change(&moments[0].payload) }
 
     func delete(_ id: UUID) { moments.removeAll { $0.id == id } }
 }
@@ -95,9 +157,15 @@ enum KeepRow {
         ]
         row["name"] = payload.name
         row["description"] = payload.description
+        if let snaps = payload.snaps { row["snaps"] = try json(snaps) }
+        if let voice = payload.voice { row["voice"] = try json(voice) }
         row.merge(extras) { $1 }
         row = row.filter { !($0.value is Absent) }
         return try JSONDecoder().decode(MomentDetail.self, from: JSONSerialization.data(withJSONObject: row))
+    }
+
+    private static func json(_ value: some Encodable) throws -> Any {
+        try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
     }
 
     /// Leaves a key out of the row, as an older server would.

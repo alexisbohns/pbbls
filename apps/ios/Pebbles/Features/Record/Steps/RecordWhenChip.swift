@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The When step as a chip (record-flow D4): "Today, 21:10 ▾" or "From your
-/// photo · Sun 3 Nov ▾", opening the graphical calendar in a sheet. The EXIF
-/// seed and its label stay; a user edit always wins.
+/// The When step as a chip (record-flow D4): "Today, 21:10", opening the
+/// graphical calendar in a sheet, with "from the photo" beside it when the
+/// photo gave the date. A user edit always wins.
 struct RecordWhenChip: View {
     @Binding var happenedAt: Date
     let source: CaptureFlowModel.WhenSource
@@ -17,25 +17,10 @@ struct RecordWhenChip: View {
     private var locale: Locale { SpineStrings.appLocale }
 
     var body: some View {
-        Button { isPresented = true } label: {
-            HStack(spacing: Spacing.xs + 2) {
-                PbblsGlyphView(source == .photo ? .sparkle : .calendarDay, size: 16, relativeTo: .subheadline,
-                               style: AnyShapeStyle(Color.pebbles.onSecondaryContainer))
-                Text(verbatim: label)
-                    .pebblesFont(.subheadEmphasized)
-                    .foregroundStyle(Color.pebbles.onSecondaryContainer)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.pebbles.onSecondaryContainer)
-            }
-            .padding(.horizontal, Spacing.md)
-            .frame(height: 36)
-            .background(Capsule().fill(Color.pebbles.secondaryContainer))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.sm) { chipAndCredit }
+            VStack(alignment: .leading, spacing: Spacing.xs) { chipAndCredit }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("When"))
-        .accessibilityValue(Text(verbatim: label))
         .sheet(isPresented: $isPresented) {
             NavigationStack {
                 ScrollView {
@@ -64,6 +49,36 @@ struct RecordWhenChip: View {
         }
     }
 
+    @ViewBuilder
+    private var chipAndCredit: some View {
+        chip
+        if source == .photo {
+            Text("from the photo")
+                .spineType(.still)
+                .foregroundStyle(Color.pebbles.onSurfaceVariant)
+                .lineLimit(1)
+        }
+    }
+
+    private var chip: some View {
+        Button { isPresented = true } label: {
+            HStack(spacing: Spacing.xs + 4) {
+                PbblsGlyphView(.calendarDay, size: 18, relativeTo: .subheadline,
+                               style: AnyShapeStyle(Color.pebbles.onSecondaryContainer))
+                Text(verbatim: label)
+                    .pebblesFont(.subheadEmphasized)
+                    .foregroundStyle(Color.pebbles.onSecondaryContainer)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(.horizontal, Spacing.lg)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Color.pebbles.secondaryContainer))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("When"))
+        .accessibilityValue(Text(verbatim: label))
+    }
+
     /// Today keeps the time; another day shows the weekday and date.
     private var label: String {
         let calendar = SpineCalendar.current
@@ -76,7 +91,6 @@ struct RecordWhenChip: View {
             day = happenedAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
         }
         let time = happenedAt.formatted(.dateTime.hour().minute().locale(locale))
-        let when = "\(day), \(time)"
-        return source == .photo ? String(localized: "From your photo · \(when)") : when
+        return "\(day), \(time)"
     }
 }

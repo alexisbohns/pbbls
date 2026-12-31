@@ -84,6 +84,15 @@ final class ConnectionsService {
             .value
     }
 
+    /// Who to offer first for a moment (F13): people noted on it, then those
+    /// shared with most recently, then the newest. The server decides.
+    func sharingSuggestions(momentId: UUID?, limit: Int = 8) async throws -> [UUID] {
+        try await supabase.client
+            .rpc("sharing_suggestions", params: SharingSuggestionsParams(momentId: momentId, limit: limit))
+            .execute()
+            .value
+    }
+
     /// Every person of the journal and the connection each one is.
     func soulLinks() async throws -> [SoulLink] {
         try await supabase.client
@@ -144,6 +153,22 @@ struct SharedMomentsParams: Encodable {
         case pConnectionId = "p_connection_id"
         case pBefore = "p_before"
         case pBeforeId = "p_before_id"
+        case pLimit = "p_limit"
+    }
+}
+
+/// A moment not kept yet has no id: the key is left out.
+struct SharingSuggestionsParams: Encodable {
+    let pMomentId: String?
+    let pLimit: Int
+
+    init(momentId: UUID?, limit: Int) {
+        pMomentId = momentId?.uuidString.lowercased()
+        pLimit = limit
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case pMomentId = "p_moment_id"
         case pLimit = "p_limit"
     }
 }

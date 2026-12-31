@@ -33,7 +33,7 @@ struct SharingModelTests {
         return model
     }
 
-    @Test("a new choice starts on Only me, with nothing to save")
+    @Test("a new choice starts on Only you, with nothing to save")
     func start() async throws {
         let model = try await model()
         #expect(model.level == .secret)

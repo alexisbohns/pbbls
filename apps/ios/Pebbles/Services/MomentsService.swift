@@ -87,10 +87,23 @@ struct MomentsService {
         _ = try await client.auth.session
     }
 
+    /// What this moment holds now, nil when it is gone. Its own narrow read: a
+    /// pebble or a person it cannot decode must not stop a save.
+    func contents(of momentId: UUID) async throws -> KeepTrace.Contents? {
+        try await requireSession()
+        let rows: [MomentContentsRow] = try await client
+            .from("v_moments_full")
+            .select("name, description, happened_at, snaps, voice")
+            .eq("id", value: momentId)
+            .execute()
+            .value
+        return rows.first?.contents
+    }
+
     /// This user's own moments with this name at this second, still at Me, with
     /// neither voice nor pebble, newest first. Filtered by owner here, whatever
     /// the view lets the caller read. The rest is the server's to check:
-    /// `MomentDetail` reads `people` with nobody left as Only me, a voice it does
+    /// `MomentDetail` reads `people` with nobody left as Only you, a voice it does
     /// not understand as none, and one pebble it cannot read fails the whole list.
     func moments(named name: String, at happenedAt: Date, ownedBy userId: UUID) async throws -> [MomentDetail] {
         try await requireSession()
@@ -205,7 +218,7 @@ struct MomentsService {
             .from("profiles").update(["default_share_photos": answer]).eq("user_id", value: userId).execute()
     }
 
-    /// The pebble only; the moment stays, as a blank stone, and goes back to Only me.
+    /// The pebble only; the moment stays, as a blank stone, and goes back to Only you.
     func deletePebble(id: UUID) async throws {
         try await client.rpc("delete_pebble", params: ["p_pebble_id": id.uuidString.lowercased()]).execute()
     }
@@ -224,6 +237,32 @@ struct MomentsService {
 /// `{ "payload": … }`, the single jsonb argument of both writers.
 struct PayloadParams<Payload: Encodable>: Encodable {
     let payload: Payload
+}
+
+/// What a moment holds, for a save onto it. Nothing here is guessed: a date or a
+/// voice that cannot be read fails the read.
+struct MomentContentsRow: Decodable {
+    let contents: KeepTrace.Contents
+
+    private enum CodingKeys: String, CodingKey {
+        case name, description, snaps, voice
+        case happenedAt = "happened_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let stamp = try container.decode(String.self, forKey: .happenedAt)
+        guard ISO8601Flexible.parse(stamp) != nil else {
+            throw DecodingError.dataCorruptedError(forKey: .happenedAt, in: container, debugDescription: stamp)
+        }
+        var payload = SaveMomentPayload()
+        payload.name = try container.decodeIfPresent(String.self, forKey: .name)
+        payload.description = try container.decodeIfPresent(String.self, forKey: .description)
+        payload.happenedAt = ISO8601Flexible.parse(stamp)
+        payload.snaps = try container.decodeIfPresent([SaveMomentPayload.Snap].self, forKey: .snaps)
+        payload.voice = try container.decodeIfPresent(SaveMomentPayload.Voice.self, forKey: .voice)
+        contents = KeepTrace.Contents(payload)
+    }
 }
 
 /// The people of a moment alone, as `v_moments_full` answers them.

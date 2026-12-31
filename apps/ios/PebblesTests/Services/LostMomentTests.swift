@@ -63,6 +63,19 @@ struct LostMomentTests: KeepFixtures {
         #expect(server.saves.last?.id == nil)
     }
 
+    @Test("a moment with a photo or a voice is not the one a name alone made, end to end")
+    func mediaMeansAnotherMoment() async throws {
+        for older in [payload("Coffee", snap: snap()), payload("Coffee", voice: voice())] {
+            let server = FakeMomentServer()
+            _ = try server.land(older)
+            server.faults = [.neverArrived]
+            let keep = KeepOnce(store: server.store)
+            _ = await failure(keep, payload("Coffee"))
+            _ = try await keep.save(payload("Coffee"))
+            #expect(server.moments.count == 2)
+        }
+    }
+
     @Test func noWordsMatchesNoWords() throws {
         let bare = try KeepRow.make(payload("Coffee"))
         let told = try KeepRow.make(payload("Coffee", words: "With Tom"))

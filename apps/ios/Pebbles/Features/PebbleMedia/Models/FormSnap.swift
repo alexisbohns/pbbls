@@ -12,3 +12,11 @@ enum FormSnap: Equatable {
     case existing(id: UUID, storagePath: String)
     case pending(AttachedSnap)
 }
+
+extension FormSnap {
+    /// Nil for a saved photo, which is long up.
+    var uploadState: AttachedSnap.UploadState? {
+        if case .pending(let attached) = self { return attached.state }
+        return nil
+    }
+}

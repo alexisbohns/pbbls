@@ -71,18 +71,18 @@ struct HomeView: View {
         .pebblesScreen()
         // Like the Path root: the greeting is the title, so the bar stays hidden.
         .toolbar(.hidden, for: .navigationBar)
-        // D13: the quick moment is a native sheet, no photo screen; Save keeps it as a moment.
+        // The quick moment opens the moment page at once (F1).
         // The capture list reads the prompt in `body`, so the content never holds a stale one.
-        .sheet(isPresented: $showsQuick, onDismiss: {
+        .fullScreenCover(isPresented: $showsQuick, onDismiss: {
             quickPrompt = nil
             if quickIsHandoff { handoff.composerClosed() }
             quickIsHandoff = false
         }, content: { [quickPrompt] in
-            CaptureFlowView(onMomentChanged: { _ in
+            CaptureFlowView(entry: .moment(prompt: quickPrompt), onMomentChanged: { _ in
                 if quickIsHandoff { handoff.composerSaved() }
                 revision.bump(from: .home)
                 reloadChecklist()
-            }, startsAtMomentPage: true, prompt: quickPrompt)
+            })
         })
         .fullScreenCover(item: $completing) { target in
             CompleteFlowView(momentId: target.momentId, momentName: target.name, content: target.content,
@@ -93,10 +93,10 @@ struct HomeView: View {
                              momentHappenedAt: target.happenedAt, momentHasWords: target.hasWords)
         }
         .fullScreenCover(isPresented: $showsCapture) {
-            CaptureFlowView(onMomentChanged: { _ in
+            CaptureFlowView(entry: .start, onMomentChanged: { _ in
                 revision.bump(from: .home)
                 reloadChecklist()
-            }, chainsComplete: true)
+            })
         }
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker(

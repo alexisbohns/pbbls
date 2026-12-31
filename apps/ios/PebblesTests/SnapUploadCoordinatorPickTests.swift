@@ -189,6 +189,25 @@ struct SnapUploadCoordinatorPickTests {
         #expect(repo.calls.isEmpty)
     }
 
+    @Test("a photo removed while its crop is still being read stays removed")
+    func removeDuringCrop() async throws {
+        let repo = SnapUploadCoordinatorTests.FakeRepo()
+        let userId = UUID()
+        let shown = AttachedSnap(id: UUID(), localThumb: Data([0xFF]), state: .uploaded)
+        let coordinator = SnapUploadCoordinator(repo: repo, initialSnap: .pending(shown), retryDelay: .milliseconds(1))
+        let cropped = try #require(UIGraphicsImageRenderer(size: CGSize(width: 900, height: 900)).image { context in
+            context.fill(CGRect(x: 0, y: 0, width: 900, height: 900))
+        }.cgImage)
+
+        let crop = Task { await coordinator.ingest(cropped: cropped, captureDate: nil, userId: userId) }
+        while !coordinator.isProcessingPick { await Task.yield() }
+        await coordinator.removePending(userId: userId)
+        await crop.value
+
+        #expect(coordinator.formSnap == nil)
+        #expect(repo.calls == [.discardUnused(snapId: shown.id, userId: userId)])
+    }
+
     @Test("abortCommit re-opens the form: Remove and picks work again")
     func abortCommitReopens() async {
         let repo = SnapUploadCoordinatorTests.FakeRepo()

@@ -61,6 +61,7 @@ struct CaptureDraftStoreTests {
         let snapshot = try JSONDecoder().decode(CaptureDraftSnapshot.self, from: Data(json.utf8))
         #expect(snapshot.ownerId == owner)
         #expect(snapshot.saved.voice == nil)
+        #expect(snapshot.saved.trace.isEmpty)
         #expect(snapshot.saved.snap == .init(id: snap, storagePath: "u/s"))
         #expect(snapshot.saved.draft.name == "Lake")
     }
@@ -87,5 +88,20 @@ struct CaptureDraftStoreTests {
         let text = try #require(String(bytes: data, encoding: .utf8))
         #expect(text.contains("\"storage_path\":\"u\\/v\\/voice.m4a\""))
         #expect(text.contains("\"duration_ms\":12000"))
+    }
+
+    @Test("a blank page whose save was not answered is kept, and goes at sign-out")
+    func onlyATrace() {
+        let (store, dir) = store()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let owner = UUID()
+        var trace = KeepTrace()
+        trace.add(.create, KeepTrace.Contents(SaveMomentPayload(capture: draft(), formSnap: nil, userId: owner)))
+        var saved = CaptureDraftSnapshot.Saved(draft: CaptureDraft(), hasEditedDate: false, snap: nil)
+        saved.trace = trace
+        store.save(saved, ownerId: owner)
+        #expect(store.load(ownerId: owner)?.trace == trace)
+        store.clearAll()
+        #expect(store.load(ownerId: owner) == nil)
     }
 }

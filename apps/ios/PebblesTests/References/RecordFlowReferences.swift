@@ -81,71 +81,115 @@ extension References {
 
         // MARK: - Views
 
-        private static func momentPage(title: LocalizedStringResource = "Your moment") -> some View {
+        /// What a page that keeps a moment holds, and who it is for.
+        private struct Page {
+            var name = ""
+            var words = ""
+            var hasPhoto = true
+            var voice: FormVoice?
+            var picked = 0
+            var level: MomentAudience?
+            /// The usual answer about photos; nil asks.
+            var usual: Bool?
+            var answer: Bool?
+            var focus: RecordMomentStep.Field?
+            var title: LocalizedStringResource = "Your moment"
+            var size = CGSize(width: ReferenceConfig.phoneWidth, height: 780)
+            /// What the keyboard leaves, on the same phone.
+            static let overKeyboard = CGSize(width: ReferenceConfig.phoneWidth, height: 450)
+            static let small = CGSize(width: 375, height: 647)
+        }
+
+        private static let people: [Connection] = {
+            let signs = ["M100 60 C 122 60 140 78 140 100 S 122 140 100 140 S 60 122 60 100 S 78 60 100 60 M100 20 L 100 36 "
+                         + "M100 164 L 100 180 M20 100 L 36 100 M164 100 L 180 100",
+                         "M20 160 L 80 50 L 120 120 L 140 90 L 180 160 Z",
+                         "M80 150 L 80 40 L 150 30 L 150 130",
+                         "M40 160 C 40 80 90 40 160 40 C 160 110 120 160 40 160"]
+            return ["Léa", "Tom", "Inès", "Maman", "Théo", "Camille", "Jules", "Nour", "Sacha"].enumerated().map {
+                Connection(connectionId: uuid(100 + $0.offset), connectedAt: wednesday, peer: ConnectionPeer(
+                    displayName: $0.element,
+                    glyph: PeerGlyph(strokes: [GlyphStroke(d: signs[$0.offset % 4], width: 6)], viewBox: "0 0 200 200")))
+            }
+        }()
+
+        private static func audience(_ page: Page) async -> AudienceChoice {
+            let choice = AudienceChoice(store: AudienceChoice.Store(
+                connections: { people }, suggestions: { people.map(\.id) },
+                usualPhotoAnswer: { page.usual }, setUsualPhotoAnswer: { _ in }))
+            await choice.load()
+            choice.moment = .init(hasPhoto: page.hasPhoto, hasVoice: page.voice != nil,
+                                  name: page.name, words: page.words)
+            people.prefix(page.picked).forEach { choice.tap($0.id) }
+            if let level = page.level { choice.choose(level) }
+            if let answer = page.answer { choice.photo.pick(answer) }
+            return choice
+        }
+
+        private static func momentPage(_ page: Page) async -> some View {
+            let choice = await audience(page)
             let model = CaptureFlowModel(haptic: { _ in }, startingAt: .moment)
             model.draft.happenedAt = wednesday
-            model.setName("Coffee with Léa")
-            model.setDescription("We sat by the canal and talked until the light went.")
-            return host(height: pageHeight) {
-                RecordStepScaffold(
-                    title: title,
-                    action: .primary("Save & make it a pebble", enabled: true, loading: false) {},
-                    secondaryAction: RecordStepSecondaryAction(label: "Just save", enabled: true) {},
-                    scrolls: false
-                ) {
-                    RecordMomentStep(model: model, snap: nil, blockedMessage: nil,
-                                     onChangePhoto: {}, onRetry: {}, onRemove: {}, drawsStaticFields: true)
+            if page.hasPhoto { model.applyCaptureDate(wednesday) }
+            model.setName(page.name)
+            model.setDescription(page.words)
+            model.hasSnap = page.hasPhoto
+            model.hasVoice = page.voice != nil
+            return host(height: page.size.height) {
+                VStack(spacing: 0) {
+                    RecordPageBar(title: page.title, leading: .back) {}
+                    RecordMomentStep(
+                        model: model, choice: choice,
+                        photo: page.hasPhoto
+                            ? RecordPagePhoto(snap: photo, image: picture, canCrop: true, canRemove: true)
+                            : RecordPagePhoto(),
+                        voice: page.voice, player: VoicePlayer(), blockedMessage: nil,
+                        actions: RecordPageActions(), isStill: true, stillFocus: page.focus)
                 }
+                .frame(width: page.size.width)
             }
         }
 
-        /// A flat grey photo, so the row shows a thumbnail without a fixture file.
-        private static let thumbnail: Data = {
-            let size = CGSize(width: 72, height: 72)
-            let image = UIGraphicsImageRenderer(size: size).image { context in
-                UIColor.systemGray3.setFill()
+        /// The canal of the drawings, in the app's own colours.
+        private static let picture: UIImage = {
+            let size = CGSize(width: 700, height: 500)
+            return UIGraphicsImageRenderer(size: size).image { context in
+                UIColor.pebbles(.primaryContainer).setFill()
                 context.fill(CGRect(origin: .zero, size: size))
+                UIColor.pebbles(.primary).setFill()
+                context.fill(CGRect(x: 80, y: 120, width: 200, height: 200))
+                context.fill(CGRect(x: 0, y: 260, width: 700, height: 90))
+                UIColor.pebbles(.onSurfaceVariant).setFill()
+                context.fill(CGRect(x: 0, y: 350, width: 700, height: 150))
             }
-            return image.pngData() ?? Data()
         }()
 
         private static let photo: FormSnap = .pending(
-            AttachedSnap(id: uuid(41), localThumb: thumbnail, state: .uploaded)
+            AttachedSnap(id: uuid(41), localThumb: Data(), state: .uploaded)
         )
 
         private static let voice: FormVoice = .pending(
             AttachedVoice(id: uuid(42), localURL: nil, durationMs: 42_000, state: .uploaded)
         )
 
-        /// The moment page with the voice row (#1728): a ready voice, with or without a photo,
-        /// or the "Add a voice" row when there is none.
-        private static func momentPageVoice(snap: FormSnap? = nil, voice: FormVoice?) -> some View {
-            let model = CaptureFlowModel(haptic: { _ in }, startingAt: .moment)
-            model.draft.happenedAt = wednesday
-            model.setName("Coffee with Léa")
-            model.setDescription("We sat by the canal and talked until the light went.")
-            return host(height: pageHeight) {
-                RecordStepScaffold(
-                    title: "Your moment",
-                    action: .primary("Save & make it a pebble", enabled: true, loading: false) {},
-                    secondaryAction: RecordStepSecondaryAction(label: "Just save", enabled: true) {},
-                    scrolls: false
-                ) {
-                    RecordMomentStep(model: model, snap: snap, blockedMessage: nil,
-                                     onChangePhoto: {}, onRetry: {}, onRemove: {},
-                                     voice: voice, player: VoicePlayer(), onAddVoice: {}, onFirstPlayVoice: {},
-                                     onRedoVoice: {}, onRemoveVoice: {}, onRetryVoice: {},
-                                     drawsStaticFields: true)
+        /// The start page. The system's picker is drawn by another process: a flat ground stands for it.
+        private static func startPage() -> some View {
+            host(height: 780) {
+                VStack(spacing: 0) {
+                    RecordPageBar(title: CaptureStep.photo.title(prompt: nil), leading: .close) {}
+                    RecordStartPage(onJustWrite: {}, onCamera: {}, onVoice: {}) {
+                        Color.pebbles.surfaceContainerHighest
+                    }
                 }
             }
         }
 
-        /// The photo step's controls with the Voice entry, as the fixed slot draws them.
-        private static func photoControls() -> some View {
-            host(height: 120) {
-                RecordPhotoControls(onJustWrite: {}, onCamera: {}, onVoice: {})
-                    .padding(.horizontal, Spacing.lg)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        private static func peopleList() async -> some View {
+            let choice = await audience(Page(picked: 8))
+            return host(height: 640) {
+                PeopleFacesList(choice: choice, connections: people)
+                    .padding(Spacing.lg)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
         }
 
@@ -214,43 +258,116 @@ extension References {
 
         // MARK: - Tests
 
-        @Test(arguments: ReferenceScheme.allCases)
-        func momentPage(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.momentPage(), named: "momentPage", config: Self.config(scheme))
-        }
-
-        /// The first composer after the onboarding (#1510 D9): the same page under the prompt.
-        @Test(arguments: ReferenceScheme.allCases)
-        func momentPagePrompted(scheme: ReferenceScheme) {
-            let prompt = OnboardingHandoffNote(userId: "u", reason: .noticeFeelings).prompt
-            ReferenceImage.renderAndSave(Self.momentPage(title: CaptureStep.moment.title(prompt: prompt)),
-                                         named: "momentPagePrompted", config: Self.config(scheme))
-        }
-
-        /// A voice and no photo (#1728): the moment started from a recording.
-        @Test(arguments: ReferenceScheme.allCases)
-        func momentPageVoice(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.momentPageVoice(voice: Self.voice),
-                                         named: "momentPageVoice", config: Self.config(scheme))
+        private func render(_ page: Page, _ name: String, _ scheme: ReferenceScheme) async {
+            let view = await Self.momentPage(page)
+            let config = ReferenceConfig(scheme: scheme, locales: [.en, .fr])
+            if page.usual == nil || page.focus != nil {
+                ReferenceImage.renderAndSave(view, named: name, config: config)
+            } else {
+                // The switch is UIKit's: only a real window draws it.
+                ReferenceImage.renderHostedAndSave(view, named: name, config: config, height: page.size.height)
+            }
         }
 
         @Test(arguments: ReferenceScheme.allCases)
-        func momentPagePhotoAndVoice(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.momentPageVoice(snap: Self.photo, voice: Self.voice),
-                                         named: "momentPagePhotoAndVoice", config: Self.config(scheme))
+        func startPage(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(Self.startPage(), named: "startPage",
+                                         config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
-        /// No voice yet: the "Add a voice" row in the "Add a photo" row's style.
+        /// Drawing A2: a photo, nothing written, at Me.
         @Test(arguments: ReferenceScheme.allCases)
-        func momentPageAddVoice(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.momentPageVoice(voice: nil),
-                                         named: "momentPageAddVoice", config: Self.config(scheme))
+        func momentPage(scheme: ReferenceScheme) async {
+            await render(Page(), "momentPage", scheme)
         }
 
-        /// The chooser's controls: Just write, the camera (where there is one) and Voice.
+        /// Drawing A3: written, shown to one person with the photo.
         @Test(arguments: ReferenceScheme.allCases)
-        func photoControls(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.photoControls(), named: "photoControls", config: Self.config(scheme))
+        func momentPageShown(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", words: "We talked until the light went.",
+                              picked: 1, usual: true), "momentPageShown", scheme)
+        }
+
+        /// Drawing S8: eight people, and the first photo question.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPageStack(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", picked: 8, answer: true), "momentPageStack", scheme)
+        }
+
+        /// Public, with what the level means under the button.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPagePublic(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", hasPhoto: false, level: .public), "momentPagePublic", scheme)
+        }
+
+        /// Drawing C3: a voice alone, and why the button waits.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPageVoice(scheme: ReferenceScheme) async {
+            await render(Page(hasPhoto: false, voice: Self.voice, picked: 1), "momentPageVoice", scheme)
+        }
+
+        /// Drawing A2k: the photo beside the name, over the keyboard.
+        @Test(arguments: ReferenceScheme.allCases)
+        func typingName(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal wi", focus: .name, size: Page.overKeyboard), "typingName", scheme)
+        }
+
+        /// Drawing A3k: the words, shown to one person.
+        @Test(arguments: ReferenceScheme.allCases)
+        func typingWords(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", words: "We talked until the light went. She told me about "
+                              + "the move, and we laughed about", picked: 1, usual: true, focus: .words,
+                              size: Page.overKeyboard), "typingWords", scheme)
+        }
+
+        /// Drawing S8k: eight people folded, and a photo that waits for its first answer.
+        @Test(arguments: ReferenceScheme.allCases)
+        func typingPhotoDue(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", picked: 8, focus: .words, size: Page.overKeyboard),
+                         "typingPhotoDue", scheme)
+        }
+
+        /// Drawing C3k: a voice, someone to show it to, and no name yet.
+        @Test(arguments: ReferenceScheme.allCases)
+        func typingVoice(scheme: ReferenceScheme) async {
+            await render(Page(hasPhoto: false, voice: Self.voice, picked: 1, focus: .name, size: Page.overKeyboard),
+                         "typingVoice", scheme)
+        }
+
+        /// The first composer after the onboarding (#1510 D9): the same page under the longest prompt.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPagePrompted(scheme: ReferenceScheme) async {
+            let prompt = OnboardingHandoffNote(userId: "u", reason: .keepRecord).prompt
+            await render(Page(hasPhoto: false, title: CaptureStep.moment.title(prompt: prompt)),
+                         "momentPagePrompted", scheme)
+        }
+
+        /// An iPhone SE, with the fullest bar.
+        @Test(arguments: ReferenceScheme.allCases)
+        func momentPageSmall(scheme: ReferenceScheme) async {
+            await render(Page(name: "The canal with Léa", picked: 8, answer: false, size: Page.small),
+                         "momentPageSmall", scheme)
+        }
+
+        /// The largest text: the row goes into the page, in lines of three.
+        @Test
+        func momentPageAx2() async {
+            let pages = [("momentPageShown", Page(name: "The canal with Léa", picked: 1, usual: true,
+                                                  size: CGSize(width: ReferenceConfig.phoneWidth, height: 1500))),
+                         ("typingWords", Page(name: "The canal with Léa", words: "We talked.", picked: 8, usual: true,
+                                              focus: .words, size: Page.overKeyboard))]
+            for (name, page) in pages {
+                let view = await Self.momentPage(page)
+                ReferenceImage.renderAndSave(view, named: name, config: ReferenceConfig(
+                    scheme: .paper, locales: [.en, .fr], dynamicType: .accessibility2))
+            }
+        }
+
+        /// Drawing S8L.
+        @Test(arguments: ReferenceScheme.allCases)
+        func peopleList(scheme: ReferenceScheme) async {
+            let view = await Self.peopleList()
+            ReferenceImage.renderAndSave(view, named: "peopleList", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
         }
 
         @Test(arguments: ReferenceScheme.allCases)

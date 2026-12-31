@@ -70,7 +70,7 @@ final class SharingModel: Identifiable {
     /// The photo question applies: the moment has one, and someone else can see it.
     var asksPhoto: Bool { hasPhoto && level.canCarryPhoto }
 
-    /// `people` with nobody chosen yet: `MomentSharing` would read it as Only me.
+    /// `people` with nobody chosen yet: `MomentSharing` would read it as Only you.
     var needsPeople: Bool { level == .people && selectedIds.isEmpty }
 
     var choice: MomentSharing {

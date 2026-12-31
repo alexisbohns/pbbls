@@ -41,13 +41,13 @@ struct MomentSharingTests {
         #expect(try SharingFixtures.moment(sharing: #","audience":"circles","photos_shared":true"#).sharing == nil)
     }
 
-    @Test("people with nobody left is Only me, photo included")
+    @Test("people with nobody left is Only you, photo included")
     func nobodyLeft() throws {
         let raw = #","audience":"people","audience_connection_ids":[],"photos_shared":true"#
         #expect(try SharingFixtures.moment(sharing: raw).sharing == .onlyMe)
     }
 
-    @Test("a photo is shared at every level but Only me")
+    @Test("a photo is shared at every level but Only you")
     func photoLevels() {
         #expect(MomentSharing(level: .public, photosShared: true).photosShared)
         #expect(!MomentSharing(level: .secret, photosShared: true).photosShared)
@@ -71,7 +71,7 @@ struct MomentSharingTests {
 
     @Test("the four choices in French",
           arguments: zip(MomentAudience.allCases,
-                         ["Moi seulement", "Quelques personnes", "Mes connexions", "Toute personne ayant le lien"]))
+                         ["Pour toi seulement", "Quelques personnes", "Mes connexions", "Public"]))
     func french(level: MomentAudience, expected: String) {
         var label = level.label
         label.locale = Locale(identifier: "fr")

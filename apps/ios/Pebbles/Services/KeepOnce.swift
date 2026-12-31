@@ -9,6 +9,8 @@ struct KeepStore {
     var momentOfVoice: (UUID) async throws -> UUID?
     /// The caller's own moments with this name at this second, newest first.
     var momentsNamed: (String, Date) async throws -> [MomentDetail]
+    /// What the moment holds now, nil when it is gone.
+    var contents: (UUID) async throws -> KeepTrace.Contents?
 }
 
 extension KeepStore {
@@ -18,13 +20,15 @@ extension KeepStore {
             save: { try await service.saveMoment($0) },
             momentOfSnap: { try await service.momentOfSnap($0) },
             momentOfVoice: { try await service.momentOfVoice($0) },
-            momentsNamed: { try await service.moments(named: $0, at: $1, ownedBy: userId) })
+            momentsNamed: { try await service.moments(named: $0, at: $1, ownedBy: userId) },
+            contents: { try await service.contents(of: $0) })
     }
 }
 
 /// Keeps one new moment once, whatever the network does (F5). `save_moment`
 /// takes no new id from the phone, so a save whose answer was lost is
 /// remembered, and the next one first looks for the moment it may have made.
+/// What it remembers is a `KeepTrace`, which the caller can keep across a kill.
 ///
 /// One instance per moment being written: what it remembers belongs to that
 /// moment, and would send the next one's photo and words over it.
@@ -44,24 +48,19 @@ final class KeepOnce {
     /// Another payload's save is in flight: this one was not sent.
     struct StillSaving: Error {}
 
-    /// The moment an earlier save made.
-    private struct Kept {
-        let id: UUID
-        /// The photo it holds; nil when unsure, and the next save then says.
-        var snaps: [SaveMomentPayload.Snap]?
-        var hasVoice: Bool
-    }
-
     private let store: KeepStore
-    /// The last payload whose save was not answered.
-    private var lost: SaveMomentPayload?
-    /// The moment of `lost`, once found, until a save onto it is answered.
-    private var kept: Kept?
+    private var trace: KeepTrace
+    private let onTrace: (KeepTrace) -> Void
     private var inFlight: (payload: SaveMomentPayload, answer: Task<UUID, Error>)?
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "keep-once")
 
-    init(store: KeepStore) {
+    /// `trace` is what an earlier run was not answered. `onTrace` runs before each
+    /// look and each save, and after each failure: write it to disk there, with
+    /// the page. It does not run once the moment is kept, for the draft goes then.
+    init(store: KeepStore, trace: KeepTrace = KeepTrace(), onTrace: @escaping (KeepTrace) -> Void = { _ in }) {
         self.store = store
+        self.trace = trace
+        self.onTrace = onTrace
     }
 
     func save(_ payload: SaveMomentPayload) async throws -> UUID {
@@ -82,66 +81,70 @@ final class KeepOnce {
     }
 
     private func saveNew(_ payload: SaveMomentPayload) async throws -> UUID {
-        if let lost {
-            kept = try await checked { try await find(lost) }
-            self.lost = nil
-        }
-        if let kept { return try await save(payload, onto: kept) }
-
+        let page = KeepTrace.Contents(payload)
+        // The look takes time too: a kill during it must find the page as it is now.
+        if !trace.isEmpty { onTrace(trace) }
+        if let found = try await checked(find) { return try await save(page, onto: found) }
         do {
-            return try await store.save(payload)
+            return try await send(payload, as: .create, page)
         } catch let error as PostgrestError where error.code == "23505" {
             // The photo or the voice is on a moment already. Remembered until
             // that moment is found, or the photo could change before then.
-            lost = payload
-            var found = try await checked { try await findByMedia(payload) }
-            lost = nil
-            // Not by its photo: what that moment shows is unknown.
-            if found?.snaps?.isEmpty == true { found?.snaps = nil }
-            guard let found else { throw error }
-            return try await save(payload, onto: found)
+            let before = trace
+            remember { $0.add(.taken, page) }
+            guard let found = try await checked(find) else {
+                remember { $0 = before }
+                throw error
+            }
+            return try await save(page, onto: found)
+        }
+    }
+
+    private func save(_ page: KeepTrace.Contents, onto found: Found) async throws -> UUID {
+        guard let update = trace.update(holding: found.now, to: page) else {
+            trace = KeepTrace()
+            return found.id
+        }
+        do {
+            return try await send(update, as: .update, page)
         } catch {
-            if WriteFailure(error) == .unanswered { lost = payload }
+            // Deleted meanwhile: nothing left to double.
+            if WriteFailure(error) == .refused(.momentNotFound) { remember { $0.forgetMoment() } }
             throw error
         }
     }
 
-    // MARK: - Saving onto the moment found
-
-    /// The words may have changed since the lost answer, and so may the photo
-    /// and the voice: the moment ends as this payload says.
-    private func save(_ payload: SaveMomentPayload, onto moment: Kept) async throws -> UUID {
-        kept = moment
-        let snaps = payload.snaps ?? []
-        var update = payload
-        update.id = moment.id
-        // "" clears; an absent key would keep the old words.
-        update.name = payload.name ?? ""
-        update.description = payload.description ?? ""
-        update.snaps = snaps == moment.snaps ? nil : snaps
-        if payload.voice == nil, moment.hasVoice { update.removeVoice = true }
+    /// The attempt is remembered before it leaves. A refusal wrote nothing, so
+    /// only the attempts before it are left.
+    private func send(
+        _ payload: SaveMomentPayload, as kind: KeepTrace.Kind, _ page: KeepTrace.Contents
+    ) async throws -> UUID {
+        let before = trace
+        remember { $0.add(kind, page) }
         do {
-            let id = try await store.save(update)
-            kept = nil
+            let id = try await store.save(payload)
+            trace = KeepTrace()
             return id
         } catch {
-            switch WriteFailure(error) {
-            case .refused(.momentNotFound):
-                // Deleted meanwhile: nothing left to double.
-                kept = nil
-            case .refused:
-                break
-            case .unanswered:
-                if update.snaps != nil { kept?.snaps = nil }
-                if payload.voice != nil { kept?.hasVoice = true }
-            }
+            if WriteFailure(error) != .unanswered { remember { $0 = before } }
             throw error
         }
+    }
+
+    private func remember(_ change: (inout KeepTrace) -> Void) {
+        change(&trace)
+        onTrace(trace)
     }
 
     // MARK: - Finding it
 
-    private func checked(_ find: () async throws -> Kept?) async throws -> Kept? {
+    /// The moment, and what it holds now.
+    private struct Found {
+        let id: UUID
+        let now: KeepTrace.Contents
+    }
+
+    private func checked(_ find: () async throws -> Found?) async throws -> Found? {
         do {
             return try await find()
         } catch {
@@ -150,23 +153,36 @@ final class KeepOnce {
         }
     }
 
-    private func find(_ lost: SaveMomentPayload) async throws -> Kept? {
-        guard lost.snaps?.isEmpty != false, lost.voice == nil else { return try await findByMedia(lost) }
-        guard let name = MomentName.display(lost.name), let happenedAt = lost.happenedAt else { return nil }
-        let rows = try await store.momentsNamed(name, happenedAt)
-        return Self.lostMoment(of: lost, among: rows).map { Kept(id: $0, snaps: [], hasVoice: false) }
+    private func find() async throws -> Found? {
+        if let id = trace.moment?.id {
+            if let now = try await store.contents(id) { return Found(id: id, now: now) }
+            // Deleted, but another attempt may have landed since.
+            trace.forgetMoment()
+        }
+        try await lookUp()
+        guard let id = trace.moment?.id else { return nil }
+        guard let now = try await store.contents(id) else {
+            trace.forgetMoment()
+            return nil
+        }
+        return Found(id: id, now: now)
     }
 
-    private func findByMedia(_ payload: SaveMomentPayload) async throws -> Kept? {
-        let hasVoice = payload.voice != nil
-        if let snap = payload.snaps?.first, let id = try await store.momentOfSnap(snap.id) {
-            return Kept(id: id, snaps: payload.snaps, hasVoice: hasVoice)
+    /// The newest attempt first. By photo or voice, then by name for those with neither.
+    private func lookUp() async throws {
+        var asked: Set<UUID> = []
+        for page in trace.attempts.reversed().map(\.page) {
+            for photo in page.photos where asked.insert(photo.id).inserted {
+                if let id = try await store.momentOfSnap(photo.id) { return trace.found(id, by: photo.id) }
+            }
+            if let voice = page.voice, asked.insert(voice.id).inserted,
+               let id = try await store.momentOfVoice(voice.id) { return trace.found(id, by: voice.id) }
         }
-        if let voice = payload.voice, let id = try await store.momentOfVoice(voice.id) {
-            // A photo that did not lead here is not on this moment.
-            return Kept(id: id, snaps: payload.snaps?.isEmpty == false ? nil : [], hasVoice: hasVoice)
+        for page in trace.creates.reversed() where page.mediaIds.isEmpty {
+            guard let name = page.name, let happenedAt = page.happenedAt else { continue }
+            let rows = try await store.momentsNamed(name, happenedAt)
+            if let id = Self.lostMoment(of: page.payload, among: rows) { return trace.found(id, as: page) }
         }
-        return nil
     }
 
     /// The moment a lost save with neither photo nor voice made, and no other:

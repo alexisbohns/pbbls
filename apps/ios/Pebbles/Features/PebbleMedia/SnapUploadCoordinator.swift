@@ -265,8 +265,13 @@ final class SnapUploadCoordinator {
     /// Remove the current `.pending` snap and fire the compensating Storage
     /// delete. Safe to call when the snap is in any state. No-op when the
     /// current `formSnap` is not `.pending`.
+    ///
+    /// A pick or a crop still being read is on its way to the photo that goes:
+    /// it must not bring it back.
     func removePending(userId: UUID) async {
-        guard !isCommitLocked, case .pending(let snap) = formSnap else { return }
+        guard !isCommitLocked else { return }
+        pickGeneration += 1
+        guard case .pending(let snap) = formSnap else { return }
         let snapId = snap.id
         formSnap = nil
         processedForRetry = nil

@@ -11,7 +11,7 @@ import Foundation
 /// nil, like the rest.
 struct SaveMomentPayload: Encodable, Equatable {
 
-    struct Snap: Encodable, Equatable {
+    struct Snap: Codable, Equatable {
         let id: UUID
         let storagePath: String
         let sortOrder: Int
@@ -31,7 +31,7 @@ struct SaveMomentPayload: Encodable, Equatable {
     }
 
     /// The moment's voice note (#1728). The bytes are already in Storage.
-    struct Voice: Encodable, Equatable {
+    struct Voice: Codable, Equatable {
         let id: UUID
         let storagePath: String
         let durationMs: Int

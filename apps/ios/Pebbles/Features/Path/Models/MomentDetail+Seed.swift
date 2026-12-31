@@ -30,7 +30,7 @@ extension MomentDetail {
         // The Path carries the pebble's copy only: a bare seed does not know who was there.
         souls = nil
         voice = nil
-        // A secret pebble's moment is Only me for certain, so its row is there
+        // A secret pebble's moment is Only you for certain, so its row is there
         // from the first frame; the other grades wait for the load.
         sharing = seed.pebble?.visibility == .secret ? .onlyMe : nil
         seeded = Seeded(excerpt: seed.excerpt, hasVoice: seed.hasVoice)
