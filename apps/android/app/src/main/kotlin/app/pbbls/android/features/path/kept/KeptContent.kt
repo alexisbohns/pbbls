@@ -68,6 +68,7 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.ui.Announced
 import app.pbbls.android.core.ui.AnnouncedFailures
 import app.pbbls.android.core.ui.Failure
 import app.pbbls.android.core.ui.failure
@@ -89,11 +90,13 @@ import app.pbbls.android.features.path.sharing.KeepNote
 import app.pbbls.android.features.path.sharing.LARGE_TEXT
 import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
+import app.pbbls.android.features.path.sharing.ShowToQuestion
 import app.pbbls.android.features.path.sharing.WhoSeesIt
 import app.pbbls.android.features.path.sharing.glyph
 import app.pbbls.android.features.path.sharing.notYetText
 import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.sharingSummary
+import app.pbbls.android.features.path.sharing.showToQuestion
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
@@ -121,8 +124,13 @@ internal fun KeptContent(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
     /** The failure that a sheet over the page says by itself. */
     @StringRes saidBySheet: Int? = null,
+    /** A sheet, or a dialog, is over it: no question is asked behind. */
+    isCovered: Boolean = false,
 ) {
-    val content = uiState as? KeptUiState.Content
+    val content =
+        (uiState as? KeptUiState.Content)?.let {
+            if (isCovered || isKeyboardUp || wayOut == KeptWayOut.ASKS) it.copy(question = null) else it
+        }
     val isCramped =
         LocalDensity.current.fontScale >= LARGE_TEXT || LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW
     Column(
@@ -164,10 +172,12 @@ internal fun KeptContent(
             KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
             KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
             is KeptUiState.Content ->
-                if (uiState.keptAtOnce) {
-                    FieldsPage(uiState, actions, isCramped, isKeyboardUp, initialField, voice, voiceBand)
+                if (content == null) {
+                    Unit
+                } else if (content.keptAtOnce) {
+                    FieldsPage(content, actions, isCramped, isKeyboardUp, initialField, voice, voiceBand)
                 } else {
-                    ObjectPage(uiState, actions, isCramped, ratio, soulsById, voice, drawing)
+                    ObjectPage(content, actions, isCramped, ratio, soulsById, voice, drawing)
                 }
         }
     }
@@ -191,8 +201,10 @@ private fun KeptAnnounced(
             Failure(noticeText(it, content), failures.share + failures.reads, isSaidOver)
         },
         failure(content?.peopleErrorRes, failures.reads),
+        failure(R.string.connections_error_generic.takeIf { content?.question != null && content.hasQuestionProblem }, failures.share),
         isCovered = wayOut == KeptWayOut.ASKS,
     )
+    Announced(content?.question?.let { showToQuestion(it) })
 }
 
 /** What was typed will not save, and leaving gives it up, and nothing else: the moment stays kept. */
@@ -408,7 +420,7 @@ private fun WhenHeld(
         when {
             uiState.holds == before -> Unit
             uiState.fieldsErrorRes != null || uiState.takeErrorRes != null -> scroll.animateScrollTo(0)
-            uiState.notice != null -> said.bringIntoView()
+            uiState.notice != null || uiState.hasQuestionProblem -> said.bringIntoView()
         }
     }
 }
@@ -466,6 +478,23 @@ private fun Rest(
     peopleNames(uiState.detail.people)?.let { names ->
         PageRow(PbblsGlyph.PEOPLE, names, stringResource(R.string.people_row_a11y, names), detail = null, actions.onPeople)
     }
+    uiState.question?.let { asked ->
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().then(if (uiState.hasQuestionProblem) Modifier.bringIntoViewRequester(said) else Modifier),
+        ) {
+            ShowToQuestion(
+                proposal = asked,
+                isSending = uiState.isSharing,
+                isEnabled = !uiState.isLeaving,
+                hasProblem = uiState.hasQuestionProblem,
+                onShow = { actions.onShowToo(asked) },
+                onNo = { actions.onNotToo(asked) },
+                modifier = Modifier.padding(Spacing.lg),
+            )
+        }
+    }
     if (uiState.doors.isNotEmpty()) {
         Text(
             text = stringResource(R.string.kept_more),
@@ -490,7 +519,7 @@ private fun noticeText(
             val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
             listOfNotNull(words.notYetText(resources), why).joinToString(". ")
         }
-        is ShareNotice.NotAdded -> stringResource(R.string.kept_not_added, notice.name)
+        is ShareNotice.NotAdded -> stringResource(R.string.kept_not_added, notice.name ?: stringResource(R.string.connections_unnamed_peer))
         ShareNotice.Unchecked -> stringResource(R.string.sharing_unchecked)
         ShareNotice.StaysWithYou -> stringResource(R.string.sharing_stays_with_you)
         ShareNotice.SomeoneGone -> stringResource(R.string.sharing_someone_gone)

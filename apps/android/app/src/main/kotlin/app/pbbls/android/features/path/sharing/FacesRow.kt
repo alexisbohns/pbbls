@@ -205,7 +205,7 @@ private val MomentAudience.shape: Shape
         }
 
 @Composable
-private fun PersonFace(
+internal fun PersonFace(
     connection: Connection?,
     tone: FaceTone,
     side: Dp,

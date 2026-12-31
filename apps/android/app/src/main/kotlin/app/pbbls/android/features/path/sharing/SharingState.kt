@@ -69,6 +69,8 @@ data class SharingState(
             detail: MomentDetail,
             saved: MomentSharing,
             root: SharingPage,
+            /** Someone to find picked beside whoever sees the moment; a wider audience shows it to them already. */
+            picked: String? = null,
         ): SharingState =
             SharingState(
                 momentId = detail.id,
@@ -76,6 +78,9 @@ data class SharingState(
                 hasText = !detail.name.isNullOrBlank() || detail.hasWords,
                 saved = saved,
                 root = root,
-            )
+            ).let {
+                val widens = picked != null && it.level != MomentAudience.CONNECTIONS && it.level != MomentAudience.PUBLIC
+                if (widens) it.copy(level = MomentAudience.PEOPLE, selectedIds = it.selectedIds + picked) else it
+            }
     }
 }

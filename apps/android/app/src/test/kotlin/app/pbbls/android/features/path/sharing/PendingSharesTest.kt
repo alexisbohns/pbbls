@@ -44,7 +44,7 @@ class PendingSharesTest {
 
     @Test
     fun `the one person to add is owed it while they are left out`() {
-        val adds = pending.copy(adds = AddedPerson("c-1", "Léa"))
+        val adds = pending.copy(adds = AddedPerson("s-1", "c-1", "Léa"))
         assertTrue(adds.isOwed(MomentSharing.ONLY_ME))
         assertTrue(adds.isOwed(people("c-2")))
         assertFalse(adds.isOwed(people("c-1", "c-2")))

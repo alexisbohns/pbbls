@@ -9,8 +9,11 @@ import javax.inject.Singleton
 /** The one person a share was to add to those who see the moment already. */
 @Immutable
 data class AddedPerson(
+    /** Who they are in the journal: taken off the moment, they are not asked for any more. */
+    val soulId: String,
     val connectionId: String,
-    val name: String,
+    /** Null when their profile has none. */
+    val name: String?,
 )
 
 /**
@@ -18,11 +21,11 @@ data class AddedPerson(
  *
  * @property choice who it was for and the photo answer, as the button had them; its `isUnchecked` says whether the answer
  *   was lost or a no.
- * @property adds set when only this person was to be added, whoever else sees the moment.
+ * @property adds set when only this person was to be added, whoever else sees the moment: [choice] is then nobody's.
  */
 @Immutable
 data class PendingShare(
-    val choice: SharingChoiceState,
+    val choice: SharingChoiceState = SharingChoiceState(),
     val adds: AddedPerson? = null,
 ) {
     /** [known], who sees the moment now, leaves this share to be made: it is at Me, or the person to add is left out. */

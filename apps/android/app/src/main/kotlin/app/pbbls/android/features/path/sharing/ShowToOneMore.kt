@@ -1,0 +1,310 @@
+package app.pbbls.android.features.path.sharing
+
+import android.util.Log
+import androidx.compose.runtime.Immutable
+import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionsServicing
+import app.pbbls.android.core.data.DataError
+import app.pbbls.android.core.data.MomentReadServicing
+import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.isConnectionGone
+import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.toDataError
+import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.SoulLink
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import javax.inject.Inject
+
+private const val TAG = "show-to-one-more"
+
+sealed interface ShowOutcome {
+    /** Nobody new sees the moment: the state says why, when there is something to say. */
+    data object Nothing : ShowOutcome
+
+    data object Shown : ShowOutcome
+
+    /** The answer was lost: they may see it. */
+    data object Unchecked : ShowOutcome
+
+    /** The moment was deleted meanwhile. */
+    data object Gone : ShowOutcome
+
+    /** The sharing sheet opens on the moment just read, with them [picked]. */
+    data class Sheet(
+        val detail: MomentDetail,
+        val picked: String,
+    ) : ShowOutcome
+}
+
+@Immutable
+data class ShowToState(
+    /** From the tap to the answer: nothing else may be sent, and the page cannot be left. */
+    val isRunning: Boolean = false,
+    /** The question whose Show is being sent: it stays on the page, with its spinner. */
+    val sending: ShowProposal? = null,
+    /** Whom a share did not reach, or perhaps not. */
+    val owed: AddedPerson? = null,
+    /** The answer of the share to [owed] was lost: only a read settles it. */
+    val isOwedUnsure: Boolean = false,
+    /** They are no longer a connection. */
+    val isSomeoneGone: Boolean = false,
+    /** The connections could not be read, so nothing was sent. */
+    val hasProblem: Boolean = false,
+    /** How many did not go through: one that fails like the last is said again. */
+    val failures: Int = 0,
+    /** People noted here and not answered for yet, in the order of adding. */
+    private val added: List<String> = emptyList(),
+    private val links: List<SoulLink> = emptyList(),
+    private val connections: List<Connection> = emptyList(),
+) {
+    /** The first one to ask about on [moment], whose audience is what may be said of it; none while a share is owed. */
+    fun question(moment: MomentDetail): ShowProposal? =
+        sending ?: if (owed != null) null else showProposals(added, links, connections, moment).firstOrNull()
+
+    internal fun offering(souls: List<String>) = copy(added = added - souls.toSet() + souls, isSomeoneGone = isSomeoneGone && isRunning)
+
+    internal fun knowing(
+        links: List<SoulLink>,
+        connections: List<Connection>,
+    ) = copy(links = links, connections = connections)
+
+    internal fun without(souls: Set<String>) = copy(added = added - souls)
+
+    internal fun keeping(people: Set<String>) = copy(added = added.filter { it in people })
+}
+
+/** Makes the one of each page that asks. */
+class ShowToOneMoreFactory
+    @Inject
+    constructor(
+        private val connections: ConnectionsServicing,
+        private val moments: MomentReadServicing,
+        private val writes: MomentWriteServicing,
+        private val audiences: AudienceKnowledge,
+        private val pendings: PendingShares,
+    ) {
+        fun create() = ShowToOneMore(connections, moments, writes, audiences, pendings)
+    }
+
+/**
+ * "Show this moment to Tom too?" (F15), for the kept page and the opened one: whom to ask about, one at a time, and what a
+ * tap on Show sends.
+ *
+ * The question is for this time only. A share it left undone is in [PendingShares], as every other one, and names the one
+ * person left out. Show and its Retry read the moment and the connections just before they write, and add that person to
+ * whoever sees it by then: an older set is never sent again.
+ *
+ * The page runs [show] and [retry] to their end, whatever becomes of it. Main thread only.
+ */
+class ShowToOneMore internal constructor(
+    private val connectionsService: ConnectionsServicing,
+    private val moments: MomentReadServicing,
+    private val writes: MomentWriteServicing,
+    private val audiences: AudienceKnowledge,
+    private val pendings: PendingShares,
+) {
+    private val mutableState = MutableStateFlow(ShowToState())
+    val state: StateFlow<ShowToState> = mutableState.asStateFlow()
+
+    private var momentId = ""
+
+    /** Another moment starts from nothing but what is owed to it. */
+    fun start(id: String) {
+        momentId = id
+        val pending = pendings.get(id)
+        mutableState.value = ShowToState(owed = pending?.adds, isOwedUnsure = pending?.choice?.isUnchecked == true)
+    }
+
+    // ---- Who was noted ----
+
+    /** A Done of "Who was there?" noted [souls]. Without the lists nothing is asked. */
+    suspend fun offer(souls: List<String>) {
+        if (souls.isEmpty()) return
+        val id = momentId
+        mutableState.update { it.offering(souls) }
+        runCatchingCancellable {
+            coroutineScope {
+                val links = async { connectionsService.soulLinks() }
+                val connections = async { connectionsService.list() }
+                links.await() to connections.await()
+            }
+        }.onSuccess { (links, connections) ->
+            if (id == momentId) mutableState.update { it.knowing(links, connections) }
+        }.onFailure { failure ->
+            Log.w(TAG, "whom to show a moment to is not known", failure)
+            // Asked much later, by another Done, it would come from nowhere.
+            if (id == momentId) mutableState.update { it.without(souls.toSet()) }
+        }
+    }
+
+    /** Whom the moment holds, as just written: whoever was taken off is not asked about. */
+    fun peopleSaved(people: List<String>) {
+        val owed = state.value.owed
+        mutableState.update { it.keeping(people.toSet()) }
+        // A share without an answer may have landed: only a read ends that one.
+        if (owed != null && owed.soulId !in people && !state.value.isRunning && !state.value.isOwedUnsure) forget()
+    }
+
+    /** Who sees the moment was read, or saved from elsewhere. */
+    fun settle(known: MomentSharing) {
+        val now = state.value
+        if (now.isRunning || now.owed == null) return
+        if (PendingShare(adds = now.owed).isOwed(known)) hold(now.owed, isUnsure = false) else forget()
+    }
+
+    /** What is owed is given up: another choice was made of who sees the moment. */
+    fun forget() {
+        if (state.value.owed == null) return
+        pendings.clear(momentId)
+        mutableState.update { it.copy(owed = null, isOwedUnsure = false) }
+    }
+
+    // ---- Answers ----
+
+    fun decline(proposal: ShowProposal) {
+        if (state.value.isRunning) return
+        mutableState.update { it.without(setOf(proposal.soulId)).copy(isSomeoneGone = false, hasProblem = false) }
+    }
+
+    /** The question has its answer: its spinner turns from the tap, whatever the page has to do before [show]. */
+    fun begin(
+        proposal: ShowProposal,
+        moment: MomentDetail,
+    ): Boolean {
+        if (state.value.isRunning || state.value.question(moment) != proposal) return false
+        mutableState.update { it.copy(isRunning = true, sending = proposal, isSomeoneGone = false, hasProblem = false) }
+        return true
+    }
+
+    /** As [begin], for whom a share was refused. Lost, only a check may settle it. */
+    fun beginRetry(): Boolean {
+        val now = state.value
+        if (now.isRunning || now.owed == null || now.isOwedUnsure) return false
+        mutableState.update { it.copy(isRunning = true, isSomeoneGone = false, hasProblem = false) }
+        return true
+    }
+
+    /** What had to come first did not: nothing is sent, and the question stays. */
+    fun release() = mutableState.update { it.copy(isRunning = false, sending = null) }
+
+    /** Sends what [begin] or [beginRetry] took up. */
+    suspend fun send(): ShowOutcome {
+        val now = state.value
+        val person =
+            now.sending?.let { AddedPerson(it.soulId, it.connection.connectionId, it.connection.peer.displayName) }
+                ?: now.owed
+        try {
+            return if (now.isRunning && person != null) add(person) else ShowOutcome.Nothing
+        } finally {
+            release()
+        }
+    }
+
+    private suspend fun add(person: AddedPerson): ShowOutcome {
+        val (moment, connections) =
+            runCatchingCancellable { readNow() }.getOrElse { failure ->
+                Log.e(TAG, "the reads before a share failed", failure)
+                return if (failure is NoSuchElementException) ShowOutcome.Gone else problem()
+            }
+        // Taken off elsewhere: nobody is left to ask for.
+        if (moment.people.none { it.id == person.soulId }) return leave(person)
+        return when (val answer = acceptShow(moment, person.connectionId, connections)) {
+            null -> problem()
+            ShowAnswer.Seen -> leave(person)
+            ShowAnswer.NotConnected -> leave(person, isGone = true)
+            is ShowAnswer.Sheet -> {
+                leave(person)
+                ShowOutcome.Sheet(moment, answer.connectionId)
+            }
+            is ShowAnswer.Share -> share(answer.sharing, person)
+        }
+    }
+
+    private suspend fun readNow(): Pair<MomentDetail, List<Connection>> =
+        coroutineScope {
+            // On its own: a moment that is gone must be told from a list that did not come.
+            val list = async { runCatchingCancellable { connectionsService.list() } }
+            val moment = audiences.read(momentId, isAsked = true) { moments.loadMoment(momentId) }
+            moment to list.await().getOrThrow()
+        }
+
+    private suspend fun share(
+        sharing: MomentSharing,
+        person: AddedPerson,
+    ): ShowOutcome {
+        try {
+            audiences.send(momentId, sharing) { writes.setAudience(momentId, sharing) }
+        } catch (failure: Exception) {
+            // A cancellation too: nothing cancels this, so it is the request that was dropped, answer unknown.
+            Log.e(TAG, "set_moment_audience failed", failure)
+            return when {
+                !failure.isRefusal() -> {
+                    owe(person, isUnsure = true)
+                    ShowOutcome.Unchecked
+                }
+                failure.isConnectionGone() && isGone(person) -> leave(person, isGone = true)
+                !failure.isConnectionGone() && failure.toDataError() == DataError.NotFound -> ShowOutcome.Gone
+                else -> {
+                    owe(person, isUnsure = false)
+                    ShowOutcome.Nothing
+                }
+            }
+        }
+        leave(person)
+        // The moment is shared: whatever was still to be is over.
+        pendings.clear(momentId)
+        return ShowOutcome.Shown
+    }
+
+    /** The server says that someone is gone, not who. */
+    private suspend fun isGone(person: AddedPerson): Boolean =
+        runCatchingCancellable { connectionsService.list() }.getOrNull()?.none { it.connectionId == person.connectionId } == true
+
+    private fun owe(
+        person: AddedPerson,
+        isUnsure: Boolean,
+    ) {
+        hold(person, isUnsure)
+        mutableState.update { it.without(setOf(person.soulId)).copy(failures = it.failures + 1) }
+    }
+
+    private fun hold(
+        person: AddedPerson,
+        isUnsure: Boolean,
+    ) {
+        pendings.set(momentId, PendingShare(SharingChoiceState(isUnchecked = isUnsure), person))
+        mutableState.update { it.copy(owed = person, isOwedUnsure = isUnsure) }
+    }
+
+    /** The question stays, or what is owed does. A moment that could not be read is said by the page: nobody knows who sees it. */
+    private fun problem(): ShowOutcome {
+        val isSaid = audiences.isUnsure(momentId)
+        mutableState.update { it.copy(hasProblem = it.owed == null && !isSaid, failures = it.failures + 1) }
+        return ShowOutcome.Nothing
+    }
+
+    /** Nothing more to send for them. */
+    private fun leave(
+        person: AddedPerson,
+        isGone: Boolean = false,
+    ): ShowOutcome {
+        // Another share that did not go through is not theirs to end.
+        if (state.value.owed != null) pendings.clear(momentId)
+        mutableState.update {
+            it.without(setOf(person.soulId)).copy(
+                owed = null,
+                isOwedUnsure = false,
+                isSomeoneGone = isGone,
+                failures = if (isGone) it.failures + 1 else it.failures,
+            )
+        }
+        return ShowOutcome.Nothing
+    }
+}

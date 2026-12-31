@@ -211,22 +211,6 @@ class SharingChoice internal constructor(
             pending.copy(isHeld = false, photo = if (pending.hasPhoto) pending.photo else PhotoAnswer(current = false))
     }
 
-    /** Shows the moment to [added] too, beside [seenBy], who see it now with the photo or without: that stays theirs. */
-    fun resumeAdding(
-        added: String,
-        seenBy: MomentSharing,
-    ) {
-        if (state.value.isHeld) return
-        mutableState.update {
-            it.copy(
-                pick = Pick(MomentAudience.PEOPLE, (seenBy.connectionIds + added).toList()),
-                photo = if (seenBy.isShared) it.photo.copy(current = seenBy.photosShared, picked = null) else it.photo,
-                saved = seenBy,
-                isUnchecked = false,
-            )
-        }
-    }
-
     // ---- What the person taps ----
 
     fun tapPerson(id: String) = change { it.copy(pick = it.pick.afterPersonTap(id)) }

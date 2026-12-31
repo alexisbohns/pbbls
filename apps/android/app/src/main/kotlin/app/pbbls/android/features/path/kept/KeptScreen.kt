@@ -32,6 +32,7 @@ import app.pbbls.android.features.path.sharing.PeopleFacesSheet
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheet
 import app.pbbls.android.features.path.sharing.SharingViewModel
+import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.voice.MomentVoiceBand
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
@@ -48,6 +49,8 @@ class KeptActions(
     val onPeople: () -> Unit = {},
     val onSharing: () -> Unit = {},
     val onShow: () -> Unit = {},
+    val onShowToo: (ShowProposal) -> Unit = {},
+    val onNotToo: (ShowProposal) -> Unit = {},
     val onCheckAgain: () -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onRetryFields: () -> Unit = {},
@@ -93,7 +96,7 @@ fun KeptScreen(
             KeptEffect.Gone -> onGone()
             KeptEffect.MakePebble -> onMakePebble()
             is KeptEffect.AskPeople -> people.open(effect.detail)
-            is KeptEffect.ChangeSharing -> sharing.open(effect.detail, SharingPage.PARTS)
+            is KeptEffect.ChangeSharing -> sharing.open(effect.detail, SharingPage.PARTS, effect.picked)
         }
     }
 
@@ -119,8 +122,10 @@ fun KeptScreen(
     var picksPeople by rememberSaveable { mutableStateOf(false) }
     var sharingUnavailable by rememberSaveable { mutableStateOf(false) }
     var saidBySheet by remember { mutableStateOf<Int?>(null) }
-    val sharingSheet by sharing.sheet.collectAsStateWithLifecycle()
     val content = uiState as? KeptUiState.Content
+    val sharingSheet by sharing.sheet.collectAsStateWithLifecycle()
+    val voice by viewModel.voiceForm.state.collectAsStateWithLifecycle()
+    val peopleSheet by people.sheet.collectAsStateWithLifecycle()
 
     val souls = LocalReferenceDataService.current.souls
     val prefix =
@@ -144,6 +149,8 @@ fun KeptScreen(
                 onPeople = { leaving(viewModel::onPeopleRow) },
                 onSharing = { leaving(viewModel::onSharingRow) },
                 onShow = { leaving(viewModel::onShow) },
+                onShowToo = viewModel::onShowToo,
+                onNotToo = viewModel::onNotToo,
                 onCheckAgain = viewModel::onCheckAgain,
                 onRetryLoad = viewModel::retry,
                 onRetryFields = viewModel::onRetryFields,
@@ -175,6 +182,7 @@ fun KeptScreen(
             )
         },
         saidBySheet = saidBySheet ?: sharingSheet?.errorRes,
+        isCovered = voice.sheet != null || picksPeople || sharingUnavailable || sharingSheet != null || peopleSheet != null,
         voiceBand = { note -> MomentVoiceBand(note, viewModel.player, onFirstPlay = viewModel::playVoice) },
         modifier = modifier,
     )
@@ -202,6 +210,7 @@ fun KeptScreen(
         viewModel = people,
         haptics = haptic,
         onPeople = viewModel::onPeople,
+        onAdded = viewModel::onAdded,
         onPeopleUnknown = viewModel::onPeopleUnknown,
         onMomentGone = viewModel::onMomentGone,
     )

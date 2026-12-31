@@ -117,6 +117,26 @@ class SharingViewModelTest {
         }
 
     @Test
+    fun `opened with someone picked, they join whoever sees it, wait for the photo's answer, and nothing is sent yet`() =
+        runTest {
+            vm.open(detail(), SharingPage.PARTS, picked = "c-2")
+            advanceUntilIdle()
+            assertEquals(MomentAudience.PEOPLE, sheet.level)
+            assertEquals(setOf("c-2"), sheet.selectedIds)
+            assertTrue(sheet.asksPhoto)
+            assertFalse(sheet.canSave)
+            assertTrue(writes.audiences.isEmpty())
+            vm.answerPhoto(false)
+            assertTrue(sheet.canSave)
+            vm.close()
+            vm.open(detail(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), SharingPage.PARTS, picked = "c-2")
+            assertEquals(setOf("c-1", "c-2"), sheet.selectedIds)
+            vm.close()
+            vm.open(detail(MomentSharing.of(MomentAudience.PUBLIC)), SharingPage.PARTS, picked = "c-2")
+            assertEquals("never narrower", MomentAudience.PUBLIC, sheet.level)
+        }
+
+    @Test
     fun `someone removed since leaves the choice when the list loads`() =
         runTest {
             vm.open(detail(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1", "c-gone"))), SharingPage.PARTS)
