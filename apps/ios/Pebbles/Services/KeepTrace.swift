@@ -124,9 +124,10 @@ struct KeepTrace: Codable, Equatable {
         }
 
         // Emptied half here and half elsewhere, it would be refused as empty:
-        // what the page still holds goes with it.
+        // what the page still holds goes with it. A name cleared here stays
+        // cleared: with no name, the page has a photo or a voice to send.
         if after.isEmpty, !page.isEmpty {
-            update.name = page.name
+            update.name = page.name ?? update.name
             update.snaps = page.photos.isEmpty ? update.snaps : page.photos
             update.voice = page.voice
             update.removeVoice = page.voice == nil ? update.removeVoice : nil

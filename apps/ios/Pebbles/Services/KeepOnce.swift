@@ -55,8 +55,8 @@ final class KeepOnce {
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "keep-once")
 
     /// `trace` is what an earlier run was not answered. `onTrace` runs before each
-    /// save leaves and after each failure: write it to disk there. It does not
-    /// run once the moment is kept, for the whole draft goes then.
+    /// look and each save, and after each failure: write it to disk there, with
+    /// the page. It does not run once the moment is kept, for the draft goes then.
     init(store: KeepStore, trace: KeepTrace = KeepTrace(), onTrace: @escaping (KeepTrace) -> Void = { _ in }) {
         self.store = store
         self.trace = trace
@@ -82,6 +82,8 @@ final class KeepOnce {
 
     private func saveNew(_ payload: SaveMomentPayload) async throws -> UUID {
         let page = KeepTrace.Contents(payload)
+        // The look takes time too: a kill during it must find the page as it is now.
+        if !trace.isEmpty { onTrace(trace) }
         if let found = try await checked(find) { return try await save(page, onto: found) }
         do {
             return try await send(payload, as: .create, page)

@@ -226,6 +226,53 @@ struct KeepOnceMergeTests: KeepFixtures {
         #expect(moment.name == "Swim" && moment.snaps == [])
     }
 
+    @Test("the name cleared here is cleared, though the photo gone there comes back with it")
+    func neverSentEmptyClearsTheName() async throws {
+        let photo = snap()
+        let keep = await lost(payload("Swim", snap: photo, voice: voice()), killed: false)
+        server.elsewhere { $0.snaps = [] }
+        _ = try await keep.save(payload(nil, snap: photo))
+        #expect(moment.name == nil && moment.voice == nil && moment.snaps == [photo])
+    }
+
+    @Test("changed there after a save onto it was not answered: that stays", arguments: [true, false])
+    func changedThereAfterAnUpdate(killed: Bool) async throws {
+        let (photo, recording, theirs) = (snap(), voice(), snap())
+        var trace = KeepTrace()
+        var keep = KeepOnce(store: server.store) { trace = $0 }
+        server.faults = [.lostAnswer, .lostAnswer]
+        _ = await failure(keep, payload("Swim", snap: photo, voice: recording))
+        let page = payload("Dawn", snap: photo, voice: recording)
+        _ = await failure(keep, page)
+        server.elsewhere {
+            $0.snaps = [theirs]
+            $0.description = "Cold"
+        }
+        if killed { keep = KeepOnce(store: server.store, trace: trace) }
+        _ = try await keep.save(page)
+        #expect(server.moments.count == 1)
+        #expect(moment.name == "Dawn" && moment.description == "Cold")
+        #expect(moment.snaps == [theirs] && moment.voice == recording)
+    }
+
+    @Test("the moment is known but cannot be read: nothing is sent, and it is still known after")
+    func knownMomentUnread() async throws {
+        var trace = KeepTrace()
+        let keep = KeepOnce(store: server.store) { trace = $0 }
+        server.faults = [.lostAnswer, .neverArrived]
+        _ = await failure(keep, payload("Swim"))
+        _ = await failure(keep, payload("Dawn"))
+        let known = trace
+
+        server.readsFail = true
+        #expect(await failure(keep, payload("Dusk")) == .unanswered)
+        #expect(server.saves.count == 2 && trace == known && known.moment != nil)
+
+        server.readsFail = false
+        _ = try await keep.save(payload("Dusk"))
+        #expect(server.moments.count == 1 && moment.name == "Dusk")
+    }
+
     // MARK: - No memory of the attempt
 
     @Test("found by its photo with no memory: what the page holds is sent, what it lacks is left alone")

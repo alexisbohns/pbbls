@@ -146,6 +146,21 @@ struct KilledSaveTests {
         #expect(saved.draft.name == "Swim" && saved.trace.attempts.count == 1)
     }
 
+    @Test("on a retry the page is on disk before the look for its moment")
+    func onDiskBeforeTheLookup() async throws {
+        let world = World()
+        let phone = page(.name, in: world)
+        world.server.faults = [.lostAnswer]
+        await phone.keep()
+        phone.write("Dawn")
+        phone.photo = world.newPhoto()
+        world.server.readsFail = true
+        #expect(await phone.keep() == .unanswered)
+        #expect(world.server.saves.count == 1)
+        #expect(world.onDisk?.snap == phone.photo && world.onDisk?.draft.name == "Dawn")
+        #expect(world.onDisk?.trace.attempts.count == 1)
+    }
+
     @Test("editing the restored page, even to nothing, keeps what was sent")
     func editsKeepTheTrace() async throws {
         let world = World()

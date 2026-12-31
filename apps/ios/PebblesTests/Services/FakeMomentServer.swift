@@ -157,9 +157,15 @@ enum KeepRow {
         ]
         row["name"] = payload.name
         row["description"] = payload.description
+        if let snaps = payload.snaps { row["snaps"] = try json(snaps) }
+        if let voice = payload.voice { row["voice"] = try json(voice) }
         row.merge(extras) { $1 }
         row = row.filter { !($0.value is Absent) }
         return try JSONDecoder().decode(MomentDetail.self, from: JSONSerialization.data(withJSONObject: row))
+    }
+
+    private static func json(_ value: some Encodable) throws -> Any {
+        try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
     }
 
     /// Leaves a key out of the row, as an older server would.
