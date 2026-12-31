@@ -19,7 +19,7 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * [app.pbbls.android.core.data.ReferenceDataService] swallows its own failure:
  * `load`, `refreshSouls` and `refreshCollections` wrap their whole body in
  * `try`/`catch` + `Log.e` and return normally, and `createSoul` returns null.
- * Reference-data failure is observable ONLY as `refreshSouls` answering false, "the lists stayed empty" or
+ * Reference-data failure is observable ONLY as a refresh answering false, "the lists stayed empty" or
  * "`hasLoaded` stayed false" — never as an exception. A fake that could throw
  * here would let a test assert an error path the screen can never actually
  * reach.
@@ -78,7 +78,7 @@ class FakeReferenceDataService(
     /** Parks the load until completed. */
     var loadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    /** The refresh gets no answer: [souls] stays as it was. */
+    /** A refresh gets no answer: the list stays as it was. */
     var refreshFails = false
 
     override suspend fun refreshSouls(): Boolean {
@@ -88,8 +88,9 @@ class FakeReferenceDataService(
         return true
     }
 
-    override suspend fun refreshCollections() {
+    override suspend fun refreshCollections(): Boolean {
         refreshCollectionsCount += 1
+        return !refreshFails
     }
 
     /**

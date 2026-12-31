@@ -29,7 +29,7 @@ class CompletePebbleSkinPayloadTest {
             """
             {"moment_id":"0b7c3f5e-2d41-4a8e-9f6b-1c2d3e4f5a6b","emotion_id":"22222222-2222-4222-8222-222222222222",
              "intensity":2,"positiveness":1,
-             "domain_ids":["33333333-3333-4333-8333-333333333333"],"collection_ids":[],"skin":"old-print"}
+             "domain_ids":["33333333-3333-4333-8333-333333333333"],"skin":"old-print"}
             """.trimIndent()
         assertEquals(Json.parseToJsonElement(expected), encoded(payload))
         assertEquals(
@@ -39,7 +39,6 @@ class CompletePebbleSkinPayloadTest {
                 "intensity",
                 "positiveness",
                 "domain_ids",
-                "collection_ids",
                 "skin",
             ),
             encoded(payload).keys,

@@ -755,6 +755,13 @@ class CompleteFlowViewModel
             flushNow()
         }
 
+        /** The server refused the draft's collection. Off a fresh list it is gone, and without it the next try passes. */
+        private suspend fun dropCollectionIfGone() {
+            if (!refs.refreshCollections()) return
+            val known = refs.collections.map { it.id }
+            model.applyEdit { a -> a.copy(collectionId = a.collectionId?.takeIf { it in known }) }
+        }
+
         fun complete() {
             val id = momentId ?: return
             if (userId == null) {
@@ -852,6 +859,7 @@ class CompleteFlowViewModel
                                 // A verdict that stored nothing says nothing about an earlier write that lost its answer:
                                 // back to what was true before this attempt. A lost answer is unknown.
                                 if (it.toDataError().storedNothing()) attemptedWrite = attemptedBefore
+                                if (it.toDataError() == DataError.Conflict("collection_not_owned")) dropCollectionIfGone()
                                 // The moment is already saved: a failure without copy of its own says only that (D6).
                                 model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
                                 // The debounce skipped saves while completing; keep the last

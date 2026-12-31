@@ -99,9 +99,10 @@ data class VoiceSavePayload(
 /**
  * `complete_pebble(payload)`: inserts or updates the caller's one pebble on
  * [momentId]. A key left null is omitted from the JSON, and the server keeps
- * what it is not sent; an empty list clears. [from] sends every key so a first
- * completion ends up exactly as answered; [edit] omits a set the user left as
- * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
+ * what it is not sent; an empty list clears. [from] sends the four answers, and
+ * the collection only when one was chosen: an empty list would erase those of a
+ * pebble made meanwhile on another device. [edit] omits a set the user left as
+ * prefilled, and one emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
  * moment is `set_moment_audience`'s (#1849), nor `soul_ids`: who was there is `set_moment_souls`'s (#1871). A stale
  * edit must never share again what was withdrawn on another device, nor bring back someone taken off. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
@@ -120,15 +121,34 @@ data class PebbleCompletePayload(
     val collectionIds: List<String>? = null,
     /** A card model's slug from `MomentObjects`; absent means keep (iOS `CompletePebblePayload.skin`). */
     val skin: String? = null,
+    /** One or two, the main one first: the whole answer, so a second left out is cleared. Wins over [emotionId]. */
+    @SerialName("emotion_ids")
+    val emotionIds: List<String>? = null,
 ) {
     companion object {
+        /** A first completion, from a complete sentence. Its pending people are not here: they are the moment's. */
+        fun from(
+            momentId: String,
+            sentence: SentenceDraft,
+        ): PebbleCompletePayload {
+            require(sentence.isComplete) { "complete without the four answers" }
+            return PebbleCompletePayload(
+                momentId = momentId.lowercase(),
+                emotionIds = sentence.emotionIds.map { it.lowercase() },
+                intensity = sentence.intensity,
+                positiveness = sentence.positiveness,
+                domainIds = sentence.domainIds.map { it.lowercase() },
+                collectionIds = sentence.collectionId?.let { listOf(it.lowercase()) },
+            )
+        }
+
         /** The picker's second call: `moment_id` and `skin` alone, so nothing else of the pebble is touched. */
         fun skinOnly(
             momentId: String,
             skin: String,
         ): PebbleCompletePayload = PebbleCompletePayload(momentId, skin = skin)
 
-        /** A first completion: every key, so the join tables end up exactly as answered. */
+        /** The same from the flow the sentence replaces, with its one emotion. */
         fun from(
             momentId: String,
             answers: PebbleAnswers,
@@ -141,7 +161,7 @@ data class PebbleCompletePayload(
                 intensity = valence.intensity,
                 positiveness = valence.positiveness,
                 domainIds = answers.domainIds,
-                collectionIds = listOfNotNull(answers.collectionId),
+                collectionIds = answers.collectionId?.let(::listOf),
             )
         }
 
@@ -159,7 +179,7 @@ data class PebbleCompletePayload(
             val collectionUntouched = draft.prefilled && draft.collectionId == draft.prefillCollectionId
             return full.copy(
                 domainIds = if (domainsUntouched) null else full.domainIds,
-                collectionIds = if (collectionUntouched) null else full.collectionIds,
+                collectionIds = if (collectionUntouched) null else listOfNotNull(draft.collectionId),
             )
         }
     }

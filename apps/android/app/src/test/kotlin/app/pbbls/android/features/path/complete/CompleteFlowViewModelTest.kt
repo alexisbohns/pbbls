@@ -18,6 +18,7 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
+import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.Valence
@@ -161,7 +162,7 @@ class CompleteFlowViewModelTest {
     }
 
     @Test
-    fun `completing sends every key, clears the autosave, reads karma and glyph, then checks achievements once`() =
+    fun `completing sends the answers, clears the autosave, reads karma and glyph, then checks achievements once`() =
         runTest {
             val h = harness()
             h.read.glyph = UiFixtures.pebbleGlyph()
@@ -173,7 +174,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                PebbleCompletePayload("m-1", "e-1", 2, -1, listOf("d-1"), emptyList(), skin = "tag"),
+                PebbleCompletePayload("m-1", "e-1", 2, -1, listOf("d-1"), skin = "tag"),
                 h.write.completed.single(),
             )
             assertTrue(h.snapshots.stored.isEmpty())
@@ -329,6 +330,72 @@ class CompleteFlowViewModelTest {
                     ?.single(),
             )
             assertEquals(0, h.achievements.fireCheckCount)
+        }
+
+    /** A list may be older than a collection made on another device: only the server's refusal, then a fresh list, takes it off. */
+    @Test
+    fun `a draft's collection missing from the list is sent, and leaves once the server refuses it and a fresh list lacks it`() =
+        runTest {
+            val h = harness()
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(collectionId = "c-1")))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+
+            fun refuse() {
+                h.write.failOnComplete =
+                    postgrestException("collection_not_owned", sqlState = "42501", status = HttpStatusCode.Forbidden)
+                h.viewModel.complete()
+            }
+            val collection = {
+                h.viewModel.uiState.value.flow.answers.collectionId
+            }
+
+            h.refs.refreshFails = true
+            refuse()
+            advanceUntilIdle()
+            assertEquals("a list that did not answer proves nothing", "c-1", collection())
+            h.refs.refreshFails = false
+            h.refs.collections = listOf(PebbleCollection("c-1", "Swims"))
+            refuse()
+            advanceUntilIdle()
+            assertEquals("still on a fresh list", "c-1", collection())
+            h.refs.collections = emptyList()
+            refuse()
+            advanceUntilIdle()
+            assertNull(collection())
+            assertEquals(R.string.pebble_error_collection_gone, h.viewModel.uiState.value.flow.errorRes)
+            assertEquals(
+                emptyList<String>(),
+                h.snapshots.stored["m-1"]
+                    ?.second
+                    ?.collectionIds,
+            )
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertNull(
+                h.write.completed
+                    .single()
+                    .collectionIds,
+            )
+        }
+
+    @Test
+    fun `a draft's collection this phone does not know is sent with the pebble`() =
+        runTest {
+            val h = harness()
+            h.snapshots.save("m-1", "user-1", CompleteSnapshot.from(PebbleAnswers(collectionId = "c-other-device")))
+            h.viewModel.start("m-1")
+            advanceUntilIdle()
+            h.answerEverything()
+            h.viewModel.complete()
+            advanceUntilIdle()
+            assertEquals(
+                listOf("c-other-device"),
+                h.write.completed
+                    .single()
+                    .collectionIds,
+            )
         }
 
     @Test

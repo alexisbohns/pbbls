@@ -35,7 +35,8 @@ interface ReferenceDataServicing {
     /** Whether [souls] is what the server has now; on a failure it stays the older list. */
     suspend fun refreshSouls(): Boolean
 
-    suspend fun refreshCollections()
+    /** Whether [collections] is what the server has now, as [refreshSouls]. */
+    suspend fun refreshCollections(): Boolean
 
     suspend fun createSoul(name: String): SoulWithGlyph?
 }
@@ -98,13 +99,14 @@ class ReferenceDataService
                 false
             }
 
-        override suspend fun refreshCollections() {
+        override suspend fun refreshCollections(): Boolean =
             try {
                 collections = fetchCollections()
+                true
             } catch (e: Exception) {
                 Log.e(TAG, "collections refresh failed", e)
+                false
             }
-        }
 
         /**
          * Inserts a name-only soul (`souls.glyph_id` has a system-glyph default) and

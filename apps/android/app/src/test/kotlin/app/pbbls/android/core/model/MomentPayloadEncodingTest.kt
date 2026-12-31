@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.OffsetDateTime
 
@@ -137,7 +138,7 @@ class MomentPayloadEncodingTest {
     }
 
     @Test
-    fun `complete sends every pebble key and never people, a glyph, card or inline creation key`() {
+    fun `complete leaves the collections out when none was chosen, and never sends people, a glyph, card or inline creation key`() {
         val answers =
             PebbleAnswers(
                 valence = Valence.LOWLIGHT_LARGE,
@@ -149,7 +150,7 @@ class MomentPayloadEncodingTest {
         val expected =
             """
             {"moment_id":"m-1","emotion_id":"e-1","intensity":3,"positiveness":-1,
-             "domain_ids":["d-1","d-2"],"collection_ids":[]}
+             "domain_ids":["d-1","d-2"]}
             """.trimIndent()
         assertEquals(
             Json.parseToJsonElement(expected),
@@ -199,6 +200,41 @@ class MomentPayloadEncodingTest {
             """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"domain_ids":["d9"]}""",
             wire(PebbleCompletePayload.edit("m", draft.copy(domainId = "d9"))),
         )
+    }
+
+    private val sentence =
+        SentenceDraft(3, -1, listOf("E-MAIN", "e-second"), listOf("D-2", "d-1"), collectionId = null, pendingSoulIds = listOf("s-1"))
+
+    /** An empty list would erase the collections of a pebble made meanwhile on another device. */
+    @Test
+    fun `a sentence sends its emotions whole, the main one first, and no collection key when none was chosen`() {
+        assertEquals(
+            """{"moment_id":"m","intensity":3,"positiveness":-1,"domain_ids":["d-2","d-1"],"emotion_ids":["e-main","e-second"]}""",
+            wire(PebbleCompletePayload.from("M", sentence)),
+        )
+    }
+
+    @Test
+    fun `a sentence with a collection sends it`() {
+        assertEquals(
+            """{"moment_id":"m","intensity":3,"positiveness":-1,"domain_ids":["d-2","d-1"],"collection_ids":["c-1"],"emotion_ids":["e-main"]}""",
+            wire(PebbleCompletePayload.from("m", sentence.copy(emotionIds = listOf("e-main"), collectionId = "C-1"))),
+        )
+        val answers = draft.answers
+        assertEquals(listOf("c-1"), PebbleCompletePayload.from("m", answers).collectionIds)
+        assertNull(PebbleCompletePayload.from("m", answers.copy(collectionId = null)).collectionIds)
+    }
+
+    @Test
+    fun `an incomplete sentence is never a payload`() {
+        for (missing in listOf(
+            sentence.copy(intensity = null),
+            sentence.copy(positiveness = null),
+            sentence.copy(emotionIds = emptyList()),
+            sentence.copy(domainIds = emptyList()),
+        )) {
+            assertThrows(IllegalArgumentException::class.java) { PebbleCompletePayload.from("m", missing) }
+        }
     }
 
     @Test

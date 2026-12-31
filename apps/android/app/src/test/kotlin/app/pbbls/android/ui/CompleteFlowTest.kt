@@ -45,6 +45,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.inject.Inject
@@ -216,7 +217,7 @@ class CompleteFlowTest : AppUiTest() {
         assertEquals("moment-1", sent.momentId)
         assertEquals(listOf("domain-2", "domain-1"), sent.domainIds)
         assertEquals(listOf("moment-1" to listOf("soul-1")), writes.people)
-        assertEquals(emptyList<String>(), sent.collectionIds)
+        assertNull("none chosen, none sent", sent.collectionIds)
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
 
         continueToCard()
