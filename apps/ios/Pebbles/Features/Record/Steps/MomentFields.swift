@@ -67,6 +67,7 @@ struct MomentNameField: View {
 struct MomentWordsField: View {
     let text: String
     let focus: MomentFieldFocus
+    var placeholder: LocalizedStringResource = "What happened?"
     let onEdit: (String) -> Void
 
     @State private var typed = ""
@@ -95,9 +96,9 @@ struct MomentWordsField: View {
     @ViewBuilder
     private var input: some View {
         if focus.isStill {
-            MomentStillText(text: text, placeholder: "What happened?").pebblesFont(.body)
+            MomentStillText(text: text, placeholder: placeholder).pebblesFont(.body)
         } else {
-            TextField("What happened?", text: $typed, axis: .vertical)
+            TextField(String(localized: placeholder), text: $typed, axis: .vertical)
                 .lineLimit(focus.current == .words ? 5...8 : 2...6)
                 .pebblesFont(.body)
                 .focused(focus.binding, equals: .words)

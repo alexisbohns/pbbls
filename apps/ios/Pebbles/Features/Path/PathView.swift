@@ -49,6 +49,10 @@ struct PathView: View {
         case let .focusWeek(day)?:
             _ = nav.takeIntent(for: .path)
             model.focus(weekStarting: day)
+        case let .showMoment(id)?:
+            guard model.momentsById[id.uuidString.lowercased()] != nil else { return }
+            _ = nav.takeIntent(for: .path)
+            model.focusWeek(containing: id)
         case let .openMoment(id)?:
             guard model.momentsById[id.uuidString.lowercased()] != nil else { return }
             _ = nav.takeIntent(for: .path)

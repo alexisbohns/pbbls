@@ -232,7 +232,7 @@ extension References {
             host(height: 780) {
                 VStack(spacing: 0) {
                     RecordPageBar(title: CaptureStep.photo.title(prompt: nil), leading: .close) {}
-                    RecordStartPage(onJustWrite: {}, onCamera: {}, onVoice: {}) {
+                    RecordStartPage(onJustWrite: {}, onCamera: {}, onVoice: {}, onSeveral: {}) {
                         Color.pebbles.surfaceContainerHighest
                     }
                 }

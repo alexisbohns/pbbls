@@ -64,6 +64,7 @@ struct ThemeLiteralsTests {
     /// Permanent: hits that are not chrome colours.
     static let allowlist: [String: (count: Int, reason: String)] = [
         "Features/Connections/InviteSheet.swift": (1, "QR quiet zone must be white for scanners"),
+        "Features/Batch/BatchFlowView.swift": (2, "role: .destructive in two system alerts"),
         "Features/Capture/CaptureFlowView.swift": (1, "role: .destructive in a system dialog"),
         "Features/Kept/KeptPage.swift": (1, "role: .destructive in a system dialog"),
         "Features/Path/EditMomentSheet.swift": (1, "role: .destructive in a system alert"),

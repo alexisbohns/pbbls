@@ -8,6 +8,7 @@ import os
 ///
 /// Once kept, the same cover shows the moment on its own page (F4). A photo just
 /// taken or a voice just recorded is kept at once and lands there too (F5).
+/// Several photos at once are as many moments (F6): `BatchFlowView`.
 struct CaptureFlowView: View {
     /// Where the flow starts, and where "Record another" starts again.
     let entry: RecordEntry
@@ -24,6 +25,8 @@ struct CaptureFlowView: View {
     @Environment(SupabaseService.self) private var supabase
     @Environment(ConnectionsService.self) private var connections
     @Environment(CaptureDraftStore.self) private var drafts
+    @Environment(AchievementsService.self) private var achievements
+    @Environment(TabNavigation.self) private var nav
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
@@ -72,6 +75,11 @@ struct CaptureFlowView: View {
     @State private var showsCamera = false
     /// The library in a sheet, from the moment page's "Add a photo".
     @State private var showsLibrary = false
+    /// The library in a sheet, for several photos at once.
+    @State private var showsSeveral = false
+    @State private var pickedSeveral: [PhotosPickerItem] = []
+    /// Several photos on their way to as many moments.
+    @State private var batch: BatchModel?
     @State private var isCloseConfirmPresented = false
     /// Discarded: the cover is closing, and nothing on it counts any more.
     @State private var isLeaving = false
@@ -165,6 +173,8 @@ struct CaptureFlowView: View {
                 image: shot.photo, durationMs: shot.durationMs, failure: shot.message,
                 onRetry: { Task { await follow(shot) { await shot.retry() } } },
                 onDiscard: { discard(shot) })
+        } else if let batch {
+            BatchFlowView(model: batch, onBack: { self.batch = nil }, onExit: leaveBatch)
         } else if let takenPhoto {
             PendingShotPage(image: takenPhoto.image, failure: nil, onRetry: {}, onDiscard: {})
         } else {
@@ -221,7 +231,8 @@ struct CaptureFlowView: View {
                 pickError: model.pickError,
                 onJustWrite: { model.advance() },
                 onCamera: openCamera,
-                onVoice: openVoiceRecorder
+                onVoice: openVoiceRecorder,
+                onSeveral: { if !model.isSaving { showsSeveral = true } }
             ) {
                 RecordPhotoStep(selection: $pickedPhoto)
                     .id(pickerEpoch)
@@ -345,6 +356,10 @@ struct CaptureFlowView: View {
     private func presentingPhotoTools<V: View>(_ content: V) -> some View {
         content
             .photosPicker(isPresented: $showsLibrary, selection: $pickedPhoto, matching: .images)
+            // The picker stops at the limit and says so itself.
+            .photosPicker(isPresented: $showsSeveral, selection: $pickedSeveral, maxSelectionCount: BatchRules.max,
+                          selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
+            .onChange(of: pickedSeveral) { _, picked in takeSeveral(picked) }
             .fullScreenCover(isPresented: $showsCamera) {
                 CameraPicker(
                     onCapture: { image, shutter in
@@ -572,6 +587,53 @@ extension CaptureFlowView {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { dismiss() }
+    }
+}
+
+// MARK: - Several photos (F6)
+
+extension CaptureFlowView {
+    /// One photo is a moment like any other: it takes the page, as a pick does.
+    private func takeSeveral(_ picked: [PhotosPickerItem]) {
+        guard let first = picked.first else { return }
+        // Picking the same ones again must count as a pick.
+        pickedSeveral = []
+        guard !model.isSaving, !isLeaving, batch == nil else { return }
+        guard picked.count > 1 else { return take { await CropSource.make(from: first) } }
+        pickError = nil
+        // The page behind keeps what it had, on the device.
+        autosaver?.flush()
+        let moments = MomentsService(client: supabase.client)
+        batch = BatchModel(
+            picked.map { item in { await Self.bytes(of: item) } },
+            server: .init(
+                photo: .init(
+                    account: { [supabase] in supabase.session?.user.id },
+                    photos: PebbleSnapRepository(client: supabase.client),
+                    store: { [supabase] in KeepStore(client: supabase.client, userId: $0) }),
+                saveText: { _ = try await moments.saveMoment($0) }),
+            onAchievements: { [achievements] in achievements.fireCheck() },
+            onChanged: onMomentChanged)
+    }
+
+    private static func bytes(of item: PhotosPickerItem) async -> Data? {
+        do {
+            return try await item.loadTransferable(type: Data.self)
+        } catch {
+            Logger(subsystem: "app.pbbls.ios", category: "capture-flow")
+                .error("a photo of a batch could not be loaded: \(error.localizedDescription, privacy: .private)")
+            return nil
+        }
+    }
+
+    /// To the Path: on the latest moment, or on the page of the one tapped.
+    private func leaveBatch(_ exit: BatchModel.Exit) {
+        switch exit {
+        case .path(let id?): nav.go(.path, intent: .showMoment(id))
+        case .moment(let id): nav.go(.path, intent: .openMoment(id))
+        case .path(nil): break
+        }
+        dismiss()
     }
 }
 
