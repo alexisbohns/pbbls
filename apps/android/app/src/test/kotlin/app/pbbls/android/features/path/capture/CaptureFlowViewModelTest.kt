@@ -2065,6 +2065,27 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
+    fun `another account's Retry of the photo is said until its own account sends it`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.failUploads = IOException("offline")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            h.snapRepo.failUploads = null
+            h.supabase.session = testSession("user-2")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+            h.supabase.session = testSession("user-1")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertNull(h.ui.photoErrorRes)
+        }
+
+    @Test
     fun `another account's Retry in the voice's sheet is said by the page, until the voice goes`() =
         runTest {
             val h = Harness()
