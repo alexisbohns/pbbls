@@ -379,7 +379,7 @@ class KeptViewModel
             val asked = showing.sending ?: if (canAsk) showing.question(detail) else null
             return copy(
                 question = asked,
-                hasQuestionProblem = asked != null && showing.hasProblem,
+                hasQuestionProblem = asked != null && showing.hasProblem(asked),
                 failures = failures.copy(share = failures.share + showing.failures),
             )
         }

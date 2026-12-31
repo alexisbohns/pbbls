@@ -203,7 +203,7 @@ private fun KeptAnnounced(
             Failure(noticeText(it, content), failures.share + failures.reads, isSaidOver)
         },
         failure(content?.peopleErrorRes, failures.reads),
-        failure(R.string.connections_error_generic.takeIf { content?.question != null && content.hasQuestionProblem }, failures.share),
+        failure(R.string.connections_error_generic.takeIf { content?.hasQuestionProblem == true }, failures.share),
         showToNews(asked, isHidden = content?.question == null),
         isCovered = wayOut == KeptWayOut.ASKS,
     )

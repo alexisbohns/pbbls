@@ -60,7 +60,7 @@ internal fun showToLine(
                 stringResource(R.string.kept_not_added, it.name ?: stringResource(R.string.connections_unnamed_peer))
             },
         gone = if (state.isSomeoneGone) stringResource(R.string.sharing_someone_gone) else null,
-        problem = if (question != null && !isCovered && state.hasProblem) stringResource(R.string.connections_error_generic) else null,
+        problem = if (question != null && state.hasProblem(question)) stringResource(R.string.connections_error_generic) else null,
     )
 }
 

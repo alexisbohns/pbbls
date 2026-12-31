@@ -617,7 +617,7 @@ class SpokenFailuresTest {
     private val keptAsking: @Composable (Opened) -> Unit = {
         PageWindow(isFocused = !it.hasSheet) {
             KeptContent(
-                uiState = kept.copy(question = it.showTo.sending),
+                uiState = kept.copy(question = it.showTo.sending, hasQuestionProblem = it.showTo.problemOf != null),
                 keptAtOnce = true,
                 actions = KeptActions(),
                 isCovered = it.isKeyboardUp,
@@ -653,4 +653,25 @@ class SpokenFailuresTest {
 
     @Test
     fun `the opened page asks aloud once it is heard, and once`() = assertAskedOnceHeard(openedPage)
+
+    /** Its line goes with the question behind a sheet or the keyboard, and nothing new has happened when both are back. */
+    private fun assertProblemSaidOnce(page: @Composable (Opened) -> Unit) {
+        val asked = Opened(showTo = ShowToState(sending = showTo("tom")))
+        val failed = Opened(showTo = ShowToState(sending = showTo("tom"), problemOf = "tom", failures = 1))
+        assertSaid(
+            page,
+            asked to listOf(str(R.string.show_too_ask, "Tom")),
+            failed to listOf(str(R.string.connections_error_generic)),
+            failed.copy(isKeyboardUp = true) to emptyList(),
+            failed to emptyList(),
+            failed.copy(isKeyboardUp = true, hasSheet = true) to emptyList(),
+            failed to emptyList(),
+        )
+    }
+
+    @Test
+    fun `the kept page says once that whom to show it to could not be read`() = assertProblemSaidOnce(keptAsking)
+
+    @Test
+    fun `the opened page says once that whom to show it to could not be read`() = assertProblemSaidOnce(openedPage)
 }

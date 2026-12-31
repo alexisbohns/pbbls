@@ -55,8 +55,8 @@ data class ShowToState(
     val isOwedUnsure: Boolean = false,
     /** They are no longer a connection. */
     val isSomeoneGone: Boolean = false,
-    /** The connections could not be read, so nothing was sent. */
-    val hasProblem: Boolean = false,
+    /** The person whose Show sent nothing, for the connections could not be read. */
+    val problemOf: String? = null,
     /** How many did not go through: one that fails like the last is said again. */
     val failures: Int = 0,
     /** People noted here and not answered for yet, in the order of adding. */
@@ -67,6 +67,8 @@ data class ShowToState(
     /** The first one to ask about on [moment], whose audience is what may be said of it; none while a share is owed. */
     fun question(moment: MomentDetail): ShowProposal? =
         sending ?: if (owed != null) null else showProposals(added, links, connections, moment).firstOrNull()
+
+    fun hasProblem(proposal: ShowProposal): Boolean = problemOf == proposal.soulId
 
     internal fun offering(souls: List<String>) = copy(added = added - souls.toSet() + souls, isSomeoneGone = isSomeoneGone && isRunning)
 
@@ -170,7 +172,7 @@ class ShowToOneMore internal constructor(
 
     fun decline(proposal: ShowProposal) {
         if (state.value.isRunning) return
-        mutableState.update { it.without(setOf(proposal.soulId)).copy(isSomeoneGone = false, hasProblem = false) }
+        mutableState.update { it.without(setOf(proposal.soulId)).copy(isSomeoneGone = false, problemOf = null) }
     }
 
     /** The question has its answer: its spinner turns from the tap, whatever the page has to do before [show]. */
@@ -179,7 +181,7 @@ class ShowToOneMore internal constructor(
         moment: MomentDetail,
     ): Boolean {
         if (state.value.isRunning || state.value.question(moment) != proposal) return false
-        mutableState.update { it.copy(isRunning = true, sending = proposal, isSomeoneGone = false, hasProblem = false) }
+        mutableState.update { it.copy(isRunning = true, sending = proposal, isSomeoneGone = false, problemOf = null) }
         return true
     }
 
@@ -187,7 +189,7 @@ class ShowToOneMore internal constructor(
     fun beginRetry(person: AddedPerson): Boolean {
         val now = state.value
         if (now.isRunning || now.owed != person || now.isOwedUnsure) return false
-        mutableState.update { it.copy(isRunning = true, isSomeoneGone = false, hasProblem = false) }
+        mutableState.update { it.copy(isRunning = true, isSomeoneGone = false, problemOf = null) }
         return true
     }
 
@@ -211,12 +213,12 @@ class ShowToOneMore internal constructor(
         val (moment, connections) =
             runCatchingCancellable { readNow() }.getOrElse { failure ->
                 Log.e(TAG, "the reads before a share failed", failure)
-                return if (failure is NoSuchElementException) ShowOutcome.Gone else problem()
+                return if (failure is NoSuchElementException) ShowOutcome.Gone else problem(person)
             }
         // Taken off elsewhere: nobody is left to ask for.
         if (moment.people.none { it.id == person.soulId }) return leave(person)
         return when (val answer = acceptShow(moment, person.connectionId, connections)) {
-            null -> problem()
+            null -> problem(person)
             ShowAnswer.Seen -> leave(person)
             ShowAnswer.NotConnected -> leave(person, isGone = true)
             is ShowAnswer.Sheet -> {
@@ -284,9 +286,9 @@ class ShowToOneMore internal constructor(
     }
 
     /** The question stays, or what is owed does. A moment that could not be read is said by the page: nobody knows who sees it. */
-    private fun problem(): ShowOutcome {
+    private fun problem(person: AddedPerson): ShowOutcome {
         val isSaid = audiences.isUnsure(momentId)
-        mutableState.update { it.copy(hasProblem = it.owed == null && !isSaid, failures = it.failures + 1) }
+        mutableState.update { it.copy(problemOf = person.soulId.takeIf { _ -> it.owed == null && !isSaid }, failures = it.failures + 1) }
         return ShowOutcome.Nothing
     }
 

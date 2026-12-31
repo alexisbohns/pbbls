@@ -269,12 +269,12 @@ class ShowToOneMoreTest {
             rig.connections.readsFail = true
             repeat(2) { assertEquals(ShowOutcome.Nothing, rig.show()) }
             assertTrue(rig.server.audiences.isEmpty())
-            assertTrue(rig.state.hasProblem)
+            assertEquals("s-tom", rig.state.problemOf)
             assertEquals("said each time", 2, rig.state.failures)
             assertEquals(tom, rig.question()?.connection)
             rig.connections.readsFail = false
             assertEquals(ShowOutcome.Shown, rig.show())
-            assertFalse(rig.state.hasProblem)
+            assertNull(rig.state.problemOf)
         }
 
     @Test
@@ -289,7 +289,7 @@ class ShowToOneMoreTest {
             rig.server.readsFail = false
             rig.read(isAsked = true)
             assertEquals(tom, rig.question()?.connection)
-            assertFalse(rig.state.hasProblem)
+            assertNull(rig.state.problemOf)
         }
 
     @Test

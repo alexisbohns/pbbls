@@ -2019,4 +2019,27 @@ class KeptViewModelTest {
             assertNull(page.ui.notice)
             assertEquals(1, page.server.audiences.size)
         }
+
+    @Test
+    fun `what went wrong for one person is not said under the question about the next`() =
+        runTest {
+            val page =
+                Page(moment = wordsMoment(withLea), connections = FakeConnectionsService(listOf(lea, tom, connection("c-3", "Inès"))))
+            open(page, keptAtOnce = false)
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"), SoulLink("s-ines", "Inès", "c-3"))
+            val ines = SoulRef("s-ines", "Inès")
+            page.server.change(page.id) { it.withPeople(listOf(tommy, ines)) }
+            page.vm.onPeople(page.id, listOf(tommy, ines))
+            page.vm.onAdded(page.id, listOf("s-tom", "s-ines"))
+            advanceUntilIdle()
+            page.connections.readsFail = true
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertTrue(page.ui.hasQuestionProblem)
+            page.server.change(page.id) { it.withPeople(listOf(ines)) }
+            page.vm.onPeople(page.id, listOf(ines))
+            advanceUntilIdle()
+            assertEquals("s-ines", page.ui.question?.soulId)
+            assertFalse(page.ui.hasQuestionProblem)
+        }
 }
