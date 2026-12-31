@@ -8,8 +8,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
@@ -56,9 +59,7 @@ import javax.inject.Inject
  * `complete_pebble` gets the moment id and the answers in tap order, the success
  * screen shows the karma earned, and its exit returns to the read page.
  *
- * It does not assert the read page's refresh on return: under Robolectric the
- * re-shown sheet's lifecycle owner never reaches RESUMED, so its resume
- * refresh never fires, after Edit moment as much as after Complete.
+ * The page it returns to reads again: a pebble made here shows on the moment's page and on the Path.
  */
 @HiltAndroidTest
 class CompleteFlowTest : AppUiTest() {
@@ -658,33 +659,72 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.path_objects_its_card).assertIsDisplayed()
     }
 
-    @Test
-    fun `close on the card of a capture goes back to the kept page, whose Done ends on the Path`() {
-        armFixtures()
-        writes.nextMomentId = "moment-9"
-        moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
-        skipOnboarding()
-        launch()
-        signIn()
-        openPath()
-        compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
-        onText(R.string.capture_just_write).performClick()
-        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.sharing_keep_me).performClick()
+    // ---- Leaving once the pebble is made ends the flow: the page of the kept moment is over with it ----
+
+    /** A capture whose pebble is made, on its end screen. The server lists it from now on, and not before. */
+    private fun makeThePebbleOfACapture() {
+        captureWalk()
         onText(R.string.complete_cta).performClick()
         walkToTheDomains()
         completeFromTheDomains()
-        continueToCard()
+        // Alone, so its row is on the screen.
+        moments.path = listOf(UiFixtures.pathMoment(id = "moment-9", name = "Walk", happenedAt = UiFixtures.thisWeek()))
+    }
 
+    /** The Path, not the kept page nor the moment's, with the new pebble on it. */
+    private fun assertOnThePathWithTheNewPebble() {
+        compose.waitForIdle()
+        onText(R.string.path_objects_its_card).assertDoesNotExist()
+        onText(R.string.record_action_continue).assertDoesNotExist()
+        onText(R.string.kept_done).assertDoesNotExist()
+        compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertDoesNotExist()
+        compose
+            .onNode(hasTestTag(JourneyTags.PATH_PEBBLE_ROW) and hasAnyDescendant(hasContentDescription("Walk", substring = true)))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `close on the card of a capture ends on the Path, not on the kept page`() {
+        makeThePebbleOfACapture()
+        continueToCard()
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        assertOnThePathWithTheNewPebble()
+    }
+
+    @Test
+    fun `back on the card of a capture ends on the Path`() {
+        makeThePebbleOfACapture()
+        continueToCard()
+        pressBack()
+        assertOnThePathWithTheNewPebble()
+    }
+
+    @Test
+    fun `close on the end screen of a capture ends on the Path`() {
+        makeThePebbleOfACapture()
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        assertOnThePathWithTheNewPebble()
+    }
+
+    @Test
+    fun `back on the end screen of a capture ends on the Path`() {
+        makeThePebbleOfACapture()
+        pressBack()
+        assertOnThePathWithTheNewPebble()
+    }
+
+    @Test
+    fun `leaving a finished pebble opened from its moment shows it on that page`() {
+        openCompleteFromPath()
+        walkToTheDomains()
+        completeFromTheDomains()
+        moments.moments = moments.moments + ("moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim"))
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
-        onText(R.string.kept_done).performClick()
-        compose.waitForIdle()
-
-        onText(R.string.path_objects_its_card).assertDoesNotExist()
-        compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).assertIsSelected()
-        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].assertIsDisplayed()
-        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+        compose.onNodeWithTag(PEBBLE_BLOCK_TAG).assertExists()
+        onText(R.string.complete_cta).assertDoesNotExist()
     }
 
     private companion object {

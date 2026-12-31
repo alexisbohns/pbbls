@@ -1403,7 +1403,6 @@ class CompleteFlowViewModelTest {
             val before = effects.values.size
             h.viewModel.onSystemBack()
             h.viewModel.onClose()
-            h.viewModel.onExit()
             advanceUntilIdle()
             assertEquals(before, effects.values.size)
 
@@ -1412,10 +1411,11 @@ class CompleteFlowViewModelTest {
             effects.stop()
             assertTrue(CompleteFlowEffect.Finished in effects.values)
             assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
+            assertTrue(CompleteFlowEffect.Closed !in effects.values)
         }
 
     @Test
-    fun `close on the card with no save in flight dismisses, and never lands`() =
+    fun `close on the card with no save in flight closes the finished flow, and never lands`() =
         runTest {
             val h = harness()
             val effects = recordEffects(h.viewModel.effects)
@@ -1424,7 +1424,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.onClose()
             advanceUntilIdle()
             effects.stop()
-            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+            assertTrue(CompleteFlowEffect.Closed in effects.values)
             assertTrue(CompleteFlowEffect.Finished !in effects.values)
         }
 
@@ -1439,12 +1439,12 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             h.viewModel.onClose()
             h.viewModel.onSystemBack()
-            h.viewModel.onExit()
             h.viewModel.onDone()
             advanceUntilIdle()
             effects.stop()
             assertTrue(CompleteFlowEffect.Dismiss !in effects.values)
             assertEquals(1, effects.values.count { it == CompleteFlowEffect.Finished })
+            assertTrue(CompleteFlowEffect.Closed !in effects.values)
         }
 
     @Test
@@ -1456,7 +1456,7 @@ class CompleteFlowViewModelTest {
             h.viewModel.onSystemBack()
             advanceUntilIdle()
             effects.stop()
-            assertTrue(CompleteFlowEffect.Dismiss in effects.values)
+            assertTrue(CompleteFlowEffect.Closed in effects.values)
             assertTrue(CompleteFlowEffect.Finished !in effects.values)
         }
 

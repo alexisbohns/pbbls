@@ -83,7 +83,11 @@ sealed interface CompleteFlowEffect {
         val flavor: TapHaptic,
     ) : CompleteFlowEffect
 
+    /** Left with questions open, or with a pebble made elsewhere: back to what opened the flow. */
     data object Dismiss : CompleteFlowEffect
+
+    /** Left by ✕ or back once this flow made the pebble: nothing is left to do with the moment just kept. */
+    data object Closed : CompleteFlowEffect
 
     /** The flow is over and lands: the proposal or the chosen card is saved. The screen maps it per origin. */
     data object Finished : CompleteFlowEffect
@@ -386,12 +390,7 @@ class CompleteFlowViewModel
         fun onClose() {
             if (isSending || isLeaving || isSavingCard()) return
             saveDraft()
-            leave(CompleteFlowEffect.Dismiss)
-        }
-
-        fun onExit() {
-            if (isLeaving || isSavingCard()) return
-            leave(CompleteFlowEffect.Dismiss)
+            leave(if (completed != null) CompleteFlowEffect.Closed else CompleteFlowEffect.Dismiss)
         }
 
         /** A card save is in flight: leaving now would let the page below reload before the chosen skin is stored. */
@@ -534,8 +533,7 @@ class CompleteFlowViewModel
         fun onSystemBack() {
             when {
                 isSending || isLeaving || isSavingCard() -> Unit
-                completed != null -> onExit()
-                !model.back() -> onClose()
+                completed != null || !model.back() -> onClose()
             }
         }
 
