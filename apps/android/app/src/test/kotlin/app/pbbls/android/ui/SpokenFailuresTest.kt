@@ -55,8 +55,9 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheetContent
 import app.pbbls.android.features.path.sharing.SharingState
-import app.pbbls.android.features.path.voice.VoiceSheet
+import app.pbbls.android.features.path.voice.VoiceListeningSheetContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.PageWindow
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.afterAnnouncement
@@ -382,26 +383,35 @@ class SpokenFailuresTest {
         )
     }
 
-    // ---- Behind the voice's sheets ----
+    // ---- Behind a sheet ----
+
+    /** A page as it is, and what is over it. */
+    private data class Behind<T>(
+        val page: T,
+        val hasSheet: Boolean = false,
+        val saidBySheet: Int? = null,
+    )
 
     /** TalkBack hears nothing of a page behind a sheet: the listening sheet says its own failure, and the page the rest. */
     private fun <T> assertHeldBehindSheets(
-        page: @Composable (T, VoiceSheet?) -> Unit,
+        page: @Composable (T, Int?) -> Unit,
         before: T,
         voice: T,
         voiceAndPhoto: T,
         photoLine: Int,
-    ) = assertSaid<Pair<T, VoiceSheet?>>(
-        { (state, sheet) -> page(state, sheet) },
-        (before to VoiceSheet.LISTENING) to emptyList(),
-        (voice to VoiceSheet.LISTENING) to emptyList(),
-        (voice to null) to emptyList(),
-        (voice to VoiceSheet.RECORDER) to emptyList(),
-        (voiceAndPhoto to VoiceSheet.RECORDER) to emptyList(),
-        (voiceAndPhoto to null) to listOf(str(photoLine)),
-        (before to VoiceSheet.RECORDER) to emptyList(),
-        (voice to VoiceSheet.RECORDER) to emptyList(),
-        (voice to null) to listOf(str(R.string.voice_save_error_failed)),
+    ) = assertSaid<Behind<T>>(
+        { PageWindow(isFocused = !it.hasSheet) { page(it.page, it.saidBySheet) } },
+        // The listening sheet, whose upload fails.
+        Behind(before, hasSheet = true) to emptyList(),
+        Behind(voice, hasSheet = true, saidBySheet = R.string.voice_save_error_failed) to emptyList(),
+        Behind(voice) to emptyList(),
+        // Any other: the people, who sees it, the recorder.
+        Behind(voice, hasSheet = true) to emptyList(),
+        Behind(voiceAndPhoto, hasSheet = true) to emptyList(),
+        Behind(voiceAndPhoto) to listOf(str(photoLine)),
+        Behind(before, hasSheet = true) to emptyList(),
+        Behind(voice, hasSheet = true) to emptyList(),
+        Behind(voice) to listOf(str(R.string.voice_save_error_failed)),
     )
 
     @Test
@@ -409,8 +419,8 @@ class SpokenFailuresTest {
         val page = EditMomentUiState.Content(draft = PebbleDraft(happenedAt = kept.detail.happenedAt, name = "Canal"))
         val voice = page.copy(voice = voice(AttachedVoice.UploadState.FAILED))
         assertHeldBehindSheets(
-            { state, sheet ->
-                EditMomentContent(state, onDraftChange = {}, onCancel = {}, onSave = {}, onRetry = {}, voiceSheet = sheet)
+            { state, said ->
+                EditMomentContent(state, onDraftChange = {}, onCancel = {}, onSave = {}, onRetry = {}, saidBySheet = said)
             },
             before = page,
             voice = voice,
@@ -424,7 +434,7 @@ class SpokenFailuresTest {
         val page = CaptureFlowUiState(flow = CaptureFlowState(draft = CaptureDraft(name = "Canal"), step = CaptureStep.MOMENT))
         val voice = page.copy(voiceBlockedMessageRes = R.string.voice_save_error_failed)
         assertHeldBehindSheets(
-            { state, sheet ->
+            { state, said ->
                 CaptureFlowContent(
                     uiState = state,
                     model = CaptureFlowModel(haptic = {}, initial = state.flow),
@@ -434,7 +444,7 @@ class SpokenFailuresTest {
                     onSaveFromClose = {},
                     onKeepGoing = {},
                     onDiscard = {},
-                    voiceSheet = sheet,
+                    saidBySheet = said,
                 )
             },
             before = page,
@@ -448,8 +458,8 @@ class SpokenFailuresTest {
     fun `behind a sheet the kept page waits, and leaves the voice to its own sheet`() {
         val voice = kept.copy(takeErrorRes = R.string.voice_save_error_failed, failures = KeptFailures(take = 1))
         assertHeldBehindSheets(
-            { state, sheet ->
-                KeptContent(uiState = state, keptAtOnce = true, actions = KeptActions(), drawing = { null }, voiceSheet = sheet)
+            { state, said ->
+                KeptContent(uiState = state, keptAtOnce = true, actions = KeptActions(), drawing = { null }, saidBySheet = said)
             },
             before = kept,
             voice = voice,
@@ -458,16 +468,72 @@ class SpokenFailuresTest {
         )
     }
 
-    /** The sheet has no line for a voice that is in Storage and not on the moment. */
+    /** Its save had no answer: the sharing sheet and the page then hold the same sentence. */
     @Test
-    fun `a voice in Storage that did not join the moment is said by the page once its sheet is gone`() {
-        val lost = kept.copy(takeErrorRes = R.string.moment_save_error_generic, failures = KeptFailures(take = 1))
-        assertSaid<Pair<KeptUiState.Content, VoiceSheet?>>(
-            { (state, sheet) ->
-                KeptContent(uiState = state, keptAtOnce = true, actions = KeptActions(), drawing = { null }, voiceSheet = sheet)
+    fun `what the sharing sheet said of an unanswered save the kept page does not repeat`() {
+        val unchecked = kept.copy(notice = ShareNotice.Unchecked, isNoticeSettled = true)
+        assertSaid<Behind<KeptUiState.Content>>(
+            {
+                PageWindow(isFocused = !it.hasSheet) {
+                    KeptContent(it.page, keptAtOnce = true, actions = KeptActions(), drawing = { null }, saidBySheet = it.saidBySheet)
+                }
             },
-            (lost to VoiceSheet.LISTENING) to emptyList(),
-            (lost to null) to listOf(str(R.string.moment_save_error_generic)),
+            Behind(kept, hasSheet = true) to emptyList(),
+            Behind(unchecked, hasSheet = true, saidBySheet = R.string.sharing_unchecked) to emptyList(),
+            Behind(unchecked) to emptyList(),
+            Behind(kept, hasSheet = true) to emptyList(),
+            // The sheet had other words for it.
+            Behind(unchecked, hasSheet = true, saidBySheet = R.string.sharing_error_person_gone) to emptyList(),
+            Behind(unchecked) to listOf(str(R.string.sharing_unchecked)),
+        )
+    }
+
+    @Test
+    fun `behind a sheet or a question home waits too`() {
+        val failed = CameraMomentUiState(errorRes = R.string.home_camera_upload_failed, canRetry = true)
+        assertSaid<Behind<CameraMomentUiState>>(
+            { (camera, hasSheet) ->
+                PageWindow(isFocused = !hasSheet) {
+                    HomeContent(
+                        state = HomeUiState(name = "Mo"),
+                        now = LocalDateTime.of(2026, 10, 31, 21, 0),
+                        monthSlot = { _, _, _ -> },
+                        onWeek = {},
+                        camera = camera,
+                    )
+                }
+            },
+            Behind(CameraMomentUiState(), hasSheet = true) to emptyList(),
+            Behind(failed, hasSheet = true) to emptyList(),
+            Behind(failed) to listOf(str(R.string.home_camera_upload_failed)),
+        )
+    }
+
+    /** It opens on a failure the page has said, has a question over it for the second, and says that one after. */
+    @Test
+    fun `the listening sheet says an upload that failed while it is open, and waits for its own question`() {
+        val failed = AttachedVoice.UploadState.FAILED
+        val going = AttachedVoice.UploadState.UPLOADING
+        val line = listOf(str(R.string.voice_upload_failed))
+        assertSaid<Behind<AttachedVoice.UploadState>>(
+            { (upload, hasQuestion) ->
+                PageWindow(isFocused = !hasQuestion) {
+                    VoiceListeningSheetContent(
+                        upload = upload,
+                        isLoading = false,
+                        isUnavailable = false,
+                        onDone = {},
+                        onRetry = {},
+                        onRemove = {},
+                    ) {}
+                }
+            },
+            Behind(failed) to emptyList(),
+            Behind(going) to listOf(str(R.string.voice_uploading)),
+            Behind(failed) to line,
+            Behind(going) to listOf(str(R.string.voice_uploading)),
+            Behind(failed, hasSheet = true) to emptyList(),
+            Behind(failed) to line,
         )
     }
 

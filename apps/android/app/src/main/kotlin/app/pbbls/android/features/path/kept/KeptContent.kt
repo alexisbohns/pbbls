@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.kept
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,8 +97,6 @@ import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
-import app.pbbls.android.features.path.voice.VoiceSheet
-import app.pbbls.android.features.path.voice.voiceFailure
 import kotlinx.coroutines.launch
 
 private val MIN_TARGET = 48.dp
@@ -120,8 +119,8 @@ internal fun KeptContent(
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     voiceBand: (@Composable (VoiceNote) -> Unit)? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
-    /** The voice's sheet over the page. */
-    voiceSheet: VoiceSheet? = null,
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
 ) {
     val content = uiState as? KeptUiState.Content
     val isCramped =
@@ -134,7 +133,7 @@ internal fun KeptContent(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KeptAnnounced(content, wayOut, voiceSheet)
+        KeptAnnounced(content, wayOut, saidBySheet)
         PebblesTopBar(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
@@ -179,17 +178,20 @@ internal fun KeptContent(
 private fun KeptAnnounced(
     content: KeptUiState.Content?,
     wayOut: KeptWayOut,
-    voiceSheet: VoiceSheet?,
+    @StringRes saidBySheet: Int?,
 ) {
     val failures = content?.failures ?: KeptFailures()
     AnnouncedFailures(
         failure(R.string.moment_save_error_generic.takeIf { content == null && wayOut != KeptWayOut.FREE }),
         failure(content?.fieldsErrorRes, failures.fields),
-        voiceFailure(content?.takeErrorRes, voiceSheet, failures.take),
-        content?.notice?.takeIf { content.isNoticeSettled }?.let { Failure(noticeText(it, content), failures.share + failures.reads) },
+        failure(content?.takeErrorRes, failures.take, saidOver = saidBySheet),
+        content?.notice?.takeIf { content.isNoticeSettled }?.let {
+            // The sharing sheet may have said the same sentence of the same save.
+            val isSaidOver = it == ShareNotice.Unchecked && saidBySheet == R.string.sharing_unchecked
+            Failure(noticeText(it, content), failures.share + failures.reads, isSaidOver)
+        },
         failure(content?.peopleErrorRes, failures.reads),
         isCovered = wayOut == KeptWayOut.ASKS,
-        isHeldBack = voiceSheet != null,
     )
 }
 

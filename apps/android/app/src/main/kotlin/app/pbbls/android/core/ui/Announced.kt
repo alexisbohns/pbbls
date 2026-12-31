@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -51,31 +52,34 @@ internal data class Failure(
 internal fun failure(
     @StringRes messageRes: Int?,
     times: Int = 0,
-): Failure? = messageRes?.let { Failure(stringResource(it), times) }
+    /** The line that a sheet over the page says by itself. */
+    @StringRes saidOver: Int? = null,
+): Failure? = messageRes?.let { Failure(stringResource(it), times, isSaidOver = it == saidOver) }
 
 /**
  * Says each failure of a page once, as it comes: TalkBack reads a live region that changes, not one that appears with its
  * text, so this one stands on the page from the start and the lines that show the failures carry none.
  *
+ * TalkBack hears nothing of a page behind a sheet or a question, which are windows of their own: what comes meanwhile is
+ * said once the page has the focus again.
+ *
  * @param failures one place for each thing that can fail, always the same; null while it has not.
  * @param isCovered something else says it, a question over the page: what comes meanwhile is not said here, nor after.
- * @param isHeldBack a sheet is over the page. TalkBack hears nothing of a page behind another window, so what comes
- *   meanwhile is said once the sheet is gone.
  */
 @Composable
 internal fun AnnouncedFailures(
     vararg failures: Failure?,
     isCovered: Boolean = false,
-    isHeldBack: Boolean = false,
 ) {
     val now = failures.toList()
+    val isHeard = LocalWindowInfo.current.isWindowFocused
     // Kept through a rotation and a page opened over this one: what was heard is not said again on the way back.
     var heard by rememberSaveable { mutableStateOf<List<String?>>(emptyList()) }
     var said by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(now, isCovered, isHeldBack) {
+    LaunchedEffect(now, isCovered, isHeard) {
         said = null
         val before = heard
-        if (isHeldBack && !isCovered) {
+        if (!isHeard && !isCovered) {
             heard = now.mapIndexed { place, it -> if (it == null || it.isSaidOver) it?.mark else before.getOrNull(place) }
             return@LaunchedEffect
         }

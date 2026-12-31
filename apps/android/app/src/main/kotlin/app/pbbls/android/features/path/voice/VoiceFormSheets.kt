@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,33 +40,22 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.data.voice.VoicePlayerState
-import app.pbbls.android.core.ui.Failure
-import app.pbbls.android.core.ui.failure
+import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.features.path.voice.machine.VoiceMachineHost
 
 private const val TAG = "voice-sheets"
-
-/** The voice's failure as its page announces it: the listening sheet over the page says the same one itself. */
-@Composable
-internal fun voiceFailure(
-    @StringRes messageRes: Int?,
-    sheet: VoiceSheet?,
-    times: Int = 0,
-): Failure? =
-    failure(messageRes, times)
-        ?.copy(isSaidOver = sheet == VoiceSheet.LISTENING && messageRes == VoiceBlock.FAILED.messageRes)
 
 /**
  * The sheets and questions of [controller], to compose once in a form's screen whether one is open or not: it also
  * asks for the microphone and tells the controller when the app comes and goes. A rotation is neither.
  *
- * @param onShown the sheet over the page, until it has slid away: TalkBack hears nothing of the page meanwhile.
+ * @param onSays the page's line for a failure that the sheet on screen says by itself, or null.
  */
 @Composable
 fun VoiceFormSheets(
     controller: VoiceFormController,
     hapticsOn: () -> Boolean,
-    onShown: (VoiceSheet?) -> Unit = {},
+    onSays: (Int?) -> Unit = {},
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
 
@@ -79,15 +67,13 @@ fun VoiceFormSheets(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResumed() }
 
     // The sheet on screen. It follows the controller's, but slides away before another takes its place.
-    val tellShown by rememberUpdatedState(onShown)
     var shown by remember(controller) { mutableStateOf(state.sheet) }
     if (shown == null) LaunchedEffect(state.sheet) { shown = state.sheet }
+    val says by rememberUpdatedState(onSays)
+    val hasFailed = shown == VoiceSheet.LISTENING && controller.listeningMachine.source.upload == AttachedVoice.UploadState.FAILED
+    LaunchedEffect(hasFailed) { says(VoiceBlock.FAILED.messageRes.takeIf { hasFailed }) }
     shown?.let { sheet ->
         key(sheet) {
-            DisposableEffect(Unit) {
-                tellShown(sheet)
-                onDispose { tellShown(null) }
-            }
             VoiceSheetWindow(
                 sheet = sheet,
                 controller = controller,

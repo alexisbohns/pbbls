@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.PageWindow
 import app.pbbls.android.testing.afterAnnouncement
 import app.pbbls.android.testing.announced
 import app.pbbls.android.testing.liveTexts
@@ -26,9 +27,9 @@ class AnnouncedFailuresTest {
     private var photo by mutableStateOf<Failure?>(null)
     private var save by mutableStateOf<Failure?>(null)
     private var isCovered by mutableStateOf(false)
-    private var isHeldBack by mutableStateOf(false)
+    private var isBehind by mutableStateOf(false)
 
-    private fun show() = compose.setContent { AnnouncedFailures(photo, save, isCovered = isCovered, isHeldBack = isHeldBack) }
+    private fun show() = compose.setContent { PageWindow(isFocused = !isBehind) { AnnouncedFailures(photo, save, isCovered = isCovered) } }
 
     @Test
     fun `a failure is said after the page is there, once`() {
@@ -102,30 +103,30 @@ class AnnouncedFailuresTest {
     }
 
     @Test
-    fun `what comes behind a sheet is said once the sheet is gone`() {
-        isHeldBack = true
+    fun `what comes behind another window is said once that window is gone`() {
+        isBehind = true
         show()
         compose.announced()
         photo = Failure("No photo.")
         assertEquals(emptyList<String>(), compose.announced())
-        isHeldBack = false
+        isBehind = false
         assertEquals(listOf("No photo."), compose.announced())
         compose.afterAnnouncement()
-        isHeldBack = true
+        isBehind = true
         compose.announced()
-        isHeldBack = false
+        isBehind = false
         assertEquals("heard once", emptyList<String>(), compose.announced())
     }
 
     @Test
     fun `what the sheet itself says is not said here, then or after`() {
-        isHeldBack = true
+        isBehind = true
         save = Failure("No voice.", isSaidOver = true)
         photo = Failure("No photo.")
         show()
         assertEquals(emptyList<String>(), compose.announced())
         save = Failure("No voice.")
-        isHeldBack = false
+        isBehind = false
         assertEquals(listOf("No photo."), compose.announced())
         compose.afterAnnouncement()
         save = Failure("No voice.", times = 1)
