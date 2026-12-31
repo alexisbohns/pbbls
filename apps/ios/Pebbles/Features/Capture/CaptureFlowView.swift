@@ -443,7 +443,8 @@ struct CaptureFlowView: View {
         let content = CompletingContent(
             description: model.draft.description,
             photoPath: SaveMomentPayload.snaps(for: snaps?.formSnap, userId: userId).first?.storagePath,
-            hasVoice: model.hasVoice)
+            hasVoice: model.hasVoice,
+            people: [])
         do {
             let momentId = try await MomentsService(client: supabase.client).saveMoment(payload)
             // The photo is the saved moment's now; a late pick must not touch it.

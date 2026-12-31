@@ -20,14 +20,8 @@ struct SoulsListView: View {
     @AppStorage(PeopleOnboardingState.storageKey) private var promptsDismissed = false
     @State private var prompts: PeoplePrompts?
     @State private var quickMoment = false
-    @State private var editing: EditTarget?
-
-    /// The pebble a prompt's "who?" opens, with its moment.
-    struct EditTarget: Identifiable {
-        let momentId: UUID
-        let pebble: MomentDetail.Pebble
-        var id: UUID { momentId }
-    }
+    /// The moment a prompt's "who?" asks about.
+    @State private var asking: MomentDetail?
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "profile.souls")
 
@@ -66,15 +60,21 @@ struct SoulsListView: View {
                     Task { await load() }
                 }, startsAtMomentPage: true)
             }
-            .sheet(item: $editing) { target in
-                EditPebbleSheet(momentId: target.momentId, pebble: target.pebble, scrollsToSouls: true,
-                                onSaved: {
-                                    revision.bump(from: .people)
-                                    Task {
-                                        await load()
-                                        await refs.refreshSouls()
-                                    }
-                                })
+            .sheet(item: $asking) { detail in
+                WhoWasThereSheet(detail: detail, onSaved: { _ in
+                    revision.bump(from: .people)
+                    Task {
+                        await load()
+                        await refs.refreshSouls()
+                    }
+                }, onUnsure: {
+                    // The write may have landed. "Who?" reads the moment again each time.
+                    revision.bump(from: .people)
+                    Task { await load() }
+                }, onGone: {
+                    revision.bump(from: .people)
+                    Task { await load() }
+                })
             }
             .confirmationDialog(
                 pendingDeletion.map { "Delete \($0.name)?" } ?? "",
@@ -181,7 +181,7 @@ struct SoulsListView: View {
             state: state,
             palette: { id in id.flatMap { palettes.palette(for: $0) } },
             onRecord: { quickMoment = true },
-            onWho: { prompt in Task { await openPebble(of: prompt) } },
+            onWho: { prompt in Task { await askWho(about: prompt) } },
             onNotNow: { promptsDismissed = true }
         )
     }
@@ -194,7 +194,7 @@ struct SoulsListView: View {
         do {
             let result: [SoulWithGlyph] = try await supabase.client
                 .from("souls")
-                .select("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)")
+                .select("id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)")
                 .order("name", ascending: true)
                 .execute()
                 .value
@@ -225,16 +225,10 @@ struct SoulsListView: View {
         }
     }
 
-    /// "Who?": the prompt's pebble opens for editing on its Souls section (D-plan-1).
-    private func openPebble(of prompt: PeoplePrompts.Prompt) async {
+    /// "Who?": the prompt's moment opens the chooser, and nothing else (F14).
+    private func askWho(about prompt: PeoplePrompts.Prompt) async {
         do {
-            let detail = try await MomentsService(client: supabase.client).moment(id: prompt.momentId)
-            if let pebble = detail.pebble {
-                editing = EditTarget(momentId: detail.id, pebble: pebble)
-            } else {
-                logger.error("prompt \(prompt.pebbleId, privacy: .public) has no pebble on \(detail.id, privacy: .public)")
-                promptError = String(localized: "people.prompt.openFailed")
-            }
+            asking = try await MomentsService(client: supabase.client).moment(id: prompt.momentId)
         } catch {
             guard !Task.isCancelled else { return }
             logger.error("moment(id:) for a prompt failed: \(error.localizedDescription, privacy: .private)")
@@ -270,5 +264,6 @@ struct SoulsListView: View {
             .environment(MomentsRevision())
             .environment(EmotionPaletteService(client: supabase.client))
             .environment(AchievementsService(client: supabase.client))
+            .environment(KarmaNotificationService())
     }
 }

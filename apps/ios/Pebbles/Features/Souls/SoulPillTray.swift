@@ -7,8 +7,12 @@ import SwiftUI
 struct SoulPillTray: View {
     let selected: [SoulWithGlyph]
     let label: SoulChooserModel.ButtonLabel
+    /// The choice is being written: the button spins.
+    var isBusy = false
     let onRemove: (UUID) -> Void
     let onConfirm: () -> Void
+    /// A person is being created: the choice is not complete yet.
+    var isConfirmDisabled = false
     /// Reference renders only: `ImageRenderer` draws neither ScrollView content nor TextFields.
     var scrolls = true
 
@@ -88,18 +92,35 @@ struct SoulPillTray: View {
         .accessibilityLabel(Text("Remove \(soul.name)"))
     }
 
-    @ViewBuilder
     private var button: some View {
+        confirmButton
+            .disabled(isConfirmDisabled)
+            .opacity(isConfirmDisabled ? 0.4 : 1)
+    }
+
+    @ViewBuilder
+    private var confirmButton: some View {
         switch label {
         case .done(let count):
-            Button(action: onConfirm) { Text("Done · \(count)") }
-                .buttonStyle(SoulTrayButtonStyle(outlined: false))
+            filled(Text("Done · \(count)"))
         case .doneEmpty:
-            Button(action: onConfirm) { Text("Done") }
-                .buttonStyle(SoulTrayButtonStyle(outlined: false))
+            filled(Text("Done"))
+        case .retry:
+            filled(Text("Retry"))
         case .skip:
             Button(action: onConfirm) { Text("Skip") }
                 .buttonStyle(SoulTrayButtonStyle(outlined: true))
+        }
+    }
+
+    private func filled(_ label: Text) -> some View {
+        Button(action: onConfirm) {
+            // Hidden, not removed: the button keeps its width while it spins.
+            label.opacity(isBusy ? 0 : 1)
+        }
+        .buttonStyle(SoulTrayButtonStyle(outlined: false))
+        .overlay {
+            if isBusy { ProgressView().tint(Color.pebbles.onPrimary) }
         }
     }
 }

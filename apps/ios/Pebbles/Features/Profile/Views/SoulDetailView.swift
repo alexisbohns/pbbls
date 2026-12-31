@@ -3,9 +3,9 @@ import os
 
 /// Pushed detail view for a single soul.
 ///
-/// - Compact header: 56pt glyph thumbnail + name + pebble count.
+/// - Compact header: 56pt glyph thumbnail + name + count of their moments.
 /// - Under it: which of the caller's connections this person is (F16).
-/// - Below the header: moments whose pebble carries this soul
+/// - Below the header: the moments this soul was at, with or without a pebble
 ///   (`MomentsService.moments(taggedWithSoul:)`).
 /// - Edit toolbar action presents `EditSoulSheet`. The sheet receives the
 ///   already-fetched `SoulWithGlyph` so its glyph row renders immediately
@@ -95,7 +95,7 @@ struct SoulDetailView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(soulWithGlyph.name)
                     .pebblesFont(.bodyLeadHand)
-                Text("^[\(moments.count) pebbles](inflect: true)")
+                Text("\(moments.count) moments")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -112,7 +112,7 @@ struct SoulDetailView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let loadError {
             ContentUnavailableView(
-                "Couldn't load pebbles",
+                "Couldn't load these moments",
                 systemImage: "exclamationmark.triangle",
                 description: Text(loadError)
             )
@@ -127,9 +127,9 @@ struct SoulDetailView: View {
                 }
                 if moments.isEmpty {
                     ContentUnavailableView {
-                        Label { Text("No pebbles yet") } icon: { PbblsGlyphView(.hourglassEnd, .hero) }
-                    } description: {
-                        Text("Pebbles you tag with this soul will appear here.")
+                        Label { Text("No moments with this soul yet.") } icon: {
+                            PbblsGlyphView(.hourglassEnd, .hero)
+                        }
                     }
                     .frame(maxHeight: .infinity)
                 } else {
@@ -198,8 +198,7 @@ struct SoulDetailView: View {
         if !quietly { self.isLoading = false }
     }
 
-    /// Either delete drops the row: the list only carries moments with a
-    /// pebble tagged here, so a reload after `delete_pebble` leaves it out.
+    /// Deleting the pebble keeps the row, bare: the people stay on the moment.
     private func delete(_ option: MomentDeleteOption, on target: MomentDeleteTarget) async {
         guard !isDeleting else { return }
         isDeleting = true

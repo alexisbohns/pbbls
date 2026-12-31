@@ -50,6 +50,11 @@ final class HeldCardModel {
     /// Set before the close a delete triggers, so that close never flies (E4).
     private(set) var leaving = false
 
+    /// The load generation at which the people were last put in doubt; nil when they are known.
+    private var doubtedAt: Int?
+    @ObservationIgnored private var isWritingPeople = false
+    @ObservationIgnored private var isReadingPeople = false
+
     @ObservationIgnored let momentId: UUID
     /// Only the latest load applies: a save's reload and a pebble delete's can
     /// run at once, and the slower fetch must not land last.
@@ -83,6 +88,7 @@ final class HeldCardModel {
             let fresh = try await fetch()
             guard !Task.isCancelled, generation == loadGeneration else { return }
             apply(fresh)
+            if let doubtedAt, generation > doubtedAt, !isWritingPeople { self.doubtedAt = nil }
             phase = .loaded
         } catch {
             guard !Task.isCancelled, generation == loadGeneration else { return }
@@ -134,6 +140,67 @@ final class HeldCardModel {
         if let loaded, loaded.completion != nil {
             self.loaded = Loaded(detail: loaded.detail, completion: nil)
         }
+    }
+
+    // MARK: Who was there
+
+    /// What a tap on "Who was there?" leads to.
+    enum Asking: Equatable {
+        /// The chooser opens, on this moment's people.
+        case ask(MomentDetail)
+        /// The people are in doubt and could not be read: it stays closed.
+        case unreadable
+        /// Another tap, or a newer load, is reading already.
+        case busy
+    }
+
+    /// The people on the page may be old: a write of them was sent and its answer
+    /// lost, or has yet to come. The chooser would show someone already taken off as
+    /// chosen, and close on it as a success.
+    var peopleInDoubt: Bool { doubtedAt != nil }
+
+    /// The people are being written: until `doubtPeople` or `peopleSaved` says how it
+    /// ended, no read settles who is there.
+    func peopleWriteStarted() {
+        isWritingPeople = true
+        doubtedAt = loadGeneration
+    }
+
+    /// The write is over and its answer unknown here. Only a load begun after this
+    /// ends the doubt: one under way may have read the moment before the write.
+    func doubtPeople() {
+        isWritingPeople = false
+        doubtedAt = loadGeneration
+    }
+
+    /// May the chooser open, and on whom. In doubt, the moment is read first.
+    func peopleToAsk(_ fetch: () async throws -> MomentDetail) async -> Asking {
+        guard !isReadingPeople else { return .busy }
+        if peopleInDoubt {
+            guard !isWritingPeople else { return .unreadable }
+            isReadingPeople = true
+            await load(fetch)
+            isReadingPeople = false
+        }
+        if !peopleInDoubt, let detail { return .ask(detail) }
+        return isLoading ? .busy : .unreadable
+    }
+
+    /// What the Complete flow is given: people in doubt are unknown to it, so its
+    /// strip only adds.
+    var completingContent: CompletingContent {
+        detail.map { CompletingContent(detail: $0, peopleInDoubt: peopleInDoubt) }
+            ?? CompletingContent(description: nil, photoPath: nil, hasVoice: false)
+    }
+
+    /// Who was there, as just written: the page says it at once, whatever the reload does.
+    func peopleSaved(_ people: [MomentDetail.SoulRef]) {
+        guard let loaded else { return }
+        var detail = loaded.detail
+        detail.souls = people.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        self.loaded = Loaded(detail: detail, completion: loaded.completion)
+        isWritingPeople = false
+        doubtedAt = nil
     }
 
     /// A save, a delete or a completion: the opener reloads its list, and the

@@ -5,7 +5,7 @@ import Testing
 @Suite("MomentsService pure helpers")
 struct MomentsServiceTests {
 
-    @Test("soul/collection lists keep only moments whose pebble is linked")
+    @Test("a collection list keeps only moments whose pebble is linked")
     func filtersByPebbleIds() throws {
         let all = try JSONDecoder().decode([MomentSummary].self, from: MomentFixtures.pathMoments)
         let legacyPebble = MomentFixtures.uuid("3eaf6c81-5074-4db1-82e9-4f5a6b7c8d9e")
@@ -14,6 +14,20 @@ struct MomentsServiceTests {
         // A moment id that is not a pebble id never matches.
         let byMomentId = MomentsService.moments(all, carrying: [all[0].id])
         #expect(byMomentId.isEmpty)
+    }
+
+    @Test("a person's list keeps their moments by moment id, bare ones included")
+    func filtersByMomentIds() throws {
+        let all = try JSONDecoder().decode([MomentSummary].self, from: MomentFixtures.pathMoments)
+        let kept = MomentsService.moments(all, among: [all[0].id, all[1].id])
+        #expect(kept.map(\.id) == [all[0].id, all[1].id])
+        #expect(kept[1].pebble == nil)
+        #expect(MomentsService.moments(all, among: []).isEmpty)
+    }
+
+    @Test("the opened page asks for who was there")
+    func detailColumnsAskForSouls() {
+        #expect(MomentsService.detailColumns.components(separatedBy: ", ").contains("souls"))
     }
 
     @Test("a JSON null resolver answer (or an empty body) is no glyph")

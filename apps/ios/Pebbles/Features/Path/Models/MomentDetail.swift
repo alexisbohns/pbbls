@@ -17,7 +17,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         }
     }
 
-    /// `v_moments_full.pebble.souls[]` is `{id, name}` only. The read page
+    /// `v_moments_full.souls[]` and its copy `pebble.souls[]` are `{id, name}` only. The read page
     /// takes each soul's glyph from `ReferenceDataService.souls` (A6).
     struct SoulRef: Identifiable, Decodable, Hashable {
         let id: UUID
@@ -92,6 +92,12 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     let updatedAt: Date
     let snaps: [Snap]
     let pebble: Pebble?
+    /// The view's `souls` as sent: nil when the payload has no such key.
+    /// `HeldCardModel.peopleSaved` replaces it with a set just written.
+    var souls: [SoulRef]?
+    /// Who was there, by name (F14). The moment's own list, even empty; the
+    /// pebble's copy stands in only for a payload without the key.
+    var people: [SoulRef] { souls ?? pebble?.souls ?? [] }
     /// Nil for no voice note, and for one this build cannot read: a malformed
     /// `voice` never fails the moment.
     let voice: VoiceNote?
@@ -111,7 +117,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, description, snaps, pebble, voice, audience
+        case id, name, description, snaps, pebble, souls, voice, audience
         case userId = "user_id"
         case happenedAt = "happened_at"
         case hiddenAt = "hidden_at"
@@ -134,6 +140,7 @@ struct MomentDetail: Identifiable, Decodable, Hashable {
         snaps = (try container.decodeIfPresent([Snap].self, forKey: .snaps) ?? [])
             .sorted { $0.sortOrder < $1.sortOrder }
         pebble = try container.decodeIfPresent(Pebble.self, forKey: .pebble)
+        souls = try container.decodeIfPresent([SoulRef].self, forKey: .souls)
         voice = try? container.decodeIfPresent(VoiceNote.self, forKey: .voice)
         seeded = nil
         sharing = try container.decodeIfPresent(String.self, forKey: .audience)

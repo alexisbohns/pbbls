@@ -22,7 +22,7 @@ struct SoulRoute: View {
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "tabs.soul-route")
 
     /// The column list `SoulsListView.load()` reads.
-    static let columns = "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)"
+    static let columns = "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)"
 
     /// The soul from the list's rows, else from reference data; nil when
     /// neither has it yet.

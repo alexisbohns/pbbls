@@ -27,13 +27,15 @@ struct HeldCardPrintStill: View {
                           bareBlocks: BareMomentBlocks(detail: bare, width: width, onComplete: {},
                                                        isCompleteDisabled: true, hasDraft: hasDraft,
                                                        voicePlayback: voicePlayback,
-                                                       sharing: HeldCardFixtures.sharing(bare))
+                                                       sharing: HeldCardFixtures.sharing(bare),
+                                                       people: HeldCardFixtures.people(bare))
                               .frame(width: width).frame(maxWidth: .infinity),
                           pebbleBlocks: pebbleBlocks(pebble).frame(width: width).frame(maxWidth: .infinity))
             } else {
                 BareMomentPage(detail: bare, object: object, width: width, onComplete: {}, hasDraft: hasDraft,
                                onAddWords: bare.description?.isEmpty == false ? nil : {},
-                               voicePlayback: voicePlayback, sharing: HeldCardFixtures.sharing(bare))
+                               voicePlayback: voicePlayback, sharing: HeldCardFixtures.sharing(bare),
+                               people: HeldCardFixtures.people(bare))
             }
         }
         .padding(.vertical, 24)
@@ -57,6 +59,7 @@ struct HeldCardPrintStill: View {
             MomentPageBlocks(
                 words: HeldCardFixtures.f4Sealed.description,
                 hasVoice: false, sharing: HeldCardFixtures.sharing(HeldCardFixtures.f4Sealed),
+                people: HeldCardFixtures.people(HeldCardFixtures.f4Sealed),
                 collections: pebble.collections,
                 collectionGlyphs: HeldCardFixtures.collectionGlyphs
             ) { EmptyView() }

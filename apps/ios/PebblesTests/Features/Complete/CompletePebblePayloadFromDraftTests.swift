@@ -28,7 +28,6 @@ struct CompletePebblePayloadFromDraftTests {
         #expect(payload.intensity == 3)
         #expect(payload.positiveness == -1)
         #expect(payload.domainIds == [domain, otherDomain])
-        #expect(payload.soulIds == [])
         #expect(payload.collectionIds == [])
     }
 
@@ -46,14 +45,14 @@ struct CompletePebblePayloadFromDraftTests {
         #expect(changed.domainIds == [domain, otherDomain])
     }
 
-    @Test("sanitizing drops souls and collections that no longer exist")
+    @Test("sanitizing drops a collection that no longer exists, and nobody")
     func sanitize() {
-        let kept = UUID(), gone = UUID(), collection = UUID()
+        let person = UUID(), collection = UUID()
         var draft = CompleteDraft()
-        draft.soulIds = [kept, gone]
+        draft.soulIds = [person]
         draft.collectionId = collection
-        let clean = draft.sanitized(known: .init(soulIds: [kept], collectionIds: []))
-        #expect(clean.soulIds == [kept])
+        let clean = draft.sanitized(known: .init(collectionIds: []))
+        #expect(clean.soulIds == [person])
         #expect(clean.collectionId == nil)
     }
 

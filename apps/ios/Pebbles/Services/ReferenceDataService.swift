@@ -27,11 +27,11 @@ final class ReferenceDataService {
     /// The collections' columns (#1145 D9): the glyph embedded as the souls
     /// query embeds a soul's, so the held card's band can draw it.
     nonisolated static let collectionsSelect = "id, name, glyph_id, glyphs(id, name, strokes, view_box)"
-    /// The souls' columns: the pebble count rides along because the record
+    /// The souls' columns: the count of their moments rides along because the record
     /// flow's souls step renders it from this cache — without it every soul
     /// decoded as 0 (Android's #563). Matches `SoulRoute.columns`.
     nonisolated static let soulsSelect =
-        "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:pebble_souls(count)"
+        "id, name, glyph_id, glyphs(id, name, strokes, view_box), pebbles_count:moment_souls(count)"
 
     private(set) var souls: [SoulWithGlyph] = []
     private(set) var collections: [PebbleCollection] = []
@@ -129,7 +129,9 @@ final class ReferenceDataService {
 
     /// Re-fetch souls only. Called from `SoulsListView` after create/edit/delete
     /// completes, so the pebble sheets see the new list on next open.
-    func refreshSouls() async {
+    /// False when the list could not be read: the cache then says nothing about who is gone.
+    @discardableResult
+    func refreshSouls() async -> Bool {
         let started = generation
         do {
             let rows: [SoulWithGlyph] = try await client
@@ -138,10 +140,12 @@ final class ReferenceDataService {
                 .order("name")
                 .execute()
                 .value
-            guard generation == started else { return }
+            guard generation == started else { return false }
             self.souls = rows
+            return true
         } catch {
             logger.error("souls refresh failed: \(error.localizedDescription, privacy: .private)")
+            return false
         }
     }
 

@@ -23,6 +23,20 @@ struct CompletionResult: Equatable {
 final class CompleteFlowModel {
 
     var draft = CompleteDraft()
+    private let people = MomentPeopleWriter()
+    /// The people a restored draft put on the strip.
+    private var offered: [UUID] = []
+    /// Everyone chosen or taken off here: a draft restored late does not undo it.
+    private var decided: Set<UUID> = []
+    /// The strip as the chooser showed it when it opened.
+    private var shownToChooser: [UUID]?
+    /// The waiting draft was read, or there was none. Until then nothing may be
+    /// written over it.
+    private(set) var hasRestored = false
+    /// Who the moment holds, as last read or written; nil until that is known.
+    var momentPeople: [UUID]? { people.start }
+    /// The last write of the people failed, perhaps only its answer.
+    var peopleUnsure: Bool { people.isUnsure }
     private(set) var step: CompleteStep = .valence
     private(set) var completed: CompletionResult?
     private(set) var isCompleting = false
@@ -119,7 +133,9 @@ final class CompleteFlowModel {
     }
 
     func toggleSoul(_ id: UUID) {
+        guard !isCompleting else { return }
         haptic(.selection)
+        decided.insert(id)
         if let index = draft.soulIds.firstIndex(of: id) {
             draft.soulIds.remove(at: index)
         } else {
@@ -127,17 +143,60 @@ final class CompleteFlowModel {
         }
     }
 
+    /// The chooser opens on the strip as it is now.
+    func willChooseSouls() { shownToChooser = draft.soulIds }
+
     /// The chooser owns the order and plays the tap haptic; the draft mirrors it.
+    /// Someone a late restore brought behind it stays: it never showed them.
     func setSouls(_ ids: [UUID]) {
-        guard ids != draft.soulIds else { return }
-        draft.soulIds = ids
+        guard !isCompleting else { return }
+        let shown = shownToChooser ?? draft.soulIds
+        shownToChooser = nil
+        decided.formUnion(Set(ids).symmetricDifference(shown))
+        let chosen = MomentPeople.merged(ids, adding: draft.soulIds.filter { !shown.contains($0) })
+        guard chosen != draft.soulIds else { return }
+        draft.soulIds = chosen
+    }
+
+    // MARK: Who was there
+
+    /// The strip starts from the moment's people, joined to those a restored
+    /// draft brings. Nil: the host does not know them, and the strip only adds.
+    func start(people known: [UUID]?) {
+        guard momentPeople == nil, let known else { return }
+        people.start(from: known)
+        draft.soulIds = MomentPeople.merged(known, adding: draft.soulIds)
+    }
+
+    /// Applies the strip's changes to who the moment has now, before the pebble is
+    /// made, and takes the set that results. When the moment cannot be read it
+    /// throws and nothing is written, so nobody is erased. False when nothing was
+    /// changed here.
+    @discardableResult
+    func savePeople(read: () async throws -> [UUID], write: ([UUID]) async throws -> Void) async throws -> Bool {
+        guard let written = try await people.write(draft.soulIds, offered: offered, read: read, send: write) else {
+            return false
+        }
+        draft.soulIds = written
+        return true
+    }
+
+    /// The server refused someone deleted meanwhile, and `known` is a fresh list:
+    /// whoever was added here and is not in it leaves the strip. The moment's own
+    /// people stay, since a list without them proves nothing.
+    func keepSouls(among known: [UUID]) {
+        draft.soulIds.removeAll { !known.contains($0) && momentPeople?.contains($0) != true }
     }
 
     // MARK: Autosave and restore (A3)
 
-    /// What the autosave writes: the draft as it stands. The valence step no
-    /// longer preselects (D7), so there is no seed to hold back.
-    var draftToAutosave: CompleteDraft { draft }
+    /// What the autosave writes: the answers, and of the people only those the
+    /// moment does not hold yet (F23). An untouched strip is not a draft.
+    var draftToAutosave: CompleteDraft {
+        var copy = draft
+        copy.soulIds.removeAll { momentPeople?.contains($0) == true }
+        return copy
+    }
 
     func firstGap() -> CompleteStep {
         for candidate in CompleteStep.counted where !hasAnswer(for: candidate) {
@@ -146,8 +205,22 @@ final class CompleteFlowModel {
         return .life
     }
 
-    func restore(_ saved: CompleteDraft, known: CompleteDraft.KnownIds) {
+    /// The waiting draft joins the flow, once. A flow still untouched takes it whole
+    /// and lands on its first gap. One already started, because the draft could not be
+    /// read before, keeps its answers and its step and takes only the draft's people,
+    /// except those chosen or taken off meanwhile: they belong to the moment, and are
+    /// never dropped unwritten. Nil: nothing was waiting.
+    func restore(_ saved: CompleteDraft?, known: CompleteDraft.KnownIds) {
+        guard !hasRestored else { return }
+        hasRestored = true
+        guard let saved else { return }
+        offered = saved.soulIds
+        guard draftToAutosave.isEmpty, step == .valence, decided.isEmpty else {
+            draft.soulIds = MomentPeople.merged(draft.soulIds, adding: offered.filter { !decided.contains($0) })
+            return
+        }
         draft = saved.sanitized(known: known)
+        draft.soulIds = MomentPeople.merged(momentPeople ?? [], adding: draft.soulIds)
         step = firstGap()
     }
 

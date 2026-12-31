@@ -11,8 +11,23 @@ struct SharingLine {
     var onTap: (() -> Void)?
 }
 
+/// Who was there, as the opened page's row says it (F14).
+struct WhoWasThereLine {
+    /// "Léa and Tom"; nil when nobody is noted, and the row asks.
+    let names: String?
+    /// Opens the choice; nil while the page cannot (a seed, the print).
+    var onTap: (() -> Void)?
+
+    init(people: [MomentDetail.SoulRef], locale: Locale = SpineStrings.appLocale, onTap: (() -> Void)? = nil) {
+        // Someone noted elsewhere may have no name here until the moment reloads.
+        let known = people.map(\.name).filter { !$0.isEmpty }
+        names = known.isEmpty ? nil : known.formatted(.list(type: .and).locale(locale))
+        self.onTap = onTap
+    }
+}
+
 /// What the opened page prints below the card, at the card's width on the page
-/// ground, no container: the note, who can see the moment, the voice and a
+/// ground, no container: the note, who can see the moment, who was there, the voice and a
 /// pebble's collections, in `PageBlocks.shown` order with a hairline between
 /// neighbours, never before the first or after the last. VoiceOver reads them
 /// top to bottom. The date is the header's.
@@ -20,6 +35,8 @@ struct MomentPageBlocks<Voice: View>: View {
     let words: String?
     /// Nil until the moment's sharing is known.
     let sharing: SharingLine?
+    /// Nil until who was there is known.
+    let people: WhoWasThereLine?
     /// The blocks to print, from `PageBlocks.shown`: the one source of what is drawn.
     private let blocks: [PageBlock]
     /// A pebble's collections; empty on a bare moment's page.
@@ -28,15 +45,17 @@ struct MomentPageBlocks<Voice: View>: View {
     private let voice: Voice?
 
     /// `voice` is drawn only when `hasVoice`; otherwise it is not called.
-    init(words: String?, hasVoice: Bool, sharing: SharingLine?, collections: [MomentDetail.CollectionRef] = [],
-         collectionGlyphs: [UUID: Glyph] = [:], @ViewBuilder voice: () -> Voice?) {
+    init(words: String?, hasVoice: Bool, sharing: SharingLine?, people: WhoWasThereLine?,
+         collections: [MomentDetail.CollectionRef] = [], collectionGlyphs: [UUID: Glyph] = [:],
+         @ViewBuilder voice: () -> Voice?) {
         self.words = words
         self.sharing = sharing
+        self.people = people
         self.collections = collections
         self.collectionGlyphs = collectionGlyphs
         self.voice = hasVoice ? voice() : nil
         blocks = PageBlocks.shown(words: words, hasVoice: hasVoice, hasSharing: sharing != nil,
-                                  hasCollections: !collections.isEmpty)
+                                  hasPeople: people != nil, hasCollections: !collections.isEmpty)
     }
 
     var body: some View {
@@ -61,6 +80,7 @@ struct MomentPageBlocks<Voice: View>: View {
     private func content(of block: PageBlock) -> some View {
         switch block {
         case .sharing: sharingRow
+        case .people: peopleRow
         case .note: note
         case .voice: voiceBlock
         case .collections: collectionsLine
@@ -107,10 +127,34 @@ struct MomentPageBlocks<Voice: View>: View {
         }
     }
 
+    @ViewBuilder
+    private var peopleRow: some View {
+        if let people {
+            let names = people.names.map { Text(verbatim: $0) }
+            Button { people.onTap?() } label: {
+                rowLabel(.people, names ?? Text("Who was there?"))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(people.names.map { Text("Who was there: \($0)") } ?? Text("Who was there?"))
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(people.onTap != nil)
+        }
+    }
+
     private func sharingLabel(_ sharing: SharingLine) -> some View {
+        rowLabel(sharing.level.glyph, Text(verbatim: sharing.label))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Who can see it"))
+            .accessibilityValue(sharing.photoStaysPrivate
+                                ? Text(verbatim: sharing.label + ". ") + Text("The photo stays private.")
+                                : Text(verbatim: sharing.label))
+    }
+
+    /// One line that opens a sheet: its glyph, what it says, a chevron.
+    private func rowLabel(_ glyph: PbblsGlyph, _ text: Text) -> some View {
         HStack(spacing: 8) {
-            PbblsGlyphView(sharing.level.glyph, size: 18)
-            Text(verbatim: sharing.label)
+            PbblsGlyphView(glyph, size: 18)
+            text
                 .spineType(.cardFooterGrade)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -122,10 +166,5 @@ struct MomentPageBlocks<Voice: View>: View {
         .padding(.horizontal, CardLayout.footerPaddingH)
         .padding(.vertical, CardLayout.footerPaddingV)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Who can see it"))
-        .accessibilityValue(sharing.photoStaysPrivate
-                            ? Text(verbatim: sharing.label + ". ") + Text("The photo stays private.")
-                            : Text(verbatim: sharing.label))
     }
 }

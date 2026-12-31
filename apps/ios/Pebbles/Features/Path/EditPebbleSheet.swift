@@ -2,8 +2,9 @@ import SwiftUI
 import os
 
 /// Edit pebble (R5): the caller's pebble on a moment — emotion, domain,
-/// valence, souls, collection — saved through `complete_pebble`
-/// only. The moment's fields edit in `EditMomentSheet`.
+/// valence, collection — saved through `complete_pebble`
+/// only. The moment's fields edit in `EditMomentSheet`, and who was
+/// there on the opened page (`WhoWasThereSheet`).
 ///
 /// On success it shows what the edit earned (A4: karma after − before, capsule
 /// with `pebbleEnriched`), then runs `check_achievements` once.
@@ -11,8 +12,6 @@ struct EditPebbleSheet: View {
     let momentId: UUID
     let pebble: MomentDetail.Pebble
     let onSaved: () -> Void
-    /// D-plan-1: open on the Souls section (the People tab's "who?").
-    let scrollsToSouls: Bool
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
@@ -26,11 +25,9 @@ struct EditPebbleSheet: View {
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "edit-pebble")
 
-    init(momentId: UUID, pebble: MomentDetail.Pebble, scrollsToSouls: Bool = false,
-         onSaved: @escaping () -> Void) {
+    init(momentId: UUID, pebble: MomentDetail.Pebble, onSaved: @escaping () -> Void) {
         self.momentId = momentId
         self.pebble = pebble
-        self.scrollsToSouls = scrollsToSouls
         self.onSaved = onSaved
         self._draft = State(initialValue: CompleteDraft(from: pebble))
     }
@@ -40,10 +37,8 @@ struct EditPebbleSheet: View {
             PebbleFormView(
                 draft: $draft,
                 domains: refs.domains,
-                souls: refs.souls,
                 collections: refs.collections,
-                saveError: saveError,
-                scrollsToSouls: scrollsToSouls
+                saveError: saveError
             )
             .disabled(isSaving)
             .pebblesToolbarTitle("Edit pebble")

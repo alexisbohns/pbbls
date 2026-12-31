@@ -1,18 +1,18 @@
 import Foundation
 
-/// A soul together with its joined glyph and the live count of pebbles
-/// linked to it. Decoded from a single PostgREST request:
+/// A soul together with its joined glyph and the live count of the
+/// moments it was at, pebble or not. Decoded from a single PostgREST request:
 ///
 ///     supabase.from("souls")
 ///         .select("""
 ///             id, name, glyph_id,
 ///             glyphs(id, name, strokes, view_box),
-///             pebbles_count:pebble_souls(count)
+///             pebbles_count:moment_souls(count)
 ///         """)
 ///
 /// PostgREST nests the joined glyph row under the relation name (`glyphs`)
 /// and returns the aggregate as a single-element array of `{count: Int}`
-/// objects (e.g. `[{ "count": 12 }]`). A soul with zero linked pebbles is
+/// objects (e.g. `[{ "count": 12 }]`). A soul with zero moments is
 /// expected to come back as `[{ "count": 0 }]`; an empty array is treated
 /// as 0 defensively.
 struct SoulWithGlyph: Identifiable, Decodable, Hashable {

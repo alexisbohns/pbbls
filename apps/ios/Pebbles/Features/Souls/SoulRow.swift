@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One A–Z row (souls spec S1–S2): the drawing, the name in regular type, the
-/// pebble count, then a plus or a tick. In browse mode the trailing control is
+/// count of their moments, then a plus or a tick. In browse mode the trailing control is
 /// a chevron and the row opens the person.
 struct SoulRow: View {
     enum Trailing { case plus, tick, chevron }
@@ -37,7 +37,7 @@ struct SoulRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: soul.name))
-        .accessibilityValue(Text("\(soul.pebblesCount) pebbles"))
+        .accessibilityValue(Text("\(soul.pebblesCount) moments"))
         .accessibilityAddTraits(trailing == .tick ? [.isButton, .isSelected] : [.isButton])
     }
 

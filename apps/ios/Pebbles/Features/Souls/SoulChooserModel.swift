@@ -28,6 +28,8 @@ final class SoulChooserModel {
         case done(Int)
         case doneEmpty
         case skip
+        /// The last Done failed and the choice is still here.
+        case retry
     }
 
     /// Two rows of four.
@@ -46,10 +48,30 @@ final class SoulChooserModel {
         self.selection = selection
     }
 
+    // MARK: Confirming
+
+    /// A person is being created: they join the selection when the server has them.
+    private(set) var isAdding = false
+
+    /// False while another create runs.
+    func beginAdding() -> Bool {
+        guard !isAdding else { return false }
+        isAdding = true
+        return true
+    }
+
+    func endAdding() { isAdding = false }
+
+    /// Done, unless a person is still being created: they would be left out.
+    func confirm(_ host: () -> Void) {
+        guard !isAdding else { return }
+        host()
+    }
+
     // MARK: Ranking and grouping (S1)
 
     /// The most-tagged people: count descending, name ascending, at most eight,
-    /// nobody with zero pebbles. The Life screen's strip takes the first four.
+    /// nobody with zero moments. The Life screen's strip takes the first four.
     var usual: [SoulWithGlyph] { Self.usual(from: souls) }
 
     static func usual(from souls: [SoulWithGlyph]) -> [SoulWithGlyph] {
@@ -141,12 +163,18 @@ final class SoulChooserModel {
 
     // MARK: Souls lifecycle
 
-    /// A fresh fetch (reference data refreshed behind the sheet). A chosen soul
-    /// that is gone is dropped, which costs a pill, not a `soul_not_owned`.
+    /// A fresh fetch (reference data refreshed behind the sheet). It takes nobody
+    /// off: the list may be older than someone just created here or noted on
+    /// another device. Whoever is chosen keeps their pill.
     func replaceSouls(_ souls: [SoulWithGlyph]) {
-        self.souls = souls
         let known = Set(souls.map(\.id))
-        selection = selection.filter { known.contains($0) }
+        self.souls = souls + self.souls.filter { selection.contains($0.id) && !known.contains($0.id) }
+    }
+
+    /// People proved gone: they leave the list and the choice.
+    func drop(_ gone: Set<UUID>) {
+        souls.removeAll { gone.contains($0.id) }
+        selection.removeAll(where: gone.contains)
     }
 
     /// The inline create (S4): the new soul joins the list, arrives chosen in a

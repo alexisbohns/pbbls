@@ -18,6 +18,21 @@ struct SoulChooserModelTests {
 
     private func names(_ souls: [SoulWithGlyph]) -> [String] { souls.map(\.name) }
 
+    @Test("Done waits for a person being created, then takes them along")
+    func confirmDuringAnAdd() {
+        let ana = soul("Ana", 1), tom = soul("Tom", 0)
+        let model = SoulChooserModel(mode: .pick(allowsSkip: false), souls: [ana], selection: [ana.id])
+        var confirmed: [[UUID]] = []
+        #expect(model.beginAdding())
+        #expect(!model.beginAdding(), "one create at a time")
+        model.confirm { confirmed.append(model.selection) }
+        #expect(confirmed.isEmpty)
+        model.didCreate(tom)
+        model.endAdding()
+        model.confirm { confirmed.append(model.selection) }
+        #expect(confirmed == [[ana.id, tom.id]])
+    }
+
     @Test("usual = count desc then name asc, capped at eight, zero counts excluded")
     func usual() {
         let souls = [soul("Zoé", 3), soul("Adèle", 3), soul("Ben", 0), soul("Camille", 29),
@@ -108,12 +123,33 @@ struct SoulChooserModelTests {
         #expect(browse.selection.isEmpty)
     }
 
-    @Test("replacing the souls keeps a selection that still exists and drops one that does not")
+    @Test("a list without someone chosen takes nobody off: not a known pill, not a person this phone never saw")
     func replaceSouls() {
+        let a = soul("Ana", 1), b = soul("Ben", 1), c = soul("Cléo", 1), elsewhere = UUID()
+        let model = SoulChooserModel(mode: .pick(allowsSkip: true), souls: [a, b, c],
+                                     selection: [a.id, b.id, elsewhere])
+        model.replaceSouls([a])
+        #expect(model.selection == [a.id, b.id, elsewhere])
+        #expect(model.souls.map(\.id) == [a.id, b.id], "Ben keeps his pill, Cléo was not chosen")
+    }
+
+    @Test("someone proved gone leaves the choice and the list")
+    func dropGone() {
         let a = soul("Ana", 1), b = soul("Ben", 1)
         let model = SoulChooserModel(mode: .pick(allowsSkip: true), souls: [a, b], selection: [a.id, b.id])
-        model.replaceSouls([a])
+        model.drop([b.id])
         #expect(model.selection == [a.id])
+        #expect(model.souls.map(\.id) == [a.id])
+    }
+
+    @Test("the opening refresh landing after an inline create keeps the new person chosen")
+    func oldRefreshAfterACreate() {
+        let a = soul("Ana", 1), tom = soul("Tom", 0)
+        let model = SoulChooserModel(mode: .pick(allowsSkip: false), souls: [a], selection: [a.id])
+        model.didCreate(tom)
+        model.replaceSouls([a])
+        #expect(model.selection == [a.id, tom.id])
+        #expect(model.souls.map(\.id) == [a.id, tom.id])
     }
 
     @Test("didCreate is idempotent, also after replaceSouls already carries the soul")

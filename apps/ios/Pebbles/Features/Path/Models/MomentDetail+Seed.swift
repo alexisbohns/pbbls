@@ -27,6 +27,8 @@ extension MomentDetail {
         updatedAt = seed.createdAt
         snaps = seed.firstSnapPath.map { [Snap(id: seed.id, storagePath: $0, sortOrder: 0)] } ?? []
         self.pebble = pebble
+        // The Path carries the pebble's copy only: a bare seed does not know who was there.
+        souls = nil
         voice = nil
         // A secret pebble's moment is Only me for certain, so its row is there
         // from the first frame; the other grades wait for the load.

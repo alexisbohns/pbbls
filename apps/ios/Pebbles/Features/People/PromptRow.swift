@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One prompted pebble (spec §2, D-plan-2): the Spine's contents row — day,
 /// seal, name by intensity — with the "who?" affordance where the time would
-/// be. The whole row is one button that opens the pebble on its Souls section;
+/// be. The whole row is one button that asks who was there;
 /// Android copies the same row. A rule above; a rule below on the last row.
 struct PromptRow: View {
     let prompt: PeoplePrompts.Prompt
