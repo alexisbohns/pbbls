@@ -50,6 +50,9 @@ final class KeptModel: Identifiable {
 
     private var isRecording = false
     private var foundGone = false
+    /// A Done stayed on a failed save, and nothing was typed since.
+    @ObservationIgnored private var hasStayed = false
+    private var isAsking = false
     private let card: HeldCardModel
     private let seed: MomentDetail
     private let pendings: PendingShares
@@ -119,8 +122,10 @@ final class KeptModel: Identifiable {
     }
 
     func edit(name: String? = nil, words: String? = nil, happenedAt: Date? = nil) {
+        let before = fields.draft
         fields.edited(name: name ?? fields.draft.name, words: words ?? fields.draft.words,
                       happenedAt: happenedAt ?? fields.draft.happenedAt)
+        if fields.draft != before { hasStayed = false }
         followFields()
     }
 
@@ -187,13 +192,31 @@ final class KeptModel: Identifiable {
         if way == .done || way == .pebble {
             guard await voiceIsSettled() else { return nil }
         }
-        guard await fields.flush(), !isGone else { return nil }
+        guard await fields.flush(), !isGone else {
+            if way == .done {
+                isAsking = hasStayed
+                hasStayed = true
+            }
+            return nil
+        }
         switch way {
         case .done: return .close
         case .sharing: return .sharing(moment.showing(sharing, fields.draft))
         case .people: return await askPeople()
         case .pebble: return await askPebble()
         }
+    }
+
+    /// The save failed at two Dones in a row: nobody is held on the page offline.
+    /// Not once a save got through, nor for a moment that is gone.
+    var asksToLeave: Bool { isAsking && fields.failure != nil && !isGone }
+
+    func keepEditing() { isAsking = false }
+
+    /// Gives up what could not be saved, and nothing else: the moment stays kept.
+    func leave() {
+        isAsking = false
+        fields.giveUp()
     }
 
     private func voiceIsSettled() async -> Bool {

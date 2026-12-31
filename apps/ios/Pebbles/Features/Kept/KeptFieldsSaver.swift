@@ -59,6 +59,12 @@ final class KeptFieldsSaver {
         return await task.value
     }
 
+    /// The page is left without its last text: nothing sends it any more.
+    func giveUp() {
+        unsaved = nil
+        failure = nil
+    }
+
     private func run() async -> Bool {
         defer {
             running = nil

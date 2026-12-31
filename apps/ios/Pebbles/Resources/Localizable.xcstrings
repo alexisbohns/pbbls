@@ -1486,6 +1486,23 @@
         }
       }
     },
+    "Leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
+          }
+        }
+      }
+    },
     "Lift" : {
       "localizations" : {
         "en" : {
@@ -3630,6 +3647,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce que l'on garde, où, et combien de temps."
+          }
+        }
+      }
+    },
+    "What you wrote on %lld moments isn’t saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you wrote on one moment isn’t saved."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What you wrote on %lld moments isn’t saved."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce que tu as écrit sur un moment n’est pas enregistré."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ce que tu as écrit sur %lld moments n’est pas enregistré."
+                }
+              }
+            }
           }
         }
       }

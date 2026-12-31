@@ -65,6 +65,7 @@ struct ThemeLiteralsTests {
     static let allowlist: [String: (count: Int, reason: String)] = [
         "Features/Connections/InviteSheet.swift": (1, "QR quiet zone must be white for scanners"),
         "Features/Capture/CaptureFlowView.swift": (1, "role: .destructive in a system dialog"),
+        "Features/Kept/KeptPage.swift": (1, "role: .destructive in a system dialog"),
         "Features/Path/MomentDeleteDialog.swift": (1, "role: .destructive in a system dialog"),
         "Features/Account/AccountDeletion.swift": (1, "role: .destructive in a system dialog"),
         "Features/Profile/Lists/SoulsListView.swift": (1, "role: .destructive in a system dialog"),

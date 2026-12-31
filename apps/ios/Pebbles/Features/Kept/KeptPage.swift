@@ -82,6 +82,16 @@ struct KeptPage: View {
                isPresented: Binding(get: { model.isGone && !isCovered }, set: { _ in })) {
             Button("OK", action: onDone)
         }
+        .alert("What you wrote on \(1) moments isn’t saved.",
+               isPresented: Binding(get: { model.asksToLeave && !isCovered },
+                                    set: { if !$0 { model.keepEditing() } })) {
+            Button("Leave", role: .destructive) {
+                model.leave()
+                isLeaving = true
+                onDone()
+            }
+            Button("Keep editing", role: .cancel) { model.keepEditing() }
+        }
     }
 
     private var page: some View {

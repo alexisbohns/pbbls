@@ -123,6 +123,112 @@ struct KeptModelTests: KeepFixtures {
         #expect(rig.server.moments.first?.payload.description == "Cold.")
     }
 
+    /// A page whose text, or date, cannot be saved: nothing gets through.
+    private func offline(date: Bool = false) async throws -> Rig {
+        let rig = try await photoPage()
+        rig.server.faults = Array(repeating: .neverArrived, count: 9)
+        if date { rig.model.edit(happenedAt: when.addingTimeInterval(-3_600)) } else { rig.model.edit(words: "Cold.") }
+        return rig
+    }
+
+    @Test("offline: the first Done stays and says why, the next one asks, and Leave gives up that text only",
+          arguments: [false, true])
+    func leavesOffline(date: Bool) async throws {
+        let rig = try await offline(date: date)
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.model.fields.failure != nil && !rig.model.asksToLeave)
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.server.saves.count == 2, "the second one tries again before it asks")
+        #expect(rig.model.asksToLeave)
+        rig.model.leave()
+        #expect(!rig.model.asksToLeave)
+        // The page closing, or the app leaving the screen, sends nothing more.
+        await rig.model.leftScreen()
+        #expect(rig.server.saves.count == 2 && rig.server.moments.count == 1)
+    }
+
+    @Test("the question reads as on the web, at one", arguments: [
+        ("en", "What you wrote on one moment isn’t saved.", "Leave", "Keep editing"),
+        ("fr", "Ce que tu as écrit sur un moment n’est pas enregistré.", "Quitter", "Continuer à modifier")
+    ])
+    func leaveWords(locale: String, question: String, leave: String, keep: String) {
+        let words: [LocalizedStringResource] = ["What you wrote on \(1) moments isn’t saved.", "Leave", "Keep editing"]
+        let read = words.map { word in
+            var word = word
+            word.locale = Locale(identifier: locale)
+            return String(localized: word)
+        }
+        #expect(read == [question, leave, keep])
+    }
+
+    @Test("Keep editing keeps the text; typing again starts over")
+    func keepsEditing() async throws {
+        let rig = try await offline()
+        _ = await rig.model.go(.done)
+        _ = await rig.model.go(.done)
+        rig.model.keepEditing()
+        #expect(!rig.model.asksToLeave && rig.model.fields.draft.words == "Cold.")
+        _ = await rig.model.go(.done)
+        #expect(rig.model.asksToLeave, "nothing typed since: it asks again")
+        rig.model.keepEditing()
+        rig.model.edit(words: "Cold. Clear.")
+        #expect(await rig.model.go(.done) == nil)
+        #expect(!rig.model.asksToLeave)
+        rig.server.faults = []
+        #expect(await rig.model.go(.done) == .close)
+        #expect(rig.server.moments.first?.payload.description == "Cold. Clear.")
+    }
+
+    @Test("a door that stayed is not a Done, and a save that gets through takes the question away")
+    func onlyDoneAsks() async throws {
+        let rig = try await offline()
+        for way in [KeptModel.Way.people, .pebble, .sharing] { #expect(await rig.model.go(way) == nil) }
+        #expect(await rig.model.go(.done) == nil)
+        #expect(!rig.model.asksToLeave)
+        _ = await rig.model.go(.done)
+        #expect(rig.model.asksToLeave)
+        rig.server.faults = []
+        await rig.model.leftScreen()
+        #expect(!rig.model.asksToLeave)
+        #expect(await rig.model.go(.done) == .close)
+    }
+
+    @Test("a voice that failed holds the page by itself; removed, offline, the text's rule applies")
+    func voiceThenText() async throws {
+        let rig = try await offline()
+        rig.server.readsFail = true
+        await rig.model.add(try rig.recording())
+        for _ in 1...3 { #expect(await rig.model.go(.done) == nil) }
+        #expect(!rig.model.asksToLeave)
+        await rig.model.discardVoice()
+        #expect(await rig.model.go(.done) == nil)
+        #expect(!rig.model.asksToLeave)
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.model.asksToLeave)
+    }
+
+    @Test("back from the pebble or a sheet, while the moment is read again, the same rule holds")
+    func leavesWhileReading() async throws {
+        let rig = try await offline()
+        var asked = false
+        rig.server.beforeAnswer = {
+            _ = await rig.model.go(.done)
+            _ = await rig.model.go(.done)
+            asked = rig.model.asksToLeave
+        }
+        await rig.model.read()
+        #expect(asked && rig.model.asksToLeave)
+    }
+
+    @Test("deleted elsewhere: the page says so, and asks nothing")
+    func goneAsksNothing() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(words: "Cold.")
+        rig.server.delete(rig.id)
+        for _ in 1...2 { _ = await rig.model.go(.done) }
+        #expect(rig.model.isGone && !rig.model.asksToLeave)
+    }
+
     @Test("two quick taps do one thing")
     func twoTaps() async throws {
         let rig = try await photoPage()
