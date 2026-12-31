@@ -14,6 +14,7 @@ import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
+import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeProfileService
@@ -22,6 +23,7 @@ import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.recordEffects
 import app.pbbls.android.testing.testSession
@@ -75,6 +77,7 @@ class EditMomentPhotoSwapTest {
                 karma = KarmaNotificationService(CoroutineScope(Job())),
                 voices = voices.controllers,
                 audiences = AudienceKnowledge(),
+                connectionsService = FakeConnectionsService(listOf(connection("lea", "Léa"), connection("tom", "Tom"))),
             )
     }
 
@@ -227,6 +230,134 @@ class EditMomentPhotoSwapTest {
             assertTrue(EditMomentEffect.Saved in effects.values)
             assertEquals(1, h.writes.saved.size)
             assertEquals(1, h.writes.audiences.size)
+        }
+
+    // ---- Only those the question named ----
+
+    private fun people(
+        vararg ids: String,
+        photosShared: Boolean = false,
+    ) = MomentSharing.of(MomentAudience.PEOPLE, ids.toSet(), photosShared)
+
+    private val Harness.content get() = viewModel.uiState.value as EditMomentUiState.Content
+
+    /** The question named [named] and was answered Yes; by the save the moment is seen by [now]. */
+    private fun TestScope.savedWhenSeenBy(
+        named: MomentSharing,
+        now: MomentSharing,
+    ): Harness {
+        val h = Harness()
+        h.profiles.usualPhotoAnswer = true
+        assertEquals("the question names them", named, swapShared(h, named).audience)
+        h.seenBy(now)
+        h.viewModel.save()
+        advanceUntilIdle()
+        assertEquals(1, h.writes.saved.size)
+        return h
+    }
+
+    private fun Harness.seenBy(sharing: MomentSharing) {
+        read.moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = sharing))
+    }
+
+    @Test
+    fun `the photo goes to those who still see the moment, when nobody was added`() =
+        runTest {
+            val h = savedWhenSeenBy(named = people("lea", "tom"), now = people("tom"))
+            assertEquals(listOf("moment-1" to people("tom", photosShared = true)), h.writes.audiences)
+            assertFalse(h.content.asksPhotoAgain)
+        }
+
+    @Test
+    fun `anyone more, or a wider level, and the photo stays private until the question is answered for them`() =
+        runTest {
+            val cases =
+                listOf(
+                    people("lea") to people("lea", "tom"),
+                    // As many people, and not the same.
+                    people("lea") to people("tom"),
+                    people("lea") to MomentSharing.of(MomentAudience.CONNECTIONS),
+                    MomentSharing.of(MomentAudience.CONNECTIONS) to MomentSharing.of(MomentAudience.PUBLIC),
+                )
+            for ((named, now) in cases) {
+                val h = savedWhenSeenBy(named, now)
+                val effects = recordEffects(h.viewModel.effects)
+                assertTrue("$now", h.writes.audiences.isEmpty())
+                assertTrue("$now", h.content.asksPhotoAgain)
+                assertEquals("the question names them", now, h.content.audience)
+                assertTrue("the form is held", h.content.isSaving)
+                h.viewModel.answerPhotoAgain(true)
+                advanceUntilIdle()
+                effects.stop()
+                assertEquals(
+                    now.connectionIds,
+                    h.writes.audiences
+                        .single()
+                        .second.connectionIds,
+                )
+                assertTrue(
+                    h.writes.audiences
+                        .single()
+                        .second.photosShared,
+                )
+                assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Saved), effects.values)
+            }
+        }
+
+    @Test
+    fun `No to the question asked again leaves, with the photo private`() =
+        runTest {
+            val h = savedWhenSeenBy(named = people("lea"), now = people("lea", "tom"))
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.answerPhotoAgain(false)
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Saved), effects.values)
+            assertTrue(h.writes.audiences.isEmpty())
+            assertTrue(h.profiles.setUsualPhotoAnswerCalls.isEmpty())
+        }
+
+    @Test
+    fun `when nobody can say who sees the moment nothing is shared, and Try again obeys the same rule`() =
+        runTest {
+            val h = Harness()
+            h.profiles.usualPhotoAnswer = true
+            swapShared(h, people("lea"))
+            h.read.failMoment = IOException("offline")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertTrue(h.writes.audiences.isEmpty())
+            assertTrue(h.content.photoShareFailed)
+
+            h.read.failMoment = null
+            h.seenBy(people("lea", "tom"))
+            h.viewModel.retryPhotoShare()
+            advanceUntilIdle()
+            assertTrue(h.writes.audiences.isEmpty())
+            assertFalse(h.content.photoShareFailed)
+            assertTrue(h.content.asksPhotoAgain)
+            // And again, if it grew meanwhile.
+            h.seenBy(MomentSharing.of(MomentAudience.PUBLIC))
+            h.viewModel.answerPhotoAgain(true)
+            advanceUntilIdle()
+            assertTrue(h.writes.audiences.isEmpty())
+            assertEquals(MomentAudience.PUBLIC, h.content.audience?.level)
+        }
+
+    @Test
+    fun `Not now always leaves`() =
+        runTest {
+            val h = Harness()
+            h.profiles.usualPhotoAnswer = true
+            swapShared(h, people("lea"))
+            h.read.failMoment = IOException("offline")
+            h.viewModel.save()
+            advanceUntilIdle()
+            val effects = recordEffects(h.viewModel.effects)
+            h.viewModel.skipPhotoShare()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals(listOf<EditMomentEffect>(EditMomentEffect.Saved), effects.values)
         }
 
     @Test

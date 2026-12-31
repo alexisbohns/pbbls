@@ -23,6 +23,7 @@ import app.pbbls.android.core.model.crop.CropRatio
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeComposerMedia
+import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeProfileService
@@ -31,6 +32,7 @@ import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
@@ -86,6 +88,7 @@ class EditMomentViewModelTest {
                 karma = karma,
                 voices = voices.controllers,
                 audiences = AudienceKnowledge(),
+                connectionsService = FakeConnectionsService(listOf(connection("lea", "Léa"), connection("tom", "Tom"))),
             )
         val voiceForm get() = viewModel.voiceForm
         val content get() = viewModel.uiState.value as EditMomentUiState.Content

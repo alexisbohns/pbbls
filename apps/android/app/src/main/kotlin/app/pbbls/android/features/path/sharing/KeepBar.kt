@@ -207,13 +207,14 @@ internal fun WhoSeesIt(
     }
 }
 
-/** "The photo too?": two answers with none given the first time, a switch after. */
+/** "The photo too?": two answers with none given the first time, a switch after; always the two when [asksEachTime]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PhotoQuestion(
+internal fun PhotoQuestion(
     answer: PhotoAnswer,
     enabled: Boolean,
     onAnswer: (Boolean) -> Unit,
+    asksEachTime: Boolean = false,
 ) {
     val question = stringResource(R.string.sharing_photo_too)
     val label: @Composable (Modifier) -> Unit = { at ->
@@ -225,7 +226,7 @@ private fun PhotoQuestion(
                 label(Modifier.weight(1f))
                 LoadingIndicator(Modifier.size(MIN_TARGET))
             }
-        answer.mustPick ->
+        answer.mustPick || asksEachTime ->
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

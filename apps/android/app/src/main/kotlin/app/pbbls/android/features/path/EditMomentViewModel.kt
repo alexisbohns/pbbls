@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
@@ -65,14 +67,18 @@ sealed interface EditMomentUiState {
         @StringRes val saveErrorRes: Int? = null,
         /** The photo open in the crop editor (#1659), drawn over the form; null when the editor is closed. */
         val cropping: CropSession? = null,
-        /** Someone else can see this moment, and its photo could be shown to them. */
-        val isSharedWithPeople: Boolean = false,
+        /** Who else sees this moment, for the photo's question to name; null when nobody does, or nobody can say. */
+        val audience: MomentSharing? = null,
+        /** The caller's connections, for their names. */
+        val connections: List<Connection> = emptyList(),
         /** "Share the photo too", asked for a new photo on such a moment: a changed photo is private until they say. */
         val photoAnswer: PhotoAnswer = PhotoAnswer(),
         /** The moment is saved and its new photo could not be shared: Try again or Not now. */
         val photoShareFailed: Boolean = false,
+        /** The moment is saved and is seen by more people than the question named: it is asked again, for [audience]. */
+        val asksPhotoAgain: Boolean = false,
     ) : EditMomentUiState {
-        val asksPhoto: Boolean get() = isSharedWithPeople && snap is FormSnap.Pending
+        val asksPhoto: Boolean get() = audience != null && snap is FormSnap.Pending
 
         /** A name, a photo or a voice (D3); the screen shows `edit_moment_needs_content` while false (R6). */
         val hasContent: Boolean by lazy { draft.name.isNotBlank() || snap != null || voice != null }
@@ -101,6 +107,7 @@ class EditMomentViewModel
         private val karma: KarmaNotificationService,
         voices: VoiceFormControllerFactory,
         private val audiences: AudienceKnowledge,
+        private val connectionsService: ConnectionsServicing,
     ) : ViewModel() {
         private val effectsOut = UiEffects<EditMomentEffect>(viewModelScope)
         val effects: Flow<EditMomentEffect> = effectsOut.flow
@@ -166,7 +173,7 @@ class EditMomentViewModel
         private fun load(momentId: String) {
             _uiState.value = EditMomentUiState.Loading
             viewModelScope.launch {
-                runCatchingCancellable { moments.loadMoment(momentId) }
+                runCatchingCancellable { audiences.read(momentId, isAsked = false) { moments.loadMoment(momentId) } }
                     .fold(
                         onSuccess = { detail ->
                             // At most one photo (M42 D1).
@@ -180,7 +187,7 @@ class EditMomentViewModel
                                     snap = existing,
                                     voice = voiceForm.voice.value,
                                     offersVoice = voiceForm.canRecord,
-                                    isSharedWithPeople = detail.sharing?.level?.canCarryPhoto == true,
+                                    audience = audiences.of(momentId)?.takeIf { it.isShared },
                                 )
                         },
                         onFailure = {
@@ -198,9 +205,17 @@ class EditMomentViewModel
             if (content?.asksPhoto != true || usualRead != null) return
             usualRead =
                 viewModelScope.launch {
+                    launch { readNames() }
                     val usual = profiles.readUsualPhotoAnswer()
                     updateContent { it.copy(photoAnswer = it.photoAnswer.copy(usual = usual)) }
                 }
+        }
+
+        /** Without them the people are counted. */
+        private suspend fun readNames() {
+            runCatchingCancellable { connectionsService.list() }
+                .onSuccess { people -> updateContent { it.copy(connections = people) } }
+                .onFailure { Log.w(TAG, "names for the photo's question failed", it) }
         }
 
         fun onPhotoAnswer(share: Boolean) {
@@ -372,10 +387,7 @@ class EditMomentViewModel
                             snaps.markCommitted()
                             if (detachedSnap == dropped) detachedSnap = null
                             if (state.asksPhoto) {
-                                sharePhotoThenClose(
-                                    momentId,
-                                    state.photoAnswer,
-                                )
+                                sharePhotoThenClose(momentId, state.photoAnswer, isAsked = false)
                             } else {
                                 effectsOut.emit(EditMomentEffect.Saved)
                             }
@@ -407,22 +419,35 @@ class EditMomentViewModel
         }
 
         /**
-         * After a save that changed the photo of a shared moment. The server made the photo private; a yes
-         * opens it again, for the audience the moment has now: read afresh, so a share withdrawn on another device
-         * meanwhile stays withdrawn.
+         * After a save that changed the photo of a shared moment. The server made the photo private; a yes opens it again,
+         * for those the question named and nobody else: who sees the moment is read afresh, so whoever was taken off
+         * elsewhere meanwhile stays off, and with anyone more the question is asked again. When nobody can say, nothing is
+         * shared.
+         *
+         * @param isAsked the person pressed for this one, see [AudienceKnowledge.read].
          */
         private suspend fun sharePhotoThenClose(
             momentId: String,
             answer: PhotoAnswer,
+            isAsked: Boolean,
         ) {
             if (answer.value == true) {
-                runCatchingCancellable {
-                    val now = moments.loadMoment(momentId).sharing
-                    if (now?.level?.canCarryPhoto == true) {
-                        val withPhoto = MomentSharing.of(now.level, now.connectionIds, photosShared = true)
-                        audiences.send(momentId, withPhoto) { writes.setAudience(momentId, withPhoto) }
+                val named = content?.audience ?: return
+                val shared =
+                    runCatchingCancellable {
+                        audiences.read(momentId, isAsked) { moments.loadMoment(momentId) }
+                        val now = checkNotNull(audiences.of(momentId)) { "who sees the moment is not known" }
+                        if (!now.reachesNoMoreThan(named)) {
+                            updateContent { it.copy(audience = now, asksPhotoAgain = true) }
+                            if (!content.names(now)) readNames()
+                            return
+                        }
+                        if (now.isShared) {
+                            val withPhoto = MomentSharing.of(now.level, now.connectionIds, photosShared = true)
+                            audiences.send(momentId, withPhoto) { writes.setAudience(momentId, withPhoto) }
+                        }
                     }
-                }.onFailure {
+                shared.onFailure {
                     Log.e(TAG, "sharing the new photo failed", it)
                     updateContent { state -> state.copy(photoShareFailed = true) }
                     return
@@ -432,17 +457,33 @@ class EditMomentViewModel
             effectsOut.emit(EditMomentEffect.Saved)
         }
 
+        private fun EditMomentUiState.Content?.names(sharing: MomentSharing): Boolean =
+            this != null && connections.map { it.connectionId }.containsAll(sharing.connectionIds)
+
         /** The form stays held: its save has landed, only the photo's sharing is tried again. */
         fun retryPhotoShare() {
-            val state = content?.takeIf { it.photoShareFailed } ?: return
+            if (content?.photoShareFailed == true) sharePhotoAgain()
+        }
+
+        /** The question asked again: Yes shows the photo to those it names now, No leaves it private. */
+        fun answerPhotoAgain(share: Boolean) {
+            if (content?.asksPhotoAgain != true) return
+            if (share) sharePhotoAgain() else leaveWithPhotoPrivate()
+        }
+
+        private fun sharePhotoAgain() {
+            val state = content ?: return
             val momentId = loadedMomentId ?: return
-            updateContent { it.copy(photoShareFailed = false) }
-            viewModelScope.launch { withContext(NonCancellable) { sharePhotoThenClose(momentId, state.photoAnswer) } }
+            updateContent { it.copy(photoShareFailed = false, asksPhotoAgain = false) }
+            viewModelScope.launch { withContext(NonCancellable) { sharePhotoThenClose(momentId, state.photoAnswer, isAsked = true) } }
         }
 
         fun skipPhotoShare() {
-            if (content?.photoShareFailed != true) return
-            updateContent { it.copy(photoShareFailed = false) }
+            if (content?.photoShareFailed == true) leaveWithPhotoPrivate()
+        }
+
+        private fun leaveWithPhotoPrivate() {
+            updateContent { it.copy(photoShareFailed = false, asksPhotoAgain = false) }
             effectsOut.emit(EditMomentEffect.Saved)
         }
 
