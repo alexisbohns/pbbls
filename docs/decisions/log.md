@@ -2669,3 +2669,25 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - The six firsts still pay 50 karma and include a lowlight, as the scale of 2026-12-29 kept them. This entry does not revisit them.
 - **Supersedes / Superseded-by:** —
 - **Refs:** #664, #1305, #1944, `packages/supabase/supabase/migrations/20261030100000_achievements_read.sql`, `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
+
+## 2026-12-31 — The quick moment brings the whole draft back, voice included (#1914)
+
+- **Status:** taken
+- **Scope:** ios
+- **Context:** The quick moment was a sheet with no voice, so a stored draft that held one was parked: the sheet opened blank and left the draft for the full flow. There is now one moment page for every way in, and it holds a photo, a voice, a name and words.
+- **Decision:** Every way into the flow restores the stored draft whole. The parking (`CaptureDraftAutosaver.parksDraft`, `park()`) and the quick sheet are gone. Who the moment was for is never written to the draft: after a kill the page is back at Me, with no answer about its photo.
+- **Why:** Nothing is carried out of sight any more, so nothing can be lost by a Save or a Discard the person did not understand. A restored choice of people would show a moment nobody just tapped to show.
+- **Consequences:** Discarding from the quick moment deletes a restored voice, after "Keep this moment?" was asked on a page that shows it. The delete guard and the thirty days of the older entry stand.
+- **Supersedes / Superseded-by:** supersedes "Parked draft" in "A voice file cannot be deleted while a note references it; the quick moment parks a voice draft; orphaned voice files get thirty days" (2026-12-08).
+- **Refs:** #1914, #1727, #1728, `docs/superpowers/specs/2026-12-24-moment-to-pebble-flows-design.md` (F1, F3).
+
+## 2026-12-31 — A save without an answer is looked for before it is sent again, on both phones (#1914)
+
+- **Status:** taken
+- **Scope:** ios, android
+- **Context:** `save_moment` refuses an id it does not know, so a phone cannot name the moment it creates. A save whose answer was lost made a second moment when it was sent again, and a photo or a voice could be deleted while that first moment used it.
+- **Decision:** A server code is a refusal; its absence is a lost answer. What an unanswered save sent is remembered, on disk too, and the next save first looks for its moment: by its photo, else its voice, else by the same name, second and words with nothing added since. Found, it saves onto it and sends only what changed on this phone. If the lookup fails, nothing is saved and the page says so. A file is deleted only after a signed-in read shows that no moment uses it. After a lost share, no screen says who sees the moment until it has been read again.
+- **Why:** Guessing either way costs the person something: a double, a lost photo, or a wrong word about who sees a private moment.
+- **Consequences:** Never treat an error without a code as a failure on these paths. Some rare cases stay open and need the server: a request that lands after a later save, a moment changed elsewhere between the read and the write. The web still makes a double from a name alone.
+- **Supersedes / Superseded-by:** none.
+- **Refs:** #1914, #1915, `docs/superpowers/plans/2026-12-31-ios-moment-to-pebble-flows.md` (contract, points 3 to 7).
