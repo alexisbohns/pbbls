@@ -791,6 +791,23 @@ class PebbleDetailViewModelTest {
             assertFalse((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
         }
 
+    /** They would come back as "You started this" once the pebble alone is deleted. */
+    @Test
+    fun `the answers go once the moment is read with its pebble, the people not yet written stay`() =
+        runTest {
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail()))
+            val people = listOf("s-tom")
+            for ((answers, left) in listOf(
+                SentenceDraft(intensity = 2, positiveness = 1) to null,
+                SentenceDraft(intensity = 2, pendingSoulIds = people) to CompleteSnapshot(soulIds = people),
+            )) {
+                val snapshots = draftSnapshots("moment-1", answers = answers)
+                detailViewModel(service, snapshots).start("moment-1")
+                advanceUntilIdle()
+                assertEquals(left, snapshots.stored["moment-1"]?.second)
+            }
+        }
+
     @Test
     fun `the draft is read again on resume, once the flow has kept or dropped its answers`() =
         runTest {

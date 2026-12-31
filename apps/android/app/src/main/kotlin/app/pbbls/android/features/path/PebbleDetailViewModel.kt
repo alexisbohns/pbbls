@@ -14,6 +14,7 @@ import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.forgetAnswers
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
@@ -371,12 +372,13 @@ class PebbleDetailViewModel
                         detail = it
                         skinUnknown = false
                         settleCard(it)
-                        // A snapshot with nothing in it loads as null, by design: only answers worth keeping count.
-                        hasDraft = it.pebble == null &&
+                        if (it.pebble != null) {
                             supabase.session
                                 ?.user
                                 ?.id
-                                ?.let { owner -> snapshots.load(it.id, owner) } != null
+                                ?.let { owner -> snapshots.forgetAnswers(it.id, owner) }
+                        }
+                        hasDraft = draftFor(it)
                         hasFailed = false
                         isLoaded = true
                         if (wasBare && it.pebble != null) completing = true

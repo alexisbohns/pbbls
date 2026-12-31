@@ -17,6 +17,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.forgetAnswers
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
@@ -273,6 +274,12 @@ class KeptViewModel
             val before = detail
             detail = if (crossedASave && before != null) fresh.withFieldsOf(before) else fresh
             hasFailed = false
+            if (fresh.pebble != null) {
+                supabase.session
+                    ?.user
+                    ?.id
+                    ?.let { snapshots.forgetAnswers(momentId, it) }
+            }
             readStartedPebble()
             if (keptAtOnce && !crossedASave) readFields(KeptFields.of(fresh))
             tellChoice()

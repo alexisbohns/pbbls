@@ -31,6 +31,7 @@ import app.pbbls.android.testing.FakeSupabaseService
 import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures.momentDetail
+import app.pbbls.android.testing.UiFixtures.momentPebble
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.noSnapRatios
@@ -489,6 +490,22 @@ class KeptViewModelTest {
             page.snapshots.clear(page.id)
             page.vm.onResumed()
             assertFalse(page.ui.hasStartedPebble)
+        }
+
+    /** A save whose answer was lost, then ✕: the door hides, and the flow that would have dropped them never opens again. */
+    @Test
+    fun `the answers kept here go once the moment is read with its pebble, the people not yet written stay`() =
+        runTest {
+            val page = Page(moment = photoMoment().copy(pebble = momentPebble()))
+            page.snapshots.save(page.id, "user-1", CompleteSnapshot(2, 1, listOf("e-1"), listOf("d-1"), listOf("s-tom")))
+            open(page)
+            assertEquals(CompleteSnapshot(soulIds = listOf("s-tom")), page.snapshots.stored[page.id]?.second)
+
+            page.snapshots.save(page.id, "user-1", CompleteSnapshot(intensity = 2))
+            page.vm.onResumed()
+            page.vm.onResumed()
+            advanceUntilIdle()
+            assertNull(page.snapshots.stored[page.id])
         }
 
     @Test

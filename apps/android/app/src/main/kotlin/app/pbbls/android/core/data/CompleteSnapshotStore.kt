@@ -29,6 +29,17 @@ interface CompleteSnapshotStoring {
     fun clearAll()
 }
 
+/**
+ * The moment has its pebble, so the answers kept here would only come back if it were deleted. The people nobody has added
+ * to the moment stay (#1871).
+ */
+fun CompleteSnapshotStoring.forgetAnswers(
+    momentId: String,
+    ownerId: String,
+) {
+    load(momentId, ownerId)?.let { save(momentId, ownerId, CompleteSnapshot(soulIds = it.soulIds)) }
+}
+
 /** What is persisted: the snapshot and the user who wrote it (GDP-07, as the old composer snapshot). */
 @Serializable
 data class OwnedCompleteSnapshot(

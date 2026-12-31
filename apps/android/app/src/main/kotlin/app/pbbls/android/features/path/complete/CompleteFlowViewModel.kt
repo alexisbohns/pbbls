@@ -20,6 +20,7 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.domainsToTrust
+import app.pbbls.android.core.data.forgetAnswers
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
@@ -313,15 +314,9 @@ class CompleteFlowViewModel
         /** A pebble this flow did not make. */
         private fun isFromElsewhere(pebble: MomentPebble): Boolean = !isMade && unanswered.none { it.made(pebble) }
 
-        /**
-         * The moment has its pebble, so the answers kept here would only come back if it were deleted. The people nobody has
-         * added to the moment stay (#1871).
-         */
         private fun finishElsewhere(id: String) {
             isFinishedElsewhere = true
-            userId?.let { owner ->
-                snapshots.load(id, owner)?.let { snapshots.save(id, owner, CompleteSnapshot(soulIds = it.soulIds)) }
-            }
+            userId?.let { snapshots.forgetAnswers(id, it) }
             leave(CompleteFlowEffect.Dismiss)
         }
 
