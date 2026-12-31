@@ -17,10 +17,10 @@ Source paths are relative to `apps/android/app/src/main/kotlin/app/pbbls/android
 - Read `apps/android/CLAUDE.md` first. `core/` never imports `features/`; a feature never imports another. Home reaches these screens by a `PebblesKey`.
 - "Me" is selected at the start, always. A share is never restored: neither the faces nor the photo answer goes in `SavedStateHandle`.
 - `save_moment` then `set_moment_audience`: two calls, never folded together.
-- `complete_pebble` never carries `soul_ids` or `new_souls`. People are written with `set_moment_souls`, the whole set.
+- `complete_pebble` never carries `soul_ids` or `new_souls`. People are written with `set_moment_souls`, the whole set, so an old list can erase someone noted elsewhere (contract 12): read the moment's people just before each write, apply only what was changed on this phone, and write nothing if that read fails. After a lost answer, settle what that write did from the choice made here, not from the set sent, and send again even if the sets match; neither the chooser nor the sentence opens until the moment has been read again. Only a tap, or `soul_not_owned` then a fresh list, takes someone off.
 - The id of a photo and of a voice is made once and reused by every attempt. `save_moment` accepts an `id` for an **update only**: an unknown one is refused with `moment_not_found`, so the phone cannot choose a new moment's id.
 - **Refusal or lost answer** (contract 4): an answer carrying a server code is a refusal; anything else is a lost answer.
-- An uploaded file is deleted only on Discard or replacement, and only after a read shows no row uses it. If the read fails, the file stays.
+- An uploaded file is deleted only on Discard or replacement, and only after a read shows no row uses it. If the read fails, the file stays. A read without a signed-in session counts as failed: the server answers "no rows", which proves nothing (contract 3 and 5). A photo or a recording is locked while its save runs.
 - After a lost answer the app never says "only you can see it", and never offers to share again until the moment has been read (contract 8).
 - No stone, glyph or result colour in the flow before "See my pebble".
 - A sentence's stem and answer are two strings, never joined in code. The list of domains uses `android.icu.text.ListFormatter`.
@@ -139,7 +139,7 @@ assertTrue("souls" in COLUMNS.split(",").map(String::trim))
 - `class KeepOnce(writes: MomentWriteServicing, reads: MomentReadServicing, unanswered: UnansweredSave? = null, onUnanswered: (UnansweredSave?) -> Unit = {})` with `suspend fun save(payload: MomentSavePayload): String`; it throws `SaveUnchecked` when the look-up fails
 - `enum class Discarded { REMOVED, IN_USE, UNKNOWN }`; `suspend fun discardUnused(owner: suspend () -> String?, deleteFiles: suspend () -> Unit): Discarded`
 
-**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked. A `Duplicate` takes the same path; with no row found, it is thrown again.
+**The rule** (contract 3). `KeepOnce` remembers the last payload whose save got no answer. Before the next save it looks for that moment: by its photo id, else its voice id, else by name. Found: it saves onto that id, `name` and `description` always sent (`""` clears), `snaps` only when they differ from the remembered ones. Not found: an ordinary save. The look-up fails: nothing is saved, and the screen says it could not be checked. A `Duplicate` takes the same path; with no row found, it is thrown again. One save at a time per moment: the same one asked twice shares its answer, a different one is not sent. A row the look-up cannot decode is skipped. Kept on purpose, as on iOS: if the save never reached the server and an identical bare moment exists, the retry reuses it.
 
 **A match by name** is exactly what the lost save would have made: same trimmed name, same `happened_at` to the second, same words (none equals none), no photo, no voice, no pebble, nobody noted, still at Me. A date set by hand stops at the minute, so name and date alone could find an older moment, and new words would overwrite it, or show to whoever sees it. Everything is compared with the *remembered* payload, not with what is typed now. Several matches: the newest.
 
@@ -156,6 +156,9 @@ anOlderMomentIsNeverTaken()    // one case each: a photo, a voice, a pebble, a p
 noWordsMatchesNoWords(); theNewestOfTwoIsTaken(); typedWordsAreNotUsedToSearch()
 nothingFoundSavesNormally(); failedLookupSavesNothing(); aRefusalIsNotRemembered()
 duplicateKeyFindsBySnapThenVoice(); duplicateKeyWithNoRowRethrows()
+noSessionIsAFailedRead()                      // for the look-up and for discardUnused
+twoSavesAtOnceMakeOneMoment(); aDifferentSaveMeanwhileIsNotSent(); anUnreadableRowIsSkipped()
+aFileNamedByASaveInFlightIsNotDiscarded()     // Edit moment torn down while it saves
 theUnansweredSaveSurvivesProcessDeath()                            // through SavedStateHandle
 discardRemovesUnusedFiles(); discardKeepsAUsedFile(); discardKeepsFilesWhenTheReadFails()
 alreadyExistsIsUploaded()                    // either file; the other one is still awaited; any other error fails
@@ -332,7 +335,7 @@ fun firstQuestion(draft: SentenceDraft): SentenceQuestion
 Also: both domain orders of F19 verbatim; the seven families hold the 38 slugs once and the four groups the 18 slugs once; an outsider takes the last unpicked cell, two outsiders the last two; a cell just cleared stays in place. Every slug has its sentence form in both languages, from the spec's appendix.
 
 - [ ] **Step 2: Implement** (oracle `apps/web/lib/record/sentence-choices.ts`; `EmotionCategoryOrdering.order` already gives the web's family order). Commit.
-- [ ] **Step 3: Failing model and draft tests** (oracle `apps/web/lib/record/sentence.ts` and its test; port every case). The pale defaults store nothing until accepted; a tap within 300 ms of a change does nothing; a third emotion or a fourth domain does nothing; clearing the main emotion promotes the second; changing answer 1 or 2 keeps the emotions; validating the domain list returns to the sentence. Drafts: a duration alone and a polarity alone both survive; an older snapshot (`emotion_id`, `domain_id`, `soul_ids`) restores its answers; its people are added to the moment's and stay in the draft until written, and nothing is written when the moment's people cannot be read; four stored domains are cut to three; an untouched sentence is no draft. The keys are the web's (`emotion_ids`, `domain_ids`, `soul_ids`, `collection_ids`); `emotion_id`, `domain_id` and `collection_id` are still read.
+- [ ] **Step 3: Failing model and draft tests** (oracle `apps/web/lib/record/sentence.ts` and its test; port every case). The pale defaults store nothing until accepted; a tap within 300 ms of a change does nothing; a third emotion or a fourth domain does nothing; clearing the main emotion promotes the second; changing answer 1 or 2 keeps the emotions; validating the domain list returns to the sentence. Drafts: a duration alone and a polarity alone both survive; an older snapshot (`emotion_id`, `domain_id`, `soul_ids`) restores its answers; its people are added to the moment's and stay in the draft until written, someone taken off here leaves the draft too, and nothing is written when the moment's people cannot be read; four stored domains are cut to three; an untouched sentence is no draft. The keys are the web's (`emotion_ids`, `domain_ids`, `soul_ids`, `collection_ids`); `emotion_id`, `domain_id` and `collection_id` are still read.
 - [ ] **Step 4: Failing flow tests**
 
 ```kotlin
@@ -437,7 +440,7 @@ acceptShow: Me, no photo → Share people [Tom]; Me with a photo → Sheet(Tom);
 
 ## Open points against iOS
 
-Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
+Aligned on 2026-12-31 with the contract, points 1 to 17, as amended in `3cda35cde` (points 3, 4, 8 and 14) and `af8504d90` (points 3, 5 and 12). Nothing in it is contested. The sentence stays one part here where iOS cuts it in two (contract 1).
 
 **Settled by the maintainer on 2026-12-31, on both phones:** the attach rule and the voice kept on stop (contract 2), the two sentences of contract 8, and Parts 3 and 4 merged together.
 
