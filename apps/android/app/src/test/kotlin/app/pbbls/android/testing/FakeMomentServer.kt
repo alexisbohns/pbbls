@@ -104,8 +104,12 @@ class FakeMomentServer :
         return id
     }
 
+    /** What happens as a moment is being looked for. */
+    var onLookup: () -> Unit = {}
+
     private fun read(lookup: String) {
         lookups += lookup
+        onLookup()
         if (readsFail) throw IOException("offline")
     }
 
