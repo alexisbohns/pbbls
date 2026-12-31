@@ -214,9 +214,18 @@ jobs:
         working-directory: apps/ios
         run: node Scripts/generate-licenses.mjs --check
 
-      # The .xcresult is the readable account of which @Test failed, and -quiet
-      # keeps the log short enough to be worth reading. Kept only on a red run;
-      # -derivedDataPath above is what makes the location predictable.
+      # -quiet keeps the log short, but it also reduces a red run to
+      # "** TEST FAILED **". This names each failing @Test and its message in
+      # the log and on the run's summary page, so nobody has to download the
+      # bundle below to learn what broke.
+      - name: Name the failing tests
+        if: failure()
+        working-directory: apps/ios
+        run: node Scripts/test-summary.mjs build/Logs/Test
+
+      # The .xcresult is the full account of a failure (attachments, timings).
+      # Kept only on a red run; -derivedDataPath above is what makes the
+      # location predictable.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7
