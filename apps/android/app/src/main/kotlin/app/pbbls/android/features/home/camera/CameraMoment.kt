@@ -6,11 +6,17 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CameraPhotos
+import app.pbbls.android.core.data.KeepOnce
+import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
+import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
+import app.pbbls.android.core.ui.momentKeepErrorRes
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,21 +31,29 @@ private const val TAG = "home-camera"
 
 /**
  * What Home shows of the camera moment: the camera piece is off (0.6, D6) and "Saving your photo…"
- * reads while [isSaving]; [isUnavailable] is the "No camera yet" alert; [errorRes] a failure line.
+ * reads while [isSaving]; [isUnavailable] is the "No camera yet" alert; [errorRes] a failure line, with Retry and
+ * Discard when the photo is still held ([canRetry]), else a close.
  */
 data class CameraMomentUiState(
     val isSaving: Boolean = false,
     val isUnavailable: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    val canRetry: Boolean = false,
 )
 
 /**
  * Home's camera moment (#1383 D7; iOS `CameraMomentCoordinator`): the system camera takes one photo,
  * it uploads through a fresh [SnapUploadCoordinator] (Capture's pipeline), then one `save_moment`
  * records a nameless moment at the shutter time, floored to whole seconds. Nothing is saved when the
- * upload fails ("The photo didn't upload. Nothing was saved."); a refused save deletes the uploaded
- * files ("Couldn't save the moment. Try again."). Success fires the achievement check and hands
+ * upload fails ("The photo didn't upload. Nothing was saved."). Success fires the achievement check and hands
  * [onLanded] the id and the shutter time, for the snackbar.
+ *
+ * After a failed upload or save the processed photo is held in memory, with its id and its [KeepOnce]: [retry] sends it
+ * again and makes one moment, whatever became of the first try; [discard] lets it go, and its files too unless a
+ * moment uses them (F5). A new shot replaces the held one the same way, once it is taken.
+ *
+ * **A limit kept until the moment page takes over Home's camera (#1915, Part 4):** after a save whose answer was lost, a
+ * new shot is a new photo with a new [KeepOnce], so the two can end up as two moments.
  *
  * The order of events:
  * 1. [start] checks for a camera, makes the shot's file and returns its path for the launcher, or
@@ -47,7 +61,7 @@ data class CameraMomentUiState(
  * 2. [onResult] takes the camera's answer. A cancel deletes the file; a photo saves in [scope]
  *    under `NonCancellable`, since the upload and the write must finish once they have left.
  * 3. The shot's file is deleted in every branch: cancel, no session, a failed read, a failed upload,
- *    a refused save and a saved moment alike.
+ *    a failed save and a saved moment alike.
  *
  * The pending shot outlives a process death through [onPendingShot] (the owner's `SavedStateHandle`),
  * because the camera app is in front, and Android may reclaim this process, exactly while one is out.
@@ -58,6 +72,7 @@ class CameraMoment(
     private val scope: CoroutineScope,
     private val photos: CameraPhotos,
     private val writes: MomentWriteServicing,
+    private val reads: MomentReadServicing,
     private val achievements: AchievementsServicing,
     private val userId: () -> String?,
     private val makeSnaps: () -> SnapUploadCoordinator,
@@ -68,6 +83,18 @@ class CameraMoment(
 ) {
     private val _state = MutableStateFlow(CameraMomentUiState())
     val state: StateFlow<CameraMomentUiState> = _state.asStateFlow()
+
+    /** One processed photo on its way to being a moment; every retry is this same photo, id and all. */
+    private class Shot(
+        val processed: ProcessedImage,
+        val shutter: OffsetDateTime,
+        val userId: String,
+        val snaps: SnapUploadCoordinator,
+        val keep: KeepOnce,
+    )
+
+    /** The photo whose upload or save failed, until a retry lands, a discard or a new shot. */
+    private var held: Shot? = null
 
     private var pendingShot: String? = initialPendingShot
         set(value) {
@@ -89,7 +116,8 @@ class CameraMoment(
                 return null
             }
         pendingShot = shot
-        _state.update { it.copy(errorRes = null) }
+        // A held photo keeps its line: the camera may be cancelled.
+        if (held == null) _state.update { it.copy(errorRes = null) }
         return shot
     }
 
@@ -110,14 +138,44 @@ class CameraMoment(
         }
         // Read when the photo comes back (iOS reads it in the picker's callback), whole seconds.
         val shutter = now().truncatedTo(ChronoUnit.SECONDS)
-        _state.update { it.copy(isSaving = true, errorRes = null) }
+        discard()
+        work {
+            try {
+                read(shot, shutter)
+            } finally {
+                photos.delete(shot)
+            }
+        }
+    }
+
+    /** The held photo again: its upload if that is what failed, then its save. */
+    fun retry() {
+        if (_state.value.isSaving) return
+        val shot = held ?: return
+        work { send(shot) }
+    }
+
+    /** The held photo is given up; what is in Storage goes only if no moment uses it. */
+    fun discard() {
+        if (_state.value.isSaving) return
+        val shot = held ?: return
+        held = null
+        _state.update { it.copy(errorRes = null, canRetry = false) }
+        scope.launch(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { shot.snaps.cancelAndCleanup(shot.userId) }
+        }
+    }
+
+    /** Runs [task] with the saving line up; its failure line's string resource is shown, and null is a moment saved. */
+    private fun work(task: suspend () -> Int?) {
+        _state.update { it.copy(isSaving = true, errorRes = null, canRetry = false) }
         scope.launch {
             withContext(NonCancellable) {
+                var error: Int? = null
                 try {
-                    save(shot, shutter)?.let { error -> _state.update { it.copy(errorRes = error) } }
+                    error = task()
                 } finally {
-                    photos.delete(shot)
-                    _state.update { it.copy(isSaving = false) }
+                    _state.update { it.copy(isSaving = false, errorRes = error, canRetry = held != null) }
                 }
             }
         }
@@ -135,9 +193,9 @@ class CameraMoment(
 
     fun dismissError() = _state.update { it.copy(errorRes = null) }
 
-    /** The upload then the write; the failure line's string resource, or null once the moment is saved. */
-    private suspend fun save(
-        shot: String,
+    /** The camera's file as a [Shot], then [send]. */
+    private suspend fun read(
+        file: String,
         shutter: OffsetDateTime,
     ): Int? {
         val user =
@@ -146,35 +204,43 @@ class CameraMoment(
                 return R.string.home_quick_error
             }
         val processed =
-            runCatchingCancellable { photos.process(shot) }.getOrElse { error ->
+            runCatchingCancellable { photos.process(file) }.getOrElse { error ->
                 Log.e(TAG, "camera photo could not be read", error)
                 return R.string.home_camera_upload_failed
             }
-        val snaps = makeSnaps()
-        snaps.attach(processed, user)
+        return send(Shot(processed, shutter, user, makeSnaps(), KeepOnce(writes, reads)))
+    }
+
+    /** The upload, unless it has landed, then the write; the failure line's string resource, or null once the moment is saved. */
+    private suspend fun send(shot: Shot): Int? {
+        held = shot
+        val snaps = shot.snaps
+        when {
+            snaps.formSnap == null -> snaps.attach(shot.processed, shot.userId)
+            snaps.hasFailed -> snaps.retryCurrent(shot.userId)
+        }
         val snap =
             snaps.pendingSnapForPayload() ?: run {
                 Log.e(TAG, "camera upload did not finish; nothing saved")
-                snaps.cancelAndCleanup(user)
                 return R.string.home_camera_upload_failed
             }
         val payload =
             MomentSavePayload(
-                happenedAt = shutter,
-                snaps = listOf(PebbleSnapPayload(snap.id, snap.storagePrefix(user), 0)),
+                happenedAt = shot.shutter,
+                snaps = listOf(PebbleSnapPayload(snap.id, snap.storagePrefix(shot.userId), 0)),
             )
-        return runCatchingCancellable { writes.saveMoment(payload) }.fold(
+        return runCatchingCancellable { shot.keep.save(payload) }.fold(
             onSuccess = { momentId ->
                 // The files are the moment's now: forget them without deleting.
                 snaps.reset()
+                held = null
                 achievements.fireCheck()
-                onLanded(momentId, shutter)
+                onLanded(momentId, shot.shutter)
                 null
             },
             onFailure = { error ->
                 Log.e(TAG, "camera save_moment failed", error)
-                snaps.cancelAndCleanup(user)
-                R.string.home_quick_error
+                if (error.isRefusal()) R.string.home_quick_error else momentKeepErrorRes(error)
             },
         )
     }

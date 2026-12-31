@@ -13,8 +13,8 @@ import java.time.LocalDateTime
 
 /**
  * Home while a camera moment saves (#1383 D7, D6: the camera piece off at 0.6, "Saving your photo…"
- * under the quick actions) and after one failed (the failure line and its close). The clock and name
- * are pinned as in `HomeScreenshots`; no month read is in, so the greeting leads.
+ * under the quick actions) and after one failed: Retry and Discard while the photo is held (#1915), else the line and
+ * its close. The clock and name are pinned as in `HomeScreenshots`; no month read is in, so the greeting leads.
  */
 private val previewNow: LocalDateTime = LocalDateTime.of(2026, 10, 31, 21, 0)
 
@@ -42,5 +42,24 @@ fun HomeCameraSaving() {
 @PreviewFrench
 @Composable
 fun HomeCameraUploadFailed() {
+    CameraPreview(CameraMomentUiState(errorRes = R.string.home_camera_upload_failed, canRetry = true))
+}
+
+/** A save without an answer: the longest line, so the one that shows large text. */
+@PreviewTest
+@Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
+@PreviewFrench
+@Preview(showBackground = true, locale = "fr", fontScale = 2f)
+@Composable
+fun HomeCameraUnchecked() {
+    CameraPreview(CameraMomentUiState(errorRes = R.string.moment_error_unchecked, canRetry = true))
+}
+
+/** Nothing is held, so there is nothing to retry. */
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun HomeCameraNotReadable() {
     CameraPreview(CameraMomentUiState(errorRes = R.string.home_camera_upload_failed))
 }

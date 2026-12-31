@@ -1,13 +1,14 @@
 package app.pbbls.android.features.home.camera
 
 import app.pbbls.android.R
-import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
-import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
+import app.pbbls.android.testing.FakeMomentReadService
+import app.pbbls.android.testing.FakeMomentServer
+import app.pbbls.android.testing.FakeMomentServer.Fault
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.postgrestException
@@ -39,37 +40,19 @@ class CameraMomentTest {
     private var user: String? = "user-1"
     private val shutterClock = OffsetDateTime.parse("2026-10-31T14:32:07.861+01:00")
 
-    /** Every upload fails, both tries: the coordinator's one automatic retry fails too. */
-    private val brokenStorage =
-        object : SnapWriteRepositing {
-            val deleted = mutableListOf<String>()
-
-            override suspend fun uploadProcessed(
-                processed: ProcessedImage,
-                snapId: String,
-                userId: String,
-            ): Unit = throw IOException("offline")
-
-            override suspend fun deleteFiles(
-                snapId: String,
-                userId: String,
-            ) {
-                deleted += snapId
-            }
-
-            override suspend fun deleteFiles(storagePrefix: String) = Unit
-        }
+    private val server = FakeMomentServer()
 
     private fun TestScope.camera(
-        repo: SnapWriteRepositing = snapRepo,
         initialPendingShot: String? = null,
+        server: FakeMomentServer? = null,
     ) = CameraMoment(
         scope = this,
         photos = photos,
-        writes = writes,
+        writes = server ?: writes,
+        reads = server ?: FakeMomentReadService(),
         achievements = achievements,
         userId = { user },
-        makeSnaps = { SnapUploadCoordinator(repo = repo, retryDelayMillis = 10, onLog = { _, _ -> }) },
+        makeSnaps = { SnapUploadCoordinator(repo = snapRepo, retryDelayMillis = 10, onLog = { _, _ -> }) },
         onLanded = { id, shutter -> landed += id to shutter },
         initialPendingShot = initialPendingShot,
         onPendingShot = { pendingWrites += it },
@@ -147,10 +130,12 @@ class CameraMomentTest {
             assertTrue(photos.onDisk.isEmpty())
         }
 
+    /** The photo is kept for the retry, under the id its first upload may have landed with. */
     @Test
-    fun `a failed upload saves nothing, cleans up and says so`() =
+    fun `a failed upload saves nothing and says so, and a retry sends the same photo`() =
         runTest {
-            val camera = camera(repo = brokenStorage)
+            val camera = camera()
+            snapRepo.failUploads = IOException("offline")
 
             val shot = requireNotNull(camera.start())
             camera.onResult(taken = true)
@@ -158,12 +143,25 @@ class CameraMomentTest {
 
             assertTrue(writes.saved.isEmpty())
             assertTrue(landed.isEmpty())
-            assertEquals(1, brokenStorage.deleted.size)
-            assertEquals(R.string.home_camera_upload_failed, camera.state.value.errorRes)
-            assertFalse(camera.state.value.isSaving)
+            assertTrue(snapRepo.deletedSnapIds.isEmpty())
+            assertEquals(CameraMomentUiState(errorRes = R.string.home_camera_upload_failed, canRetry = true), camera.state.value)
             assertEquals(listOf(shot), photos.deleted)
             assertTrue(photos.onDisk.isEmpty())
             assertEquals(0, achievements.fireCheckCount)
+
+            snapRepo.failUploads = null
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(1, snapRepo.uploaded.toSet().size)
+            assertEquals(
+                snapRepo.uploaded.last(),
+                writes.saved
+                    .single()
+                    .snaps
+                    ?.single()
+                    ?.id,
+            )
+            assertEquals(CameraMomentUiState(), camera.state.value)
         }
 
     @Test
@@ -183,7 +181,7 @@ class CameraMomentTest {
         }
 
     @Test
-    fun `a refused save deletes the uploaded files and the shot`() =
+    fun cameraKeepsTheFilesOfAFailedSave() =
         runTest {
             writes.failNext = postgrestException("boom")
             val camera = camera()
@@ -192,13 +190,86 @@ class CameraMomentTest {
             camera.onResult(taken = true)
             advanceUntilIdle()
 
-            assertEquals(snapRepo.uploaded, snapRepo.deletedSnapIds)
-            assertEquals(1, snapRepo.deletedSnapIds.size)
+            assertTrue(snapRepo.deletedSnapIds.isEmpty())
             assertTrue(landed.isEmpty())
-            assertEquals(R.string.home_quick_error, camera.state.value.errorRes)
+            assertEquals(CameraMomentUiState(errorRes = R.string.home_quick_error, canRetry = true), camera.state.value)
             assertTrue(photos.onDisk.isEmpty())
-            camera.dismissError()
-            assertNull(camera.state.value.errorRes)
+
+            camera.retry()
+            camera.retry()
+            assertTrue(camera.state.value.isSaving)
+            advanceUntilIdle()
+            assertEquals("uploaded once", 1, snapRepo.uploaded.size)
+            assertEquals(1, writes.saved.size)
+            assertEquals(1, landed.size)
+            assertEquals(CameraMomentUiState(), camera.state.value)
+        }
+
+    @Test
+    fun aLostSaveDeletesNothing() =
+        runTest {
+            snapRepo.momentOf = server::momentIdOfSnap
+            val camera = camera(server = server)
+            server.faults += Fault.LostAnswer
+
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertEquals(CameraMomentUiState(errorRes = R.string.moment_error_unchecked, canRetry = true), camera.state.value)
+            assertTrue(snapRepo.deletedSnapIds.isEmpty())
+
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(1, server.moments.size)
+            assertEquals(listOf("moment-1"), landed.map { it.first })
+            assertEquals(CameraMomentUiState(), camera.state.value)
+        }
+
+    @Test
+    fun `a discard after a lost answer keeps the files of the moment, one after a refusal lets them go`() =
+        runTest {
+            for ((fault, goes) in listOf(Fault.LostAnswer to false, Fault.Refused("boom") to true)) {
+                snapRepo.deletedSnapIds.clear()
+                snapRepo.momentOf = server::momentIdOfSnap
+                val camera = camera(server = server)
+                server.faults += fault
+                camera.start()
+                camera.onResult(taken = true)
+                advanceUntilIdle()
+
+                camera.discard()
+                assertEquals(CameraMomentUiState(), camera.state.value)
+                advanceUntilIdle()
+                assertEquals("$fault", if (goes) listOf(snapRepo.uploaded.last()) else emptyList<String>(), snapRepo.deletedSnapIds)
+                // Nothing is left to retry.
+                camera.retry()
+                advanceUntilIdle()
+                assertTrue(landed.isEmpty())
+            }
+        }
+
+    @Test
+    fun `a new shot replaces the one that failed, and a cancel at the camera does not`() =
+        runTest {
+            writes.failNext = postgrestException("boom")
+            val camera = camera()
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            val failed = camera.state.value
+
+            camera.start()
+            camera.onResult(taken = false)
+            advanceUntilIdle()
+            assertEquals(failed, camera.state.value)
+            assertTrue(snapRepo.deletedSnapIds.isEmpty())
+
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertEquals(listOf(snapRepo.uploaded.first()), snapRepo.deletedSnapIds)
+            assertEquals(1, writes.saved.size)
+            assertEquals(CameraMomentUiState(), camera.state.value)
         }
 
     @Test
@@ -212,8 +283,10 @@ class CameraMomentTest {
             advanceUntilIdle()
 
             assertTrue(snapRepo.uploaded.isEmpty())
-            assertEquals(R.string.home_quick_error, camera.state.value.errorRes)
+            assertEquals(CameraMomentUiState(errorRes = R.string.home_quick_error), camera.state.value)
             assertTrue(photos.onDisk.isEmpty())
+            camera.dismissError()
+            assertNull(camera.state.value.errorRes)
         }
 
     @Test

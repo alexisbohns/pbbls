@@ -156,6 +156,8 @@ fun HomeScreen(
         hapticsOn = { viewModel.hapticsOn },
         camera = camera,
         onDismissCameraError = moments.camera::dismissError,
+        onRetryCamera = moments.camera::retry,
+        onDiscardCamera = moments.camera::discard,
         snackbar = snackbar,
         onTask = { taskSheet = it },
         onClaim = viewModel::claim,

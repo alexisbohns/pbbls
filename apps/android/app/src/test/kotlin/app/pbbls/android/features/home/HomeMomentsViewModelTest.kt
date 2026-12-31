@@ -7,6 +7,7 @@ import app.pbbls.android.core.model.OnboardingReason
 import app.pbbls.android.core.ui.ONBOARDING_PROMPT_DEFAULT_SLUG
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
+import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeSnapWriteRepository
@@ -32,6 +33,7 @@ class HomeMomentsViewModelTest {
         HomeMomentsViewModel(
             savedState = SavedStateHandle(),
             writes = FakeMomentWriteService(),
+            reads = FakeMomentReadService(),
             achievements = FakeAchievementsService(),
             supabase = FakeSupabaseService(session = testSession(userId), isInitializing = false),
             snapRepo = FakeSnapWriteRepository(),

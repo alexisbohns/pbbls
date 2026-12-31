@@ -85,6 +85,8 @@ fun HomeContent(
     hapticsOn: () -> Boolean = { true },
     camera: CameraMomentUiState = CameraMomentUiState(),
     onDismissCameraError: () -> Unit = {},
+    onRetryCamera: () -> Unit = {},
+    onDiscardCamera: () -> Unit = {},
     snackbar: SnackbarHostState? = null,
     onTask: (ChecklistTask) -> Unit = {},
     onClaim: () -> Unit = {},
@@ -127,6 +129,8 @@ fun HomeContent(
                     CameraMomentStatus(
                         state = camera,
                         onDismissError = onDismissCameraError,
+                        onRetry = onRetryCamera,
+                        onDiscard = onDiscardCamera,
                         modifier = Modifier.padding(top = Spacing.md, start = TEXT_INSET, end = TEXT_INSET),
                     )
                 }
