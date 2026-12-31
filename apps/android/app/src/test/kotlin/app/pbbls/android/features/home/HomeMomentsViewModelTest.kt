@@ -1,6 +1,7 @@
 package app.pbbls.android.features.home
 
 import androidx.lifecycle.SavedStateHandle
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.data.OnboardingHandoffNote
 import app.pbbls.android.core.model.OnboardingReason
@@ -32,6 +33,7 @@ class HomeMomentsViewModelTest {
     private val server = FakeMomentServer()
     private val photos = FakeCameraPhotos()
     private val snapRepo = FakeSnapWriteRepository()
+    private val landed = LandedMoments()
 
     private fun viewModel(
         userId: String = "user-1",
@@ -45,6 +47,7 @@ class HomeMomentsViewModelTest {
         photos = photos,
         handoff = handoff,
         reference = reference,
+        landed = landed,
     )
 
     @Test
@@ -119,6 +122,23 @@ class HomeMomentsViewModelTest {
             effects.stop()
             assertEquals(listOf<HomeMomentEffect>(HomeMomentEffect.CameraKept(server.moments.single().id)), effects.values)
             assertTrue("shown to nobody", server.audiences.isEmpty())
+        }
+
+    /** [LandedMoments] is what Home reads its month on without the check that grants (see [HomeViewModelTest]). */
+    @Test
+    fun `a shot given up after a lost answer makes Home read again`() =
+        runTest {
+            val told = recordEffects(landed.flow)
+            val vm = viewModel()
+            server.faults += Fault.LostAnswer
+            vm.camera.start()
+            vm.camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertTrue(told.values.isEmpty())
+            vm.camera.discard()
+            advanceUntilIdle()
+            told.stop()
+            assertEquals(1, told.values.size)
         }
 
     @Test

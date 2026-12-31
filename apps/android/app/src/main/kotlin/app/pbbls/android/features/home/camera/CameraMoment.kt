@@ -82,6 +82,8 @@ class CameraMoment(
     private val userId: () -> String?,
     private val makeSnaps: () -> SnapUploadCoordinator,
     private val onKept: (momentId: String) -> Unit,
+    /** A photo given up whose save got no answer: a moment may have landed with it. */
+    private val onMaybeKept: () -> Unit,
     initialPendingShot: String? = null,
     private val onPendingShot: (String?) -> Unit = {},
     initialSent: String? = null,
@@ -222,6 +224,7 @@ class CameraMoment(
         val shot = held ?: return
         held = null
         _state.update { it.copy(errorRes = null, canRetry = false) }
+        if (shot.unanswered != null) onMaybeKept()
         scope.launch(start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) { shot.snaps.cancelAndCleanup(shot.userId) }
         }

@@ -2,6 +2,7 @@ package app.pbbls.android.features.path.capture
 
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.features.home.HomeMomentsViewModel
@@ -45,6 +46,7 @@ class TwoUnsavedPhotosTest {
             photos = disk,
             handoff = OnboardingHandoff(),
             reference = FakeReferenceDataService(),
+            landed = LandedMoments(),
         )
 
     private fun page(handle: SavedStateHandle) = Harness(handle, server, photos = disk, snapRepo = storage)

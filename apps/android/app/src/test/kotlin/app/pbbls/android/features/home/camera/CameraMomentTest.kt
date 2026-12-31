@@ -34,6 +34,7 @@ class CameraMomentTest {
     private val snapRepo = FakeSnapWriteRepository()
     private val writes = FakeMomentWriteService()
     private val landed = mutableListOf<String>()
+    private var maybeLanded = 0
     private val sent = mutableListOf<String?>()
     private val pendingWrites = mutableListOf<String?>()
     private var user: String? = "user-1"
@@ -53,6 +54,7 @@ class CameraMomentTest {
         userId = { user },
         makeSnaps = { SnapUploadCoordinator(repo = snapRepo, retryDelayMillis = 10, onLog = { _, _ -> }) },
         onKept = { landed += it },
+        onMaybeKept = { maybeLanded++ },
         initialPendingShot = initialPendingShot,
         onPendingShot = { pendingWrites += it },
         initialSent = initialSent,
@@ -245,6 +247,42 @@ class CameraMomentTest {
                 advanceUntilIdle()
                 assertTrue(landed.isEmpty())
             }
+        }
+
+    /** Its moment may be there, and Home is in front: nothing else would make it read again. */
+    @Test
+    fun `a photo given up after a lost answer may have landed, and one that surely did not says nothing`() =
+        runTest {
+            val gaveUp =
+                mapOf<String, CameraMoment.() -> Unit>(
+                    "discarded" to { discard() },
+                    "replaced" to {
+                        start()
+                        onResult(taken = true)
+                    },
+                )
+            for ((way, giveUp) in gaveUp) {
+                for ((fault, tells) in listOf(Fault.LostAnswer to 1, Fault.Refused("boom") to 0)) {
+                    maybeLanded = 0
+                    val camera = camera(server = server)
+                    server.faults += fault
+                    camera.start()
+                    camera.onResult(taken = true)
+                    advanceUntilIdle()
+                    assertEquals("still held", 0, maybeLanded)
+                    camera.giveUp()
+                    advanceUntilIdle()
+                    assertEquals("$way, $fault", tells, maybeLanded)
+                }
+            }
+            maybeLanded = 0
+            snapRepo.failUploads = IOException("offline")
+            val camera = camera(server = server)
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            camera.discard()
+            assertEquals("it never left for a moment", 0, maybeLanded)
         }
 
     @Test
