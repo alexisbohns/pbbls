@@ -177,6 +177,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onEditSoul = { navigator.navigate(PebblesKey.SoulForm(key.soulId)) },
             // The moment's read page, not the edit form (R9).
             onOpenMoment = { navigator.navigate(PebblesKey.PebbleDetail(it)) },
+            onInvite = { navigator.navigate(PebblesKey.Invite) },
             showBack = !isInListDetailPane(),
         )
     }

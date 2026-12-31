@@ -59,6 +59,7 @@ import app.pbbls.android.core.ui.stones.rememberFamilies
  * @param onOpenMoment Opens the moment's read page (R9). It is path's screen,
  *   so it is reached through navigation rather than composed here (#914); this
  *   screen's resume refresh re-reads the list when it pops.
+ * @param onInvite Opens the invite, from the sheet that says which connection they are.
  * @param showBack False beside its list on a large screen (#940): the list is
  *   the way back, and system back still pops.
  */
@@ -68,16 +69,21 @@ fun SoulDetailScreen(
     onBack: () -> Unit,
     onEditSoul: () -> Unit,
     onOpenMoment: (String) -> Unit,
+    onInvite: () -> Unit,
     modifier: Modifier = Modifier,
     showBack: Boolean = true,
     viewModel: SoulDetailViewModel = hiltViewModel(),
+    connection: SoulConnectionViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
 
     // Guarded on the id, so a rotation re-runs this without re-fetching.
-    LaunchedEffect(soulId) { viewModel.start(soulId) }
+    LaunchedEffect(soulId) {
+        viewModel.start(soulId)
+        connection.start(soulId)
+    }
 
     // Returning from the edit form must re-read the soul: the ViewModel is
     // scoped to the back stack entry, which survives the round trip.
@@ -97,6 +103,7 @@ fun SoulDetailScreen(
         familiesFor = palettes::familiesOf,
         modifier = modifier,
         hapticsOn = viewModel.hapticsOn,
+        connection = { SoulConnection(viewModel = connection, name = it.name, onInvite = onInvite) },
     )
 
     covers.pendingDeletion?.let { target ->
@@ -119,6 +126,7 @@ fun SoulDetailScreen(
  * @param showBack False beside its list on a large screen (#940): the list is
  *   the way back, and system back still pops.
  * @param hapticsOn Pebbles' haptics switch (#1242 D23), for the rows' long press.
+ * @param connection Which connection they are (F16), under the header.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -133,6 +141,7 @@ fun SoulDetailContent(
     hapticsOn: Boolean,
     modifier: Modifier = Modifier,
     showBack: Boolean = true,
+    connection: @Composable (SoulWithGlyph) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -195,6 +204,7 @@ fun SoulDetailContent(
                 Column(Modifier.fillMaxSize()) {
                     SoulHeader(soul = state.soul, momentCount = state.moments.size)
                     if (state.moments.isEmpty()) {
+                        Box(Modifier.padding(horizontal = 16.dp)) { connection(state.soul) }
                         ProfileEmptyState(
                             title = stringResource(R.string.soul_detail_empty_message),
                         )
@@ -207,6 +217,7 @@ fun SoulDetailContent(
                                     .padding(horizontal = 16.dp)
                                     .padding(bottom = 32.dp),
                         ) {
+                            connection(state.soul)
                             PebblesListSection(
                                 rows =
                                     state.moments.map { moment ->

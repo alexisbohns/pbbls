@@ -1,5 +1,7 @@
 package app.pbbls.android.core.data
 
+import androidx.annotation.StringRes
+import app.pbbls.android.R
 import app.pbbls.android.core.model.SoulLink
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlinx.serialization.json.JsonObject
@@ -110,3 +112,15 @@ private fun nameKey(name: String): String =
         .trim()
         .replace(blanks, " ")
         .lowercase(Locale.ROOT)
+
+/** Why a link was not written, or not undone ([fallback]). */
+@StringRes
+fun soulLinkErrorMessage(
+    failure: Throwable,
+    @StringRes fallback: Int,
+): Int =
+    when (SoulLinkRefusal.of(failure)) {
+        SoulLinkRefusal.ALREADY_LINKED -> R.string.soul_link_error_taken
+        SoulLinkRefusal.CONNECTION_GONE -> R.string.soul_link_error_gone
+        null -> if (failure.toDataError() == DataError.Unauthorized) R.string.connections_error_session else fallback
+    }
