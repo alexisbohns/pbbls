@@ -63,11 +63,15 @@ internal val MomentAudience.glyph: PbblsGlyph
 internal data class SharingLine(
     /** "Only you", "Léa and Tom", "My connections"… */
     val label: String,
-    val level: MomentAudience,
+    /** Null when nobody can say who sees it: [label] says so, and the tap reads the moment. */
+    val level: MomentAudience?,
     /** The moment is shared and its photo is not. */
     val photoStaysPrivate: Boolean = false,
     /** Opens the sharing sheet; null while the page cannot (a seed, the print). */
     val onTap: (() -> Unit)? = null,
+    /** What the tap does, in words, when it does not open the sheet. */
+    val check: String? = null,
+    val isChecking: Boolean = false,
 )
 
 /** "Only you", "Léa and Tom", "My connections"… Until the names are known, "Some people". */

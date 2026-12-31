@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -166,15 +167,13 @@ class KeptViewModel
         /** What is left to say of a share that is over without having shown the moment to everyone picked. */
         private var lastWord: ShareNotice? = null
 
-        /** A share made in the sharing sheet had no answer, and no read has settled it. */
-        private var isAudienceLost = false
         private var shareJob: Job? = null
         private var checkJob: Job? = null
         private var leaving: Job? = null
         private var holds = 0
 
         init {
-            viewModelScope.launch { audiences.named.collect { publish() } }
+            viewModelScope.launch { merge(audiences.named, audiences.unsure).collect { publish() } }
             viewModelScope.launch {
                 choice.state.collect { now ->
                     // The last person the refused share was for is no longer a connection.
@@ -203,18 +202,19 @@ class KeptViewModel
             load()
         }
 
-        fun retry() = load()
+        fun retry() = load(isAsked = true)
 
-        private fun load() {
+        /** @param isAsked by the person, not by the page itself: see [AudienceKnowledge.read]. */
+        private fun load(isAsked: Boolean = false) {
             hasFailed = false
             detail = null
             publish()
-            reload()
+            reload(isAsked)
         }
 
-        private fun reload(): Job {
+        private fun reload(isAsked: Boolean = false): Job {
             loadJob?.cancel()
-            return viewModelScope.launch { fetch() }.also { loadJob = it }
+            return viewModelScope.launch { fetch(isAsked) }.also { loadJob = it }
         }
 
         /** Back in front: from a door, from the invite screen, or from another app. The first one is the start's own. */
@@ -227,10 +227,10 @@ class KeptViewModel
         }
 
         /** False when the moment could not be read. */
-        private suspend fun fetch(): Boolean {
+        private suspend fun fetch(isAsked: Boolean = false): Boolean {
             peopleWrites.awaitIdle(momentId)
             val turn = saver?.turn
-            val read = runCatchingCancellable { audiences.read(momentId) { moments.loadMoment(momentId) } }
+            val read = runCatchingCancellable { audiences.read(momentId, isAsked) { moments.loadMoment(momentId) } }
             read
                 .onSuccess { onRead(it, crossedASave = turn != saver?.turn) }
                 .onFailure {
@@ -674,9 +674,10 @@ class KeptViewModel
         private fun noticeNow(): ShareNotice? {
             val owed = pending
             return when {
-                choice.state.value.isUnchecked || isAudienceLost -> ShareNotice.Unchecked
+                choice.state.value.isUnchecked -> ShareNotice.Unchecked
                 owed?.adds != null -> ShareNotice.NotAdded(owed.adds.name)
                 owed != null -> ShareNotice.Refused
+                audiences.isUnsure(momentId) -> ShareNotice.Unchecked
                 else -> lastWord
             }
         }
@@ -686,7 +687,6 @@ class KeptViewModel
             val known = audiences.of(momentId) ?: return
             if (choice.state.value.isHeld) return
             choice.momentRead(known)
-            isAudienceLost = false
             val owed = pending ?: return
             if (owed.isOwed(known)) holdShare(owed.copy(choice = choice.state.value)) else forgetShare()
         }
@@ -702,7 +702,8 @@ class KeptViewModel
             val adds = pending?.adds
             runShare {
                 when {
-                    now.mustReadPeople -> choice.readPeople()
+                    // The moment first: the share may have landed since, or been made elsewhere.
+                    now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople()
                     adds != null -> if (flushOrHold() && takeUpAdding(adds)) share(adds)
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
                     flushOrHold() -> share(adds = null)
@@ -759,7 +760,7 @@ class KeptViewModel
         /** Reads the moment and sends nothing. */
         fun onCheckAgain() {
             if (isOver || checkJob?.isActive == true) return
-            val job = reload()
+            val job = reload(isAsked = true)
             checkJob = job
             job.invokeOnCompletion { publish() }
             publish()
@@ -779,7 +780,6 @@ class KeptViewModel
         /** The sharing sheet's save had no answer. The sheet stays, and can still save any choice, Only you included. */
         fun onAudienceUnknown() {
             forgetShare()
-            isAudienceLost = true
             pathChanges.send(PathChange.Audience(momentId))
             publish()
         }

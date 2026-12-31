@@ -123,7 +123,7 @@ class SharingViewModel
             opening =
                 viewModelScope.launch {
                     runCatchingCancellable {
-                        val detail = audiences.read(momentId) { reads.loadMoment(momentId) }
+                        val detail = audiences.read(momentId, isAsked = true) { reads.loadMoment(momentId) }
                         // A share crossed this read and has no answer, or this build does not know the level: nobody can
                         // say what the sheet should start from.
                         detail.withSharing(checkNotNull(audiences.of(momentId)) { "who sees the moment is not known" })

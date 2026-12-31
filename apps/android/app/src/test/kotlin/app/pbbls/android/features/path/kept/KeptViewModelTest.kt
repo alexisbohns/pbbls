@@ -1024,6 +1024,81 @@ class KeptViewModelTest {
         }
 
     @Test
+    fun `back in front after a lost answer, nobody is named and Check again is still there`() =
+        runTest {
+            val page = lost(landed = false)
+            page.vm.onResumed()
+            page.vm.onResumed()
+            advanceUntilIdle()
+            assertEquals("it may still land", ShareNotice.Unchecked, page.ui.notice)
+            assertNull(page.ui.seenBy)
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Refused, page.ui.notice)
+        }
+
+    @Test
+    fun `back in front after a lost answer, the share found there ends the doubt`() =
+        runTest {
+            val page = lost(landed = true)
+            page.vm.onResumed()
+            page.vm.onResumed()
+            advanceUntilIdle()
+            assertNull(page.ui.notice)
+            assertEquals(withLea, page.ui.seenBy)
+        }
+
+    @Test
+    fun `an audience that can no longer be read is not named, and can be asked for`() =
+        runTest {
+            val page = open()
+            page.vm.onResumed()
+            page.server.readsFail = true
+            page.vm.onResumed()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertNull(page.ui.seenBy)
+            assertFalse("Show to… says it is at Me", page.ui.showsBar)
+            page.server.readsFail = false
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertNull(page.ui.notice)
+            assertTrue(page.ui.showsBar)
+        }
+
+    @Test
+    fun `a slow read of the page never erases a share made since`() =
+        runTest {
+            val page = open()
+            page.vm.onResumed()
+            val slow = CompletableDeferred<Unit>()
+            page.server.readGate = slow
+            page.vm.onResumed()
+            runCurrent()
+            page.server.readGate = null
+            page.audiences.send(page.id, withLea) { page.server.setAudience(page.id, withLea) }
+            slow.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(withLea, page.ui.seenBy)
+        }
+
+    @Test
+    fun `when a name is missing, Try again reads the moment too, and a share found there is over`() =
+        runTest {
+            val page = Page()
+            val owed = failed("c-1", "c-2")
+            page.connections.failNext = IOException("offline")
+            page.pendings.set(page.id, owed.copy(choice = owed.choice.copy(mustReadPeople = true)))
+            open(page, keptAtOnce = false)
+            page.server.change(page.id) { it.withSharing(people("c-1", "c-2")) }
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertTrue(page.server.audiences.isEmpty())
+            assertNull(page.ui.notice)
+            assertEquals(people("c-1", "c-2"), page.ui.seenBy)
+        }
+
+    @Test
     fun checkFindsItDeleted() =
         runTest {
             val page = lost(landed = false)

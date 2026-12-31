@@ -408,6 +408,7 @@ fun PebbleDetailScreen(
             viewModel.stopVoice()
             detail?.let { sharing.open(it, SharingPage.PARTS) }
         },
+        onCheckAudience = viewModel::checkAudience,
         onWhoWasThere = {
             viewModel.stopVoice()
             detail?.let(people::open)
@@ -540,6 +541,8 @@ internal fun PebbleDetailContent(
     connections: List<Connection> = emptyList(),
     /** The sharing row and its menu entry: who sees each part. */
     onWhoCanSee: () -> Unit = {},
+    /** "Check again", when nobody can say who sees the moment. */
+    onCheckAudience: () -> Unit = {},
     /** The people row: who was there. Null draws no row (previews and tests that are not about it). */
     onWhoWasThere: (() -> Unit)? = null,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
@@ -672,7 +675,13 @@ internal fun PebbleDetailContent(
                         photoStaysPrivate = moment.photoStaysPrivate,
                         onTap = onWhoCanSee.takeIf { !loading && running == null },
                     )
-                }
+                } ?: SharingLine(
+                    label = stringResource(R.string.sharing_unchecked),
+                    level = null,
+                    check = stringResource(R.string.kept_check_again),
+                    isChecking = content?.isCheckingAudience == true,
+                    onTap = onCheckAudience.takeIf { running == null && content?.isCheckingAudience != true },
+                ).takeIf { content?.isAudienceUnsure == true }
             }
             // None while the moment loads: the Path's seed does not know its people, and the question would be a wrong answer.
             val peopleLine: @Composable (MomentDetail) -> WhoWasThereLine? = { moment ->

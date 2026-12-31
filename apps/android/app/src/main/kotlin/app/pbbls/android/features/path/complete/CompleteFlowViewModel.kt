@@ -105,7 +105,10 @@ data class CompleteFlowUiState(
     val hasWords: Boolean = true,
     /** The moment has a voice note: it is told already, so words earn no more karma (#1944). */
     val hasVoice: Boolean = false,
-    /** Who can read the moment, as [AudienceKnowledge] can say it; completing it changes nothing there. Null: not known. */
+    /**
+     * Who can read the moment, as [AudienceKnowledge] can say it; completing it changes nothing there. Null: not known, and
+     * the row says nobody. A tap on it opens the sheet, which reads the moment.
+     */
     val sharing: MomentSharing? = null,
     /** One edit of the finished pebble is in flight: the end screen's rows sit out. */
     val isEditing: Boolean = false,
@@ -300,7 +303,7 @@ class CompleteFlowViewModel
             momentLoad =
                 viewModelScope.launch {
                     peopleWrites.awaitIdle(id)
-                    runCatchingCancellable { audiences.read(id) { reads.loadMoment(id) } }
+                    runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } }
                         .onSuccess { detail ->
                             // A re-created entry (process death on the end screen, then back from Edit moment) finds a
                             // pebble this VM never made: a blank valence step over it would let a full payload replace its
@@ -517,7 +520,7 @@ class CompleteFlowViewModel
             rereading?.cancel()
             rereading =
                 viewModelScope.launch {
-                    runCatchingCancellable { audiences.read(id) { reads.loadMoment(id) } }
+                    runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } }
                         .onSuccess { detail ->
                             _uiState.update { it.copy(hasWords = detail.hasWords, hasVoice = detail.voice != null) }
                             // Words added in Edit moment (or a photo changed) reach the card; its selection stays when still met.
@@ -597,9 +600,11 @@ class CompleteFlowViewModel
         ): MomentDetail? {
             val attempt =
                 if (isLimited) {
-                    withTimeoutOrNull(MOMENT_READ_TIMEOUT_MS) { runCatchingCancellable { audiences.read(id) { reads.loadMoment(id) } } }
+                    withTimeoutOrNull(
+                        MOMENT_READ_TIMEOUT_MS,
+                    ) { runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } } }
                 } else {
-                    runCatchingCancellable { audiences.read(id) { reads.loadMoment(id) } }
+                    runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } }
                 }
             if (attempt == null) Log.w(TAG, "$what moment read timed out")
             attempt?.onFailure { Log.w(TAG, "$what moment read failed", it) }
