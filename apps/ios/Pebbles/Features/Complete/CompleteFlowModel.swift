@@ -24,9 +24,6 @@ struct CompletionResult: Equatable {
 @Observable
 @MainActor
 final class CompleteFlowModel {
-    /// One tap is one answer: a second one this soon is the same (F17).
-    static let settling: Duration = .milliseconds(300)
-
     private(set) var sentence = SentenceState()
     var draft: CompleteDraft { sentence.draft }
     private(set) var step: CompleteStep = .sentence
@@ -52,9 +49,7 @@ final class CompleteFlowModel {
     @ObservationIgnored private var hasRestored = false
     /// The server has the pebble: no draft may come back.
     @ObservationIgnored private var isMade = false
-    @ObservationIgnored private var isAnswering = false
-    @ObservationIgnored private var restsUntil: ContinuousClock.Instant?
-    @ObservationIgnored private var lastToggle: (id: UUID, at: ContinuousClock.Instant)?
+    @ObservationIgnored private var taps = SentenceTaps()
     /// The karma of the moment's pebble before the first try: a retry of a write that landed still
     /// says what it earned (R13).
     @ObservationIgnored private var karmaBefore: Int?
@@ -75,7 +70,7 @@ final class CompleteFlowModel {
     init(shares: PendingShares = .shared,
          haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
          now: @escaping () -> ContinuousClock.Instant = { .now },
-         pause: @escaping () async -> Void = { try? await Task.sleep(for: CompleteFlowModel.settling) }) {
+         pause: @escaping () async -> Void = { try? await Task.sleep(for: SentenceTaps.settling) }) {
         self.shares = shares
         self.haptic = haptic
         self.now = now
@@ -94,7 +89,7 @@ final class CompleteFlowModel {
         if let listener { self.listener = listener }
         if let known { people.start(from: known) }
         keep()
-        rest()
+        taps.rest(from: now())
         do {
             if people.start == nil {
                 let read = try await readPeople(server)
@@ -132,11 +127,8 @@ final class CompleteFlowModel {
 
     /// Nothing answers while an answer settles, a question has just come, or the pebble is being made.
     private var takesTaps: Bool {
-        guard step == .sentence, !isCompleting, !isClosing, !isAnswering else { return false }
-        return restsUntil.map { now() >= $0 } ?? true
+        step == .sentence && !isCompleting && !isClosing && taps.areTaken(at: now())
     }
-
-    private func rest() { restsUntil = now() + Self.settling }
 
     /// One answer of the first two questions: seen, then the question leaves.
     func answer(_ action: SentenceState.Action) async {
@@ -144,29 +136,26 @@ final class CompleteFlowModel {
         haptic(.selection)
         sentence.reduce(action)
         keep()
-        isAnswering = true
+        taps.isAnswering = true
         await pause()
-        isAnswering = false
+        taps.isAnswering = false
         guard step == .sentence, !isClosing else { return }
-        move { $0.reduce(.accept) }
+        move(.accept)
     }
 
     /// Everything else a tap or a swipe does to the sentence.
     func send(_ action: SentenceState.Action) {
         guard takesTaps else { return }
-        if case .emotion(let id) = action, !isFirstTap(on: id) { return }
-        if case .domain(let id) = action, !isFirstTap(on: id) { return }
-        let before = sentence
-        move { $0.reduce(action) }
-        if sentence == before { haptic(.warning) } else {
-            haptic(sentence.draft == before.draft ? .advance : .selection)
-        }
+        let before = draft
+        guard let felt = taps.send(action, to: &sentence, at: now()) else { return }
+        if draft != before { keep() }
+        haptic(felt)
     }
 
     /// The list's sheet was pulled down: it is gone, whatever the clock says.
     func closeAll() {
         guard sentence.showsAll else { return }
-        move { $0.reduce(.closeAll) }
+        move(.closeAll)
     }
 
     /// True when there is no question before this one: the flow is to be left.
@@ -177,19 +166,10 @@ final class CompleteFlowModel {
         return false
     }
 
-    private func move(_ change: (inout SentenceState) -> Void) {
-        let before = sentence
-        change(&sentence)
-        if sentence.question != before.question || sentence.showsAll != before.showsAll { rest() }
-        if sentence.draft != before.draft { keep() }
-    }
-
-    /// A double tap on one cell is one tap; two cells may follow each other fast.
-    private func isFirstTap(on id: UUID) -> Bool {
-        let instant = now()
-        if let lastToggle, lastToggle.id == id, instant < lastToggle.at + Self.settling { return false }
-        lastToggle = (id, instant)
-        return true
+    private func move(_ action: SentenceState.Action) {
+        let before = draft
+        taps.move(&sentence, action, at: now())
+        if draft != before { keep() }
     }
 
     /// Writes the draft: at each answer, and once more on every way out.
@@ -210,7 +190,7 @@ final class CompleteFlowModel {
     private func showPeople() {
         let shown = MomentPeople.merged(people.start ?? [], adding: draft.pendingSoulIds)
         // The domains offered follow it: a tap already on its way is not for the new ones.
-        if shown.isEmpty != peopleShown.isEmpty, sentence.question == .domain { rest() }
+        if shown.isEmpty != peopleShown.isEmpty, sentence.question == .domain { taps.rest(from: now()) }
         peopleShown = shown
     }
 

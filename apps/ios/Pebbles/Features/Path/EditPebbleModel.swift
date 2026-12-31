@@ -57,9 +57,7 @@ final class EditPebbleModel: Identifiable {
     private var doubted: Set<CompleteDraft.Answer> = []
     /// Before the first try: trying again still says what the edit earned.
     @ObservationIgnored private var karmaBefore: Int?
-    @ObservationIgnored private var isAnswering = false
-    @ObservationIgnored private var restsUntil: ContinuousClock.Instant?
-    @ObservationIgnored private var lastToggle: (id: UUID, at: ContinuousClock.Instant)?
+    @ObservationIgnored private var taps = SentenceTaps()
 
     @ObservationIgnored private let momentId: UUID
     @ObservationIgnored private let pebbleId: UUID
@@ -73,7 +71,7 @@ final class EditPebbleModel: Identifiable {
     init?(detail: MomentDetail, server: EditPebbleServer,
           haptic: @escaping @MainActor (TapHaptic) -> Void = { TapHaptics.play($0) },
           now: @escaping () -> ContinuousClock.Instant = { .now },
-          pause: @escaping () async -> Void = { try? await Task.sleep(for: CompleteFlowModel.settling) }) {
+          pause: @escaping () async -> Void = { try? await Task.sleep(for: SentenceTaps.settling) }) {
         guard let pebble = detail.pebble else { return nil }
         momentId = detail.id
         pebbleId = pebble.id
@@ -86,15 +84,10 @@ final class EditPebbleModel: Identifiable {
         sentence = SentenceState(draft: CompleteDraft(from: pebble))
     }
 
-    // MARK: The sentence, with the taps of `CompleteFlowModel`
+    // MARK: The sentence
 
     /// Nothing answers while an answer settles, a question has just come, or a save runs.
-    private var takesTaps: Bool {
-        guard !isSaving, !isAnswering else { return false }
-        return restsUntil.map { now() >= $0 } ?? true
-    }
-
-    private func rest() { restsUntil = now() + CompleteFlowModel.settling }
+    private var takesTaps: Bool { !isSaving && taps.areTaken(at: now()) }
 
     func open(at question: SentenceQuestion) {
         guard !isSaving else { return }
@@ -102,7 +95,7 @@ final class EditPebbleModel: Identifiable {
         openedAt = question
         sentence.reduce(.open(question))
         isOpen = true
-        rest()
+        taps.rest(from: now())
     }
 
     /// One answer of the first two questions: seen, then the question leaves.
@@ -110,29 +103,23 @@ final class EditPebbleModel: Identifiable {
         guard takesTaps, sentence.takes(action) else { return }
         haptic(.selection)
         sentence.reduce(action)
-        isAnswering = true
+        taps.isAnswering = true
         await pause()
-        isAnswering = false
+        taps.isAnswering = false
         guard isOpen else { return }
-        move(.accept)
+        taps.move(&sentence, .accept, at: now())
     }
 
     /// Everything else a tap or a swipe does to the sentence.
     func send(_ action: SentenceState.Action) {
-        guard takesTaps else { return }
-        if case .emotion(let id) = action, !isFirstTap(on: id) { return }
-        if case .domain(let id) = action, !isFirstTap(on: id) { return }
-        let before = sentence
-        move(action)
-        if sentence == before { haptic(.warning) } else {
-            haptic(sentence.draft == before.draft ? .advance : .selection)
-        }
+        guard takesTaps, let felt = taps.send(action, to: &sentence, at: now()) else { return }
+        haptic(felt)
     }
 
     /// The list's sheet was pulled down: it is gone, whatever the clock says.
     func closeAll() {
         guard sentence.showsAll else { return }
-        move(.closeAll)
+        taps.move(&sentence, .closeAll, at: now())
     }
 
     func goBack() {
@@ -144,20 +131,6 @@ final class EditPebbleModel: Identifiable {
     func closeSentence() {
         guard !isSaving else { return }
         isOpen = false
-    }
-
-    private func move(_ action: SentenceState.Action) {
-        let before = sentence
-        sentence.reduce(action)
-        if sentence.question != before.question || sentence.showsAll != before.showsAll { rest() }
-    }
-
-    /// A double tap on one cell is one tap; two cells may follow each other fast.
-    private func isFirstTap(on id: UUID) -> Bool {
-        let instant = now()
-        if let lastToggle, lastToggle.id == id, instant < lastToggle.at + CompleteFlowModel.settling { return false }
-        lastToggle = (id, instant)
-        return true
     }
 
     // MARK: The page
