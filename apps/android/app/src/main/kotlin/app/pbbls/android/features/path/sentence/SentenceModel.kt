@@ -146,6 +146,12 @@ class SentenceModel(
         show(current.copy(draft = current.draft.copy(pendingSoulIds = ids)))
     }
 
+    /**
+     * Silent, and at any time: the sentence never asks for a collection. The end screen chose one, or the server refused the
+     * draft's, which is then gone.
+     */
+    fun settleCollection(id: String?) = show(current.copy(draft = current.draft.copy(collectionId = id)))
+
     /** The last button. True once, when the sentence is complete: the caller then writes, and answers with one of the three below. */
     fun beginSending(): Boolean {
         if (!isListening || !current.draft.isComplete) return false

@@ -340,4 +340,16 @@ class SentenceModelTest {
         model.toggleDomain("b")
         assertEquals(listOf("a", "b"), model.draft.domainIds)
     }
+
+    /** Off the end screen's row, or gone from the server: neither is an answer, so neither buzzes nor waits. */
+    @Test
+    fun `the collection is settled at once and in silence, and nothing else moves`() {
+        val model = model(DOMAIN)
+        val before = model.state.value
+        model.settleCollection("k1")
+        assertEquals(before.copy(draft = answered.copy(collectionId = "k1")), model.state.value)
+        model.settleCollection(null)
+        assertEquals(before, model.state.value)
+        assertTrue(haptics.isEmpty())
+    }
 }
