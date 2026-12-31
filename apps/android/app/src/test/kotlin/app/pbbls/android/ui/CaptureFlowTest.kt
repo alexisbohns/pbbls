@@ -147,14 +147,37 @@ class CaptureFlowTest : AppUiTest() {
         writes.failOnAudience = postgrestException("audience_not_allowed")
         onText(string(R.string.sharing_keep_one, "Léa")).performClick()
         compose.waitForIdle()
-        onText(R.string.action_retry).assertDoesNotExist()
-        // It shows the moment, so it says to whom.
-        onText(string(R.string.sharing_show_one, "Léa")).performClick()
+        // The line names who will see it, over the web's own words.
+        onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
+        onText(R.string.action_retry).performClick()
         compose.waitForIdle()
 
         assertEquals(1, writes.saved.size)
         assertEquals(1, writes.audiences.size)
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `when the line cannot say who is gone, Try again reads the people first and names who is left`() {
+        connections.connections = listOf(connection("c-1", "Léa"), connection("c-2", "Tom"))
+        onCaptureNameStep("Walk")
+        onText("Léa").performClick()
+        onText("Tom").performClick()
+        writes.failOnAudience = postgrestException("connection_not_found", sqlState = "P0002")
+        connections.failNext = IOException("offline")
+        onText(string(R.string.sharing_keep_two, "Léa", "Tom")).performClick()
+        compose.waitForIdle()
+        onText(string(R.string.sharing_kept_two, "Léa", "Tom")).assertIsDisplayed()
+
+        connections.connections = listOf(connection("c-1", "Léa"))
+        onText(R.string.action_retry).performClick()
+        compose.waitForIdle()
+        assertEquals(1, writes.audienceCalls)
+        onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
+
+        onText(R.string.action_retry).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), writes.audiences.map { it.second })
     }
 
     @Test
@@ -167,7 +190,7 @@ class CaptureFlowTest : AppUiTest() {
         compose.waitForIdle()
 
         onText(R.string.sharing_unchecked).assertIsDisplayed()
-        onText(string(R.string.sharing_show_one, "Léa")).assertDoesNotExist()
+        onText(R.string.action_retry).assertDoesNotExist()
         onText(R.string.action_close).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).assertIsDisplayed()

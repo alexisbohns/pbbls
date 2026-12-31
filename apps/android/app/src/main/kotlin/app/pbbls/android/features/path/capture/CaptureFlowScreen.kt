@@ -334,7 +334,6 @@ fun CaptureFlowContent(
         UnsharedDialog(
             unshared = it,
             message = uiState.choice.words().notYetText(LocalResources.current),
-            showText = uiState.choice.words().text(LocalResources.current, SaveVerb.SHOW),
             onRetry = onRetryShare,
             onLeave = onLeaveUnshared,
         )
@@ -585,15 +584,14 @@ internal fun CaptureCloseDialog(
 
 /**
  * The moment is kept and its sharing did not go through. A refusal can be tried again; when the answer was lost nobody
- * knows who sees the moment, so there is nothing to retry and nothing to claim. The button that tries again shows the
- * moment, so it names who will see it ([showText]).
+ * knows who sees the moment, so there is nothing to retry and nothing to claim. [message] names who the button that tries
+ * again is for; when it cannot, that button reads the people first (`SharingChoiceState.mustReadPeople`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun UnsharedDialog(
     unshared: Unshared,
     message: String,
-    showText: String,
     onRetry: () -> Unit,
     onLeave: () -> Unit,
 ) {
@@ -604,7 +602,7 @@ internal fun UnsharedDialog(
             when {
                 unshared.isUnchecked -> TextButton(onClick = onLeave) { Text(stringResource(R.string.action_close)) }
                 unshared.isSending -> LoadingIndicator(Modifier.size(SENDING_SPINNER))
-                else -> TextButton(onClick = onRetry) { Text(showText, textAlign = TextAlign.End) }
+                else -> TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             }
         },
         dismissButton =

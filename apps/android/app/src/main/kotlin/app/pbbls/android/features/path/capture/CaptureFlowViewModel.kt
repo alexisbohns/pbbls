@@ -875,19 +875,35 @@ class CaptureFlowViewModel
                     _uiState.update { it.copy(unshared = Unshared(isUnchecked = outcome == ShareOutcome.Unchecked)) }
                     model.waitForSharing(null)
                 }
-                ShareOutcome.PersonGone -> {
-                    val pick = choice.state.value.pick
-                    messagePick = pick
-                    _uiState.update { it.copy(unshared = null) }
-                    model.waitForSharing(if (pick.isMe) R.string.sharing_stays_with_you else R.string.sharing_someone_gone)
-                }
+                ShareOutcome.PersonGone -> askAgain()
             }
         }
 
+        /** Someone picked is gone: the page says so, and its button names who is left. */
+        private fun askAgain() {
+            val pick = choice.state.value.pick
+            messagePick = pick
+            _uiState.update { it.copy(unshared = null) }
+            model.waitForSharing(if (pick.isMe) R.string.sharing_stays_with_you else R.string.sharing_someone_gone)
+        }
+
+        /**
+         * Shows the moment to who the line over the button names. When that line cannot name them, this tap only reads the
+         * people, and the next one shares.
+         */
         fun onRetryShare() {
             val unshared = _uiState.value.unshared ?: return
             val id = keptId ?: return
-            if (unshared.isUnchecked || unshared.isSending || !choice.hold()) return
+            if (unshared.isUnchecked || unshared.isSending) return
+            if (choice.state.value.mustReadPeople) {
+                _uiState.update { it.copy(unshared = unshared.copy(isSending = true)) }
+                viewModelScope.launch {
+                    choice.readPeople()
+                    if (choice.state.value.pick.isMe) askAgain() else _uiState.update { it.copy(unshared = unshared) }
+                }
+                return
+            }
+            if (!choice.hold()) return
             _uiState.update { it.copy(unshared = unshared.copy(isSending = true)) }
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 withContext(NonCancellable) { share(id, keptThenComplete) }

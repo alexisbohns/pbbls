@@ -377,14 +377,17 @@ class CaptureKeepTest {
         runTest {
             val handle = SavedStateHandle()
             val h = page(handle)
+            // An id no random one can hold.
+            h.connections.connections = listOf(connection("lea-id", "Léa"), tom)
+            h.viewModel.choice.load()
             pickPhoto(h.viewModel)
             advanceUntilIdle()
             settle()
-            h.viewModel.choice.tapPerson("c-1")
+            h.viewModel.choice.tapPerson("lea-id")
             h.viewModel.choice.answerPhoto(true)
             advanceUntilIdle()
             val copy = bundleOf(handle)
-            assertFalse("no name, no id", copy.keys().any { key -> copy.get<Any>(key).toString().contains("c-1") })
+            assertFalse("no name, no id", copy.keys().any { key -> copy.get<Any>(key).toString().contains("lea-id") })
 
             val again = Harness(copy)
             again.connections.connections = listOf(lea, tom)
@@ -536,6 +539,86 @@ class CaptureKeepTest {
             val ends = h.ends(this) { h.viewModel.save(thenComplete = true) }
             assertEquals(listOf<CaptureFlowEffect>(CaptureFlowEffect.SavedThenComplete("moment-new")), ends)
             assertEquals(0, h.writes.audienceCalls)
+        }
+
+    // ---- Retry: only for who the line names ----
+
+    private suspend fun TestScope.refusedAsGone(people: List<String>): Harness {
+        val h = page()
+        people.forEach(h.viewModel.choice::tapPerson)
+        h.writes.failOnAudience = personGone
+        h.connections.failNext = IOException("offline")
+        h.viewModel.save(thenComplete = false)
+        advanceUntilIdle()
+        assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
+        assertEquals(people, h.pick.people)
+        assertEquals(1, h.writes.audienceCalls)
+        return h
+    }
+
+    @Test
+    fun `someone gone and no list to tell who, Retry reads the list and sends nothing until it is read`() =
+        runTest {
+            val h = refusedAsGone(listOf("c-1", "c-2"))
+            h.connections.failNext = IOException("offline")
+            repeat(2) {
+                assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
+                assertEquals(1, h.writes.audienceCalls)
+                if (it == 0) assertEquals("not read: nothing changed", Unshared(isUnchecked = false), h.ui.unshared)
+                h.connections.connections = listOf(lea)
+            }
+            // Read now: Tom has left, and the line names Léa.
+            assertEquals(listOf("c-1"), h.pick.people)
+            assertEquals(Unshared(isUnchecked = false), h.ui.unshared)
+
+            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
+            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
+        }
+
+    @Test
+    fun `nobody left once the list is read, nothing is sent and the moment stays for me`() =
+        runTest {
+            val h = refusedAsGone(listOf("c-1", "c-2"))
+            h.connections.connections = emptyList()
+            assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
+            assertEquals(Pick.ME, h.pick)
+            assertNull(h.ui.unshared)
+            assertEquals(R.string.sharing_stays_with_you, h.ui.flow.errorRes)
+            assertEquals(1, h.writes.audienceCalls)
+        }
+
+    @Test
+    fun `someone without a name is read again before Retry shows them the moment`() =
+        runTest {
+            val h = page()
+            h.connections.connections = listOf(connection("c-1", null), tom)
+            h.viewModel.choice.load()
+            advanceUntilIdle()
+            h.viewModel.choice.tapPerson("c-1")
+            h.writes.failOnAudience = postgrestException("audience_not_allowed")
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            h.connections.connections = listOf(lea, tom)
+            assertTrue(h.ends(this) { h.viewModel.onRetryShare() }.isEmpty())
+            assertTrue(h.writes.audiences.isEmpty())
+            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
+            assertEquals(listOf("moment-new" to withLea), h.writes.audiences)
+        }
+
+    @Test
+    fun `two taps on Retry while the list is read are one read`() =
+        runTest {
+            val h = refusedAsGone(listOf("c-1", "c-2"))
+            val before = h.connections.listCount
+            h.viewModel.onRetryShare()
+            h.viewModel.onRetryShare()
+            advanceUntilIdle()
+            assertEquals(before + 1, h.connections.listCount)
+            assertEquals(1, h.writes.audienceCalls)
+            // Everyone is still there: they are named, and the next tap is for them.
+            assertEquals(listOf("c-1", "c-2"), h.pick.people)
+            assertEquals(1, h.ends(this) { h.viewModel.onRetryShare() }.size)
+            assertEquals(1, h.writes.audiences.size)
         }
 
     // ---- The close dialog: never a way round the bar's button ----

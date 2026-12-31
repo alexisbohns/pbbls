@@ -70,6 +70,11 @@ data class SharingChoiceState(
     val isHeld: Boolean = false,
     /** A share's answer was lost and the moment has not been read since. */
     val isUnchecked: Boolean = false,
+    /**
+     * A share was refused and the page's line cannot say who it was for: someone picked has no known name, or someone is
+     * gone and the list could not be read again. Nothing is tried again before [SharingChoice.readPeople].
+     */
+    val mustReadPeople: Boolean = false,
 ) {
     /** The server said there is none: Other then opens the invite screen. */
     val hasNoConnection: Boolean get() = connections?.isEmpty() == true
@@ -96,6 +101,13 @@ data class SharingChoiceState(
         get() = MomentSharing.of(pick.level, pick.people.toSet(), photosShared = asksPhoto && photo.value == true)
 
     val changed: Boolean get() = sharing != saved
+
+    /** Everyone picked one by one is a connection with a name. */
+    internal val namesEveryone: Boolean
+        get() =
+            pick.people.all { id ->
+                connections.orEmpty().any { it.connectionId == id && !it.peer.displayName.isNullOrBlank() }
+            }
 }
 
 /** Makes the choice of one page. */
@@ -239,7 +251,13 @@ class SharingChoice internal constructor(
     private suspend fun send(momentId: String): ShareOutcome {
         val outcome = write(momentId, state.value)
         asked = null
-        mutableState.update { it.copy(isHeld = false, isUnchecked = outcome == ShareOutcome.Unchecked) }
+        mutableState.update {
+            it.copy(
+                isHeld = false,
+                isUnchecked = outcome == ShareOutcome.Unchecked,
+                mustReadPeople = outcome == ShareOutcome.Refused && (it.mustReadPeople || !it.namesEveryone),
+            )
+        }
         return outcome
     }
 
@@ -273,6 +291,7 @@ class SharingChoice internal constructor(
         if (failure.isConnectionGone()) {
             // The only one picked is the one gone, whatever the read below answers.
             asked?.people?.singleOrNull()?.let(::drop)
+            mutableState.update { it.copy(mustReadPeople = true) }
             readConnections()
         }
         return if (state.value.pick != asked) ShareOutcome.PersonGone else ShareOutcome.Refused
@@ -289,6 +308,9 @@ class SharingChoice internal constructor(
 
     // ---- Reads ----
 
+    /** Before a refused share is tried again: whoever is gone leaves the pick, and the page's line names who is left. */
+    suspend fun readPeople() = readConnections()
+
     private suspend fun readConnections() {
         val turn = ++listsAsked
         runCatchingCancellable { connectionsService.list() }
@@ -296,7 +318,7 @@ class SharingChoice internal constructor(
                 if (turn < listShown) return
                 listShown = turn
                 mutableState.update {
-                    it.copy(connections = read, people = PeoplePhase.LOADED, pick = it.pick.among(read))
+                    it.copy(connections = read, people = PeoplePhase.LOADED, pick = it.pick.among(read), mustReadPeople = false)
                 }
             }.onFailure { failure ->
                 Log.e(TAG, "connections for sharing failed", failure)
