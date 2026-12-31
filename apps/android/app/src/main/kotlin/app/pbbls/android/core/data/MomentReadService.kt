@@ -78,8 +78,9 @@ class MomentReadService
             return moments
         }
 
+        /** [NoSuchElementException] when the moment is not there, which a read without the user's token may never say. */
         override suspend fun loadMoment(momentId: String): MomentDetail =
-            supabase.client
+            signedIn
                 .from(VIEW)
                 .select(Columns.raw(COLUMNS)) { filter { eq("id", momentId) } }
                 .decodeSingle()
@@ -93,7 +94,8 @@ class MomentReadService
          * For the reads whose "no rows" decides something. The library sends a request with the public key when it has no
          * live session: once a refresh has failed, and each time the app leaves the screen, while [SupabaseService.session]
          * still says signed in. The policies of `snaps` and `voice_notes` then answer an empty list, not an error, and the
-         * file of a kept moment would be deleted. This instance refuses to send without the user's token; it is decided as
+         * file of a kept moment would be deleted. The view refuses the public key today, but by a grant nothing here can see, and
+         * an edit is given up when its moment is gone. This instance refuses to send without the user's token; it is decided as
          * the request is built, so no session can end between a check and the read.
          */
         @OptIn(SupabaseExperimental::class)

@@ -25,6 +25,7 @@ import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import io.github.jan.supabase.auth.exception.SessionRequiredException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -568,6 +569,32 @@ class EditPebbleViewModelTest {
             assertTrue(h.state.isUnsure)
             tap(h) { save() }
             assertGone(h)
+        }
+
+    /** What [MomentReadService][app.pbbls.android.core.data.MomentReadService] throws while the library has no live session. */
+    @Test
+    fun `a read without a session never says the pebble is gone, before the write nor after a lost answer`() =
+        runTest {
+            val before = opened()
+            changeDuration(before, 3)
+            before.read.failMoment = SessionRequiredException("no session")
+            tap(before) { save() }
+            assertTrue(before.writes.completed.isEmpty())
+            assertFalse(before.state.isUnsure)
+
+            val after = opened()
+            changeDuration(after, 3)
+            after.writes.loseCompleteAnswer = true
+            after.writes.onComplete = { after.read.failMoment = SessionRequiredException("no session") }
+            tap(after) { save() }
+            assertEquals(1, after.writes.completed.size)
+
+            for (h in listOf(before, after)) {
+                assertFalse(h.state.isGone)
+                assertEquals(R.string.moment_save_error_generic, h.state.saveErrorRes)
+                assertEquals(3, h.state.sentence.draft.intensity)
+                assertTrue(h.state.canSave)
+            }
         }
 
     /** The answer is lost, and so is the check: the server may hold what was sent. */
