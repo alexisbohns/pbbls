@@ -138,7 +138,7 @@ final class SoulConnectionModel {
         }
     }
 
-    private static func message(for error: Error, fallback: String) -> String {
+    static func message(for error: Error, fallback: String) -> String {
         if let refusal = SoulLinkRefusal(error) { return refusal.message }
         return ConnectionsError.from(error) == .missingSession
             ? String(localized: "Please sign in again.") : fallback

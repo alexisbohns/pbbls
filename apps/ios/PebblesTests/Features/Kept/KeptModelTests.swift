@@ -26,7 +26,7 @@ struct KeptModelTests: KeepFixtures {
             server.seed(payload)
             server.connections = [KeptModelTests.lea, KeptModelTests.tom]
             id = try #require(server.moments.first?.id)
-            let server = server, id = id, flow = server.flow(), store = server.store
+            let server = server, id = id, sharer = server.sharer(), store = server.store
             let choice = AudienceChoice(store: AudienceChoice.Store(
                 connections: {
                     zip([KeptModelTests.lea, KeptModelTests.tom], ["Léa", "Tom"]).map {
@@ -49,7 +49,8 @@ struct KeptModelTests: KeepFixtures {
                     await waits?()
                     return seen
                 }, save: { _ = try await store.save($0) },
-                             share: { await flow.share(id, $0) }),
+                             share: { await sharer.share(id, $0) },
+                             links: { try server.linkList() }, connections: { try server.connectionList() }),
                 pendings: pendings,
                 background: BackgroundTime {
                     log("begin")
@@ -373,7 +374,7 @@ struct KeptModelTests: KeepFixtures {
         // The older read lands last.
         let read = try await shown(.neverArrived)
         read.server.beforeAnswer = {
-            _ = await read.server.flow().share(read.id, people(Self.lea))
+            _ = await read.server.sharer().share(read.id, people(Self.lea))
             await read.model.checkSharing()
         }
         await read.model.read()
@@ -381,7 +382,7 @@ struct KeptModelTests: KeepFixtures {
         // The older check does.
         let check = try await shown(.neverArrived)
         check.server.beforeAnswer = {
-            _ = await check.server.flow().share(check.id, people(Self.lea))
+            _ = await check.server.sharer().share(check.id, people(Self.lea))
             await check.model.read()
         }
         await check.model.checkSharing()
@@ -471,7 +472,7 @@ struct KeptModelTests: KeepFixtures {
         #expect(rig.server.shares.isEmpty && rig.model.pending == nil && rig.model.isAtMe && rig.model.note != nil)
 
         let shared = try await photoPage()
-        _ = await shared.server.flow().share(shared.id, people(Self.lea))
+        _ = await shared.server.sharer().share(shared.id, people(Self.lea))
         shared.pendings.set(.init(sharing: people(Self.lea), failure: .refused, names: []), for: shared.id)
         await shared.model.retryShare()
         #expect(shared.server.shares.count == 1 && shared.model.pending == nil)

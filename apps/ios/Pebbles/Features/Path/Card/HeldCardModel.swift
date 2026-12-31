@@ -69,6 +69,8 @@ final class HeldCardModel {
     @ObservationIgnored private var loadGeneration = 0
     @ObservationIgnored private let origin: AppTab
     private let pendings: PendingShares?
+    /// Nil when the page around this model asks by itself, as with `pendings`.
+    let oneMore: ShowToOneMore?
     @ObservationIgnored private let onChanged: @MainActor () -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "app.pbbls.ios", category: "held-card")
 
@@ -77,6 +79,7 @@ final class HeldCardModel {
     init(momentId: UUID, origin: AppTab, pendings: PendingShares? = nil, onChanged: @escaping @MainActor () -> Void) {
         self.momentId = momentId
         self.pendings = pendings
+        oneMore = pendings.map { ShowToOneMore(momentId: momentId, pendings: $0) }
         self.origin = origin
         self.onChanged = onChanged
     }
@@ -108,6 +111,7 @@ final class HeldCardModel {
         } catch {
             guard !Task.isCancelled, generation == loadGeneration else { return }
             logger.error("held card load failed: \(error.localizedDescription, privacy: .private)")
+            if WriteFailure(error) == .refused(.momentNotFound) { isGone = true }
             if detail == nil { phase = .failed }
         }
     }
@@ -161,6 +165,9 @@ final class HeldCardModel {
             self.loaded = Loaded(detail: loaded.detail, completion: nil)
         }
     }
+
+    /// A read found the moment deleted: the page closes.
+    private(set) var isGone = false
 
     // MARK: Who was there
 
@@ -221,6 +228,7 @@ final class HeldCardModel {
         self.loaded = Loaded(detail: detail, completion: loaded.completion)
         isWritingPeople = false
         doubtedAt = nil
+        oneMore?.peopleSaved(people.map(\.id))
     }
 
     // MARK: Who sees it
@@ -259,6 +267,36 @@ final class HeldCardModel {
         }
         guard !isAudienceInDoubt, let detail else { return isLoading ? .busy : .unreadable }
         return .ask(detail)
+    }
+
+    // MARK: One person more (F15)
+
+    /// It is being shown to someone: the page can neither be left nor changed.
+    var isShowing: Bool { oneMore?.isRunning == true }
+
+    /// "Show this moment to Tom too?", for someone just noted here.
+    var showQuestion: ShowProposal? { detail.flatMap { oneMore?.question(on: $0) } }
+
+    /// "Who was there?" noted these people.
+    func offerToShow(_ added: [UUID], _ store: ShowToOneMore.Store) async {
+        await oneMore?.offer(added, learning(store))
+    }
+
+    /// Show, on the question a tap named.
+    func showToOneMore(_ proposal: ShowProposal, _ store: ShowToOneMore.Store) async -> ShowToOneMore.Outcome {
+        guard let oneMore, let detail else { return .nothing }
+        return await oneMore.show(proposal, on: detail, learning(store))
+    }
+
+    func retryOneMore(_ store: ShowToOneMore.Store) async -> ShowToOneMore.Outcome {
+        await oneMore?.retry(learning(store)) ?? .nothing
+    }
+
+    /// `store`, whose read also tells `PendingShares` who sees the moment.
+    private func learning(_ store: ShowToOneMore.Store) -> ShowToOneMore.Store {
+        var learning = store
+        learning.read = { [self] in try await read(isCheck: false, store.read) }
+        return learning
     }
 
     /// A save, a delete or a completion: the opener reloads its list, and the

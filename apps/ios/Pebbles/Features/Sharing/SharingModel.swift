@@ -54,7 +54,8 @@ final class SharingModel: Identifiable {
     private let store: SharingStore
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "sharing")
 
-    init(detail: MomentDetail, store: SharingStore) {
+    /// `picked` joins the people chosen: "Show" on one of them led here for the photo.
+    init(detail: MomentDetail, picked: UUID? = nil, store: SharingStore) {
         func isFilled(_ text: String?) -> Bool {
             !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -63,8 +64,10 @@ final class SharingModel: Identifiable {
         hasPhoto = !detail.snaps.isEmpty
         hasText = isFilled(detail.name) || isFilled(detail.description)
         saved = sharing
-        level = sharing.level
-        selectedIds = sharing.connectionIds
+        // Never narrows a wider sharing.
+        let start = [.secret, .people].contains(sharing.level) ? picked : nil
+        level = start == nil ? sharing.level : .people
+        selectedIds = start.map { sharing.connectionIds.union([$0]) } ?? sharing.connectionIds
         photo = PhotoAnswer(current: sharing.level.canCarryPhoto ? sharing.photosShared : nil)
         self.store = store
     }

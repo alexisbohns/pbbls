@@ -33,6 +33,25 @@ struct SoulChooserModelTests {
         #expect(confirmed == [[ana.id, tom.id]])
     }
 
+    @Test("Done waits until the lists have whoever was just added; nobody added, nothing is read")
+    func addingUntilRead() async {
+        let ana = soul("Ana", 3), tom = soul("Tom", 0)
+        let model = SoulChooserModel(mode: .pick(allowsSkip: false), souls: [ana], selection: [ana.id])
+        var confirmed = 0, reads = 0
+        await model.adding({
+            model.didCreate(tom)
+            return true
+        }, refresh: {
+            reads += 1
+            #expect(model.isAdding)
+            model.confirm { confirmed += 1 }
+            #expect(confirmed == 0, "the page would name them with nothing")
+        })
+        #expect(!model.isAdding && reads == 1)
+        await model.adding({ false }, refresh: { reads += 1 })
+        #expect(!model.isAdding && reads == 1)
+    }
+
     @Test("usual = count desc then name asc, capped at eight, zero counts excluded")
     func usual() {
         let souls = [soul("Zoé", 3), soul("Adèle", 3), soul("Ben", 0), soul("Camille", 29),

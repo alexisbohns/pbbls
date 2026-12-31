@@ -8,6 +8,8 @@ struct SoulRow: View {
 
     let soul: SoulWithGlyph
     let trailing: Trailing
+    /// They are one of the owner's connections (F16).
+    var isLinked = false
     let onTap: () -> Void
 
     var body: some View {
@@ -20,6 +22,9 @@ struct SoulRow: View {
                     .foregroundStyle(Color.pebbles.onSurface)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                if isLinked {
+                    PbblsGlyphView(.link, size: 15, style: AnyShapeStyle(Color.pebbles.primary))
+                }
                 Spacer(minLength: Spacing.sm)
                 HStack(spacing: Spacing.xs) {
                     PbblsGlyphView(.pebbleRound, size: 13, relativeTo: .footnote,
@@ -36,7 +41,7 @@ struct SoulRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: soul.name))
+        .accessibilityLabel(soul.label(isLinked: isLinked))
         .accessibilityValue(Text("\(soul.pebblesCount) moments"))
         .accessibilityAddTraits(trailing == .tick ? [.isButton, .isSelected] : [.isButton])
     }

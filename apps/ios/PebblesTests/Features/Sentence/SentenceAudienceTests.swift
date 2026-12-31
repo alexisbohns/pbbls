@@ -23,7 +23,7 @@ struct SentenceAudienceTests: KeepFixtures {
 
         /// The moment is shared on the server, whatever this phone heard of it.
         func share(_ sharing: MomentSharing) async {
-            _ = await server.flow().share(id, sharing)
+            _ = await server.sharer().share(id, sharing)
         }
 
         /// The four answers, then "See my pebble". `moment` stands in for the read of the moment.

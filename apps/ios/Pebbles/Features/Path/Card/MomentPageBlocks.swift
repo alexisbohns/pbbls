@@ -18,12 +18,16 @@ struct WhoWasThereLine {
     let names: String?
     /// Opens the choice; nil while the page cannot (a seed, the print).
     var onTap: (() -> Void)?
+    /// "Show this moment to Tom too?", under the row; nil when there is nothing to ask or say.
+    var showToOneMore: ShowToOneMoreLine?
 
-    init(people: [MomentDetail.SoulRef], locale: Locale = SpineStrings.appLocale, onTap: (() -> Void)? = nil) {
+    init(people: [MomentDetail.SoulRef], locale: Locale = SpineStrings.appLocale, onTap: (() -> Void)? = nil,
+         showToOneMore: ShowToOneMoreLine? = nil) {
         // Someone noted elsewhere may have no name here until the moment reloads.
         let known = people.map(\.name).filter { !$0.isEmpty }
         names = known.isEmpty ? nil : known.formatted(.list(type: .and).locale(locale))
         self.onTap = onTap
+        self.showToOneMore = showToOneMore
     }
 }
 
@@ -139,6 +143,7 @@ struct MomentPageBlocks<Voice: View>: View {
             }
             .buttonStyle(.plain)
             .allowsHitTesting(people.onTap != nil)
+            if let line = people.showToOneMore { ShowToOneMoreView(line: line) }
         }
     }
 

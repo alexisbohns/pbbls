@@ -51,6 +51,16 @@ struct HeldCardHostModelTests {
         #expect(host.request?.origin == .path)
     }
 
+    @Test("a share left under way on one card never holds the next one open")
+    func sending() {
+        let host = HeldCardHostModel()
+        host.open(HeldCardRequest(momentId: id, origin: .path))
+        host.isSending = true
+        host.reset()
+        host.open(HeldCardRequest(momentId: UUID(), origin: .path))
+        #expect(!host.isSending)
+    }
+
     @Test("sign-out resets it")
     func reset() {
         let host = HeldCardHostModel()

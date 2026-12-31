@@ -16,11 +16,14 @@ struct SoulChooserSheet: View {
     var confirmError: String?
     /// People who no longer exist: they leave the choice.
     var gone: Set<UUID> = []
+    /// Asks whether someone picked is also a connection (F16); nil asks nothing.
+    var linking: SoulLinking?
     /// True closes the sheet; false keeps it open, with its choice.
     let onConfirm: ([UUID]) async -> Bool
 
     @Environment(ReferenceDataService.self) private var refs
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SoulChooserModel?
 
     var body: some View {
@@ -28,16 +31,17 @@ struct SoulChooserSheet: View {
             if let model {
                 SoulChooser(model: model, title: title, onConfirm: {
                     Task { if await onConfirm(model.selection) { dismiss() } }
-                }, isConfirming: isConfirming, confirmError: confirmError)
+                }, isConfirming: isConfirming, confirmError: confirmError, linking: linking)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color.pebbles.surface)
-        .presentationDetents(detents)
+        // At half height the largest types leave no room for a question and Done.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.pebbles.surface)
-        .interactiveDismissDisabled(isConfirming)
+        .interactiveDismissDisabled(isConfirming || linking?.isSaving == true)
         .onChange(of: gone) { _, gone in model?.drop(gone) }
         .task {
             if model == nil {

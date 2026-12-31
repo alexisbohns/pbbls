@@ -14,6 +14,8 @@ struct CardTopBar: View {
     let dateLabel: String?
     let menuItems: [PebblesMenuItem]
     let isDisabled: Bool
+    /// The page waits for an answer it must show.
+    var isBackDisabled = false
     let onBack: () -> Void
 
     var body: some View {
@@ -24,6 +26,7 @@ struct CardTopBar: View {
             .buttonStyle(.plain)
             .glassCircle()
             .fixedSize()
+            .disabled(isBackDisabled)
             .accessibilityLabel(Text("Back", comment: "Accessibility label for the held card's back button"))
 
             dateText

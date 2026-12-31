@@ -65,6 +65,7 @@ struct KeptPage: View {
         .background(Color.pebbles.surface)
         .pebblesScreen()
         .animation(.snappy(duration: 0.25), value: isTyping)
+        .animation(.snappy(duration: 0.25), value: model.showQuestion)
         .task {
             if model.audience.connections == nil { await model.audience.load() }
         }
@@ -221,7 +222,8 @@ struct KeptPage: View {
     /// Who sees it, or that it is not known; who was there; what it says.
     private var rows: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            if let pending = model.pending {
+            // One person more is said under who was there.
+            if let pending = model.pending, pending.adds == nil {
                 KeptNotice(text: pending.message, action: pending.failure == .refused ? "Retry" : "Check again",
                            isRunning: model.isSharing || model.isChecking) {
                     Task {
@@ -239,7 +241,8 @@ struct KeptPage: View {
 
     /// Not beside a notice that says who does not see it, nor over "Show to…".
     private var sharingLine: SharingLine? {
-        guard model.pending == nil, !showsBar, let sharing = model.sharing else { return nil }
+        guard model.pending == nil || model.pending?.adds != nil, !showsBar, let sharing = model.sharing
+        else { return nil }
         let photoStaysPrivate = sharing.isShared && !sharing.photosShared && !moment.snaps.isEmpty
         return SharingLine(label: sharing.summary(connections: model.audience.connections ?? []),
                            level: sharing.level, photoStaysPrivate: photoStaysPrivate,
@@ -248,8 +251,27 @@ struct KeptPage: View {
 
     /// Nobody noted is the door's to ask.
     private var peopleLine: WhoWasThereLine? {
-        guard !moment.people.isEmpty else { return nil }
-        return WhoWasThereLine(people: moment.people, onTap: model.isBusy ? nil : { take(.people) })
+        let showToOneMore = showToOneMoreLine
+        guard !moment.people.isEmpty || showToOneMore != nil else { return nil }
+        return WhoWasThereLine(people: moment.people, onTap: model.isBusy ? nil : { take(.people) },
+                               showToOneMore: showToOneMore)
+    }
+
+    /// Hidden with the rows while someone types; the question waits under a sheet too.
+    private var showToOneMoreLine: ShowToOneMoreLine? {
+        let line = ShowToOneMoreLine(
+            model.oneMore, question: isCovered ? nil : model.showQuestion, isChecking: model.isChecking,
+            isDisabled: model.isBusy, onShow: { question in showToOneMore { await model.showToOneMore(question) } },
+            onRetry: { showToOneMore { await model.retryOneMore() } },
+            onCheck: { Task { await model.checkSharing() } })
+        return line.isEmpty ? nil : line
+    }
+
+    private func showToOneMore(_ send: @escaping () async -> KeptModel.Opening?) {
+        Task {
+            guard !isCovered, !isLeaving else { return }
+            if case .showing(let detail, let picked) = await send() { openSharing(detail, picked: picked) }
+        }
     }
 
     /// The voice being added: on its way, or that failed.
@@ -383,9 +405,8 @@ struct KeptPage: View {
             case .close:
                 isLeaving = true
                 onDone()
-            case .sharing(let detail):
-                sharingSheet = SharingModel(detail: detail,
-                                            store: SharingStore(supabase: supabase, connections: connections))
+            case .sharing(let detail): openSharing(detail)
+            case .showing(let detail, let picked): openSharing(detail, picked: picked)
             case .people(let detail): asking = detail
             case .pebble(let content):
                 pebbleFlowIsUp = true
@@ -394,6 +415,11 @@ struct KeptPage: View {
             case nil: break
             }
         }
+    }
+
+    private func openSharing(_ detail: MomentDetail, picked: UUID? = nil) {
+        sharingSheet = SharingModel(detail: detail, picked: picked,
+                                    store: SharingStore(supabase: supabase, connections: connections))
     }
 
     // MARK: - What opens over the page
@@ -410,7 +436,8 @@ struct KeptPage: View {
                 }
                 .sheet(item: page.$asking, onDismiss: page.peopleClosed) { detail in
                     WhoWasThereSheet(detail: detail, onSaved: page.model.peopleSaved, onUnsure: page.model.peopleUnsure,
-                                     onGone: page.model.deletedElsewhere)
+                                     onGone: page.model.deletedElsewhere,
+                                     onAdded: { added in Task { await page.model.offerToShow(added) } })
                 }
                 .sheet(isPresented: page.$showsRecorder, onDismiss: page.model.recorderClosed) {
                     VoiceRecorderSheet(

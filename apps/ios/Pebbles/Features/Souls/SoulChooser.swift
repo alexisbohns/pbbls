@@ -21,6 +21,8 @@ struct SoulChooser<Header: View>: View {
     var isConfirming = false
     /// Pick mode: why the last confirm failed; the button offers to try again.
     var confirmError: String?
+    /// Pick mode: asks whether someone picked is also a connection (F16); nil asks nothing.
+    var linking: SoulLinking?
     /// A soul was created inline; the host decides what follows (a picker
     /// selects it, the People tab opens it).
     var onCreated: (SoulWithGlyph) -> Void = { _ in }
@@ -56,9 +58,10 @@ struct SoulChooser<Header: View>: View {
                         .overlay(alignment: .top) {
                             VStack(alignment: .leading, spacing: 0) { list }
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .clipped()
-                    bottomBar
+                    bottomBar.fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -102,21 +105,26 @@ struct SoulChooser<Header: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Spacing.lg)
             }
+            // Not over the keyboard: the rows for someone new ask it there.
+            if let linking, !model.isSearching {
+                SoulLinkQuestionLine(linking: linking, staged: model.staged)
+                    .padding(.horizontal, Spacing.lg)
+            }
             if let label = model.buttonLabel {
                 SoulPillTray(
-                    selected: model.selection.compactMap { id in model.souls.first { $0.id == id } },
+                    selected: model.staged,
                     label: confirmError == nil ? label : .retry,
                     isBusy: isConfirming,
                     onRemove: { model.remove($0) },
-                    onConfirm: { model.confirm(onConfirm) },
-                    isConfirmDisabled: model.isAdding,
+                    onConfirm: { if !isLinking { model.confirm(onConfirm) } },
+                    isConfirmDisabled: model.isAdding || isLinking,
                     scrolls: scrolls
                 )
                 .padding(.horizontal, Spacing.lg)
             }
             SoulChooserBottomBar(model: model, onAdd: { name in Task { await add(name) } }, addError: addError,
                                  rendersStatic: !scrolls)
-                .disabled(model.isAdding)
+                .disabled(model.isAdding || isLinking)
         }
         .padding(.vertical, Spacing.sm)
         .background(
@@ -127,6 +135,8 @@ struct SoulChooser<Header: View>: View {
         )
         .background(Color.pebbles.surface.opacity(0.92).ignoresSafeArea(edges: .bottom))
     }
+
+    private var isLinking: Bool { linking?.isSaving == true }
 
     @ViewBuilder
     private var usual: some View {
@@ -139,7 +149,8 @@ struct SoulChooser<Header: View>: View {
                 ForEach(people) { soul in
                     deletable(soul) {
                         SoulTile(soul: soul, isSelected: model.isSelected(soul.id),
-                                 showsSelection: model.mode != .browse) {
+                                 showsSelection: model.mode != .browse,
+                                 isLinked: linking?.isLinked(soul.id) == true) {
                             tapped(soul)
                         }
                     }
@@ -167,7 +178,8 @@ struct SoulChooser<Header: View>: View {
     private var results: some View {
         VStack(spacing: 0) {
             if model.canAdd {
-                SoulAddRow(name: model.trimmedQuery) { Task { await add(model.trimmedQuery) } }
+                addRows(model.trimmedQuery)
+                    .disabled(model.isAdding || isLinking)
                     .padding(.horizontal, Spacing.lg)
                     .padding(.bottom, Spacing.sm)
             }
@@ -179,9 +191,27 @@ struct SoulChooser<Header: View>: View {
         usual
     }
 
+    /// Someone new; when a connection has that name, linked to it or not.
+    @ViewBuilder
+    private func addRows(_ name: String) -> some View {
+        if let linking, let match = linking.match(name) {
+            VStack(spacing: Spacing.sm) {
+                SoulAddRow(name: name, kind: .linked(match)) {
+                    Task { await adding(name) { await linking.addAndLink(to: match, create: $0) } }
+                }
+                SoulAddRow(name: name, kind: .apart) {
+                    Task { await adding(name) { await linking.addApart(from: match, create: $0) } }
+                }
+            }
+        } else {
+            SoulAddRow(name: name) { Task { await add(name) } }
+        }
+    }
+
     private func row(_ soul: SoulWithGlyph) -> some View {
         deletable(soul) {
-            SoulRow(soul: soul, trailing: trailing(for: soul)) { tapped(soul) }
+            SoulRow(soul: soul, trailing: trailing(for: soul),
+                    isLinked: linking?.isLinked(soul.id) == true) { tapped(soul) }
                 .overlay(alignment: .bottom) { Divider().overlay(Color.pebbles.rule) }
         }
     }
@@ -224,25 +254,43 @@ struct SoulChooser<Header: View>: View {
     }
 
     private func add(_ name: String) async {
+        await adding(name) { create in
+            if let created = await create() { linking?.created(created.id, name: created.name) }
+        }
+    }
+
+    private func adding(_ name: String, _ step: (_ create: () async -> (id: UUID, name: String)?) async -> Void) async {
+        await model.adding({
+            var isCreated = false
+            await step {
+                let created = await create(name)
+                isCreated = created != nil
+                return created
+            }
+            return isCreated
+        }, refresh: { await refs.refreshSouls() })
+    }
+
+    /// The person, chosen already; nil when they could not be created, and the bar says so.
+    private func create(_ name: String) async -> (id: UUID, name: String)? {
         guard let userId = supabase.session?.user.id else {
             logger.error("inline soul create without a session")
-            return
+            return nil
         }
-        guard model.beginAdding() else { return }
         addError = nil
         do {
             let created = try await SoulInlineCreate.create(name: name, userId: userId, client: supabase.client)
             achievements.fireCheck()
             model.didCreate(created)
             onCreated(created)
-            await refs.refreshSouls()
+            return (created.id, created.name)
         } catch {
             logger.error("inline soul create failed: \(error.localizedDescription, privacy: .private)")
             let message = String(localized: "Couldn't save the soul. Please try again.")
             addError = message
             SpokenFailure.say(message)
+            return nil
         }
-        model.endAdding()
     }
 }
 
@@ -252,11 +300,12 @@ extension SoulChooser where Header == EmptyView {
          onConfirm: @escaping () -> Void = {},
          isConfirming: Bool = false,
          confirmError: String? = nil,
+         linking: SoulLinking? = nil,
          onCreated: @escaping (SoulWithGlyph) -> Void = { _ in },
          onDeleteRequest: ((SoulWithGlyph) -> Void)? = nil,
          scrolls: Bool = true) {
         self.init(model: model, title: title, onOpen: onOpen, onConfirm: onConfirm,
-                  isConfirming: isConfirming, confirmError: confirmError, onCreated: onCreated,
+                  isConfirming: isConfirming, confirmError: confirmError, linking: linking, onCreated: onCreated,
                   onDeleteRequest: onDeleteRequest, scrolls: scrolls) {
             EmptyView()
         }

@@ -49,6 +49,8 @@ struct HeldCardPage: View {
     @State private var asking: MomentDetail?
     /// The people, or who sees it, are in doubt and could not be read.
     @State private var askFailed = false
+    /// "Check again", after a share to one more person that was not answered.
+    @State private var isChecking = false
     /// The moment was deleted while it was asked: the page leaves with the sheet.
     @State private var momentIsGone = false
     /// The caller's connections, read when the moment is shared with named people.
@@ -95,7 +97,8 @@ struct HeldCardPage: View {
             .cardHeader {
                 CardTopBar(date: headerDate, dateLabel: headerDateLabel, menuItems: menuItems,
                            isDisabled: model.detail == nil || model.isDeleting || model.completion != nil
-                               || printStart != nil, onBack: close)
+                               || printStart != nil || model.isShowing,
+                           isBackDisabled: model.isShowing, onBack: close)
                     .opacity(host.chrome)
             }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
@@ -134,7 +137,8 @@ struct HeldCardPage: View {
         }
         .sheet(item: $asking, onDismiss: askedWho) { detail in
             WhoWasThereSheet(detail: detail, onSaved: peopleSaved, onUnsure: model.doubtPeople,
-                             onGone: { momentIsGone = true })
+                             onGone: { momentIsGone = true },
+                             onAdded: { added in Task { await model.offerToShow(added, oneMoreStore) } })
         }
         .alert("Something went wrong. Please try again.", isPresented: $askFailed) {
             Button("OK", role: .cancel) {}
@@ -392,6 +396,7 @@ struct HeldCardPage: View {
 
     /// Every way out of the page stops the voice first.
     private func close() {
+        guard !host.isSending else { return }
         voicePlayback.stop()
         onClose()
     }
@@ -519,9 +524,10 @@ extension HeldCardPage {
         BareMomentPage(detail: detail, object: bareObject(detail, flying: true),
                        width: CardLayout.cardWidth(available: pageWidth),
                        onComplete: { isPresentingComplete = true },
-                       isCompleteDisabled: model.detail == nil || model.completion != nil || printStart != nil,
+                       isCompleteDisabled: !isIdle,
                        hasDraft: hasCompleteDraft,
-                       onAddWords: detail.description?.isEmpty == false ? nil : { isPresentingEditMoment = true },
+                       onAddWords: detail.description?.isEmpty == false
+                           ? nil : { if !model.isShowing { isPresentingEditMoment = true } },
                        voicePlayback: voicePlayback, sharing: sharingLine(detail), people: peopleLine(detail))
     }
 
@@ -566,7 +572,9 @@ extension HeldCardPage {
     }
 
     /// The page's rows answer a tap once the moment is loaded, and not while it prints.
-    private var isIdle: Bool { model.detail != nil && model.completion == nil && printStart == nil }
+    private var isIdle: Bool { isAtRest && !model.isShowing }
+
+    private var isAtRest: Bool { model.detail != nil && model.completion == nil && printStart == nil }
 
     fileprivate func photoStaysPrivate(_ detail: MomentDetail) -> Bool {
         guard let sharing = model.sharing(of: detail) else { return false }
@@ -576,9 +584,9 @@ extension HeldCardPage {
     /// Obeys `HeldCardModel.audienceToAsk`.
     fileprivate func openAudience() {
         Task {
-            let asked = await model.audienceToAsk { try await service.moment(id: request.momentId) }
+            let asked = await readAudience()
             // The page may have closed or opened something else while it read.
-            guard host.phase == .open, isIdle, !isCovered else { return }
+            guard host.phase == .open, isIdle, !isCovered, !momentIsGone else { return }
             switch asked {
             case .ask(let detail):
                 choosingAudience = SharingModel(detail: detail,
@@ -587,6 +595,17 @@ extension HeldCardPage {
             case .busy: break
             }
         }
+    }
+
+    /// In doubt, reads who sees it. A moment found deleted closes the page.
+    private func readAudience() async -> HeldCardModel.Asking {
+        let asked = await model.audienceToAsk { try await service.momentIfThere(id: request.momentId) }
+        // Under a sheet the page waits: the next tap finds it again.
+        if model.isGone, host.phase == .open, !isCovered {
+            momentIsGone = true
+            askedWho()
+        }
+        return asked
     }
 
     /// The sheet has closed: after a lost answer the moment is read. Finding what was
@@ -600,7 +619,57 @@ extension HeldCardPage {
     /// Nil on a bare seed: the Path does not say who was at a moment without a pebble.
     fileprivate func peopleLine(_ detail: MomentDetail) -> WhoWasThereLine? {
         guard model.detail != nil || detail.pebble != nil else { return nil }
-        return WhoWasThereLine(people: detail.people, onTap: isIdle ? askWho : nil)
+        return WhoWasThereLine(people: detail.people, onTap: isIdle ? askWho : nil, showToOneMore: showToOneMoreLine)
+    }
+
+    // MARK: - One person more (F15)
+
+    /// As on the kept page.
+    private var showToOneMoreLine: ShowToOneMoreLine? {
+        guard isAtRest, let oneMore = model.oneMore else { return nil }
+        let line = ShowToOneMoreLine(
+            oneMore, question: isCovered ? nil : model.showQuestion, isChecking: isChecking,
+            onShow: { question in showToOneMore { await model.showToOneMore(question, oneMoreStore) } },
+            onRetry: { showToOneMore { await model.retryOneMore(oneMoreStore) } }, onCheck: checkSharing)
+        return line.isEmpty ? nil : line
+    }
+
+    /// The page stays until the share is answered: a refusal is said here.
+    private func showToOneMore(_ send: @escaping () async -> ShowToOneMore.Outcome) {
+        guard !host.isSending else { return }
+        host.isSending = true
+        Task {
+            let outcome = await send()
+            host.isSending = false
+            switch outcome {
+            case .shown: saved()
+            case .gone:
+                momentIsGone = true
+                askedWho()
+            case .sheet(let detail, let picked):
+                await reload()
+                guard host.phase == .open, isIdle, !isCovered else { return }
+                choosingAudience = SharingModel(detail: detail, picked: picked,
+                                                store: SharingStore(supabase: supabase, connections: connections))
+            case .nothing: await reload()
+            }
+        }
+    }
+
+    private func checkSharing() {
+        guard !isChecking else { return }
+        isChecking = true
+        Task {
+            _ = await readAudience()
+            isChecking = false
+        }
+    }
+
+    private var oneMoreStore: ShowToOneMore.Store {
+        let service = service, connections = connections, id = request.momentId
+        let sharer = MomentShare(moments: service, connections: connections)
+        return .init(links: { try await connections.soulLinks() }, connections: { try await connections.list() },
+                     read: { try await service.momentIfThere(id: id) }, share: { await sharer.share(id, $0) })
     }
 
     private func askWho() {

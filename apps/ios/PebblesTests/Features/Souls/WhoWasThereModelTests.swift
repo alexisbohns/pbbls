@@ -348,4 +348,29 @@ struct WhoWasThereModelTests {
         #expect(await model.done())
         #expect(forgotten == [lea, tom, zoe])
     }
+
+    @Test("those a Done noted, in the order chosen, without who was there before")
+    func added() async {
+        let server = Server(people: [lea])
+        let model = model(server, saved: [lea])
+        #expect(await model.done() && model.added.isEmpty)
+        model.selection = [zoe, lea, tom]
+        // Zoé was noted elsewhere meanwhile: chosen here all the same.
+        server.people = [lea, zoe]
+        #expect(await model.done())
+        #expect(model.added == [zoe, tom])
+    }
+
+    @Test("a refused write noted nobody; the Done that lands after a lost answer did")
+    func addedAfterALostAnswer() async {
+        let server = Server()
+        server.failure = URLError(.networkConnectionLost)
+        server.landsAnyway = true
+        let model = model(server, saved: [])
+        model.selection = [tom]
+        #expect(await !model.done() && model.added.isEmpty)
+        server.failure = nil
+        #expect(await model.done())
+        #expect(model.added == [tom])
+    }
 }

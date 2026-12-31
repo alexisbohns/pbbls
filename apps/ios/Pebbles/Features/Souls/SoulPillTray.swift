@@ -11,7 +11,7 @@ struct SoulPillTray: View {
     var isBusy = false
     let onRemove: (UUID) -> Void
     let onConfirm: () -> Void
-    /// A person is being created: the choice is not complete yet.
+    /// A person is being created or linked: the choice is not complete yet.
     var isConfirmDisabled = false
     /// Reference renders only: `ImageRenderer` draws neither ScrollView content nor TextFields.
     var scrolls = true

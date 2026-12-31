@@ -179,4 +179,25 @@ struct SharingModelTests {
         #expect(await model.save() != nil)
         #expect(model.saveError == nil && recorder.writes.count == 1)
     }
+
+    @Test("opened for one person: they join those chosen, and nothing is saved before Save")
+    func picked() async throws {
+        let tom = SharingFixtures.connection(UUID(), "Tom")
+        let lea = SharingFixtures.connection(SharingFixtures.namedConnection, "Léa")
+        func opened(_ sharing: String) throws -> SharingModel {
+            SharingModel(detail: try SharingFixtures.moment(sharing: sharing), picked: tom.id, store: SharingStore(
+                connections: { [tom, lea] }, usualPhotoAnswer: { nil }, setAudience: { _, _ in },
+                setUsualPhotoAnswer: { _ in }))
+        }
+        let atMe = try opened(SharingFixtures.secret)
+        await atMe.load()
+        #expect(atMe.level == .people && atMe.selectedIds == [tom.id])
+        #expect(atMe.asksPhoto && !atMe.canSave, "the photo waits for its answer")
+        let atPeople = try opened(SharingFixtures.toOnePerson)
+        #expect(atPeople.selectedIds == [tom.id, lea.id] && atPeople.photo.value == true)
+        for level in ["connections", "public"] {
+            let wider = try opened(#","audience":"\#(level)","photos_shared":true"#)
+            #expect(wider.level.rawValue == level && wider.selectedIds.isEmpty && !wider.canSave)
+        }
+    }
 }

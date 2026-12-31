@@ -55,6 +55,15 @@ struct MomentSharing: Hashable {
 
     var isShared: Bool { level != .secret }
 
+    /// This connection is among those who see the moment.
+    func reaches(_ connectionId: UUID) -> Bool {
+        switch level {
+        case .secret: false
+        case .people: connectionIds.contains(connectionId)
+        case .connections, .public: true
+        }
+    }
+
     /// "Only you", "Léa and Tom", "My connections"… Names come from the caller's
     /// connections, and whoever is not among them is counted: "Léa +1". With no name
     /// at all, "Some people".

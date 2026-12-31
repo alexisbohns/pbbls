@@ -13,15 +13,20 @@ struct WhoWasThereSheet: View {
     let onUnsure: () -> Void
     /// The moment was deleted meanwhile. The sheet closes by itself.
     let onGone: () -> Void
+    /// Those this Done noted, in the order chosen, after `onSaved`.
+    var onAdded: ([UUID]) -> Void = { _ in }
 
     @Environment(SupabaseService.self) private var supabase
     @Environment(ReferenceDataService.self) private var refs
     @Environment(KarmaNotificationService.self) private var karma
     @Environment(AchievementsService.self) private var achievements
     @Environment(CompleteDraftStore.self) private var completeDrafts
+    @Environment(ConnectionsService.self) private var connections
 
     /// Built in `.task`, where the environment is.
     @State private var model: WhoWasThereModel?
+    /// "Is Inès also your connection?" (F16).
+    @State private var linking: SoulLinking?
 
     /// Who the moment held just before the last write, with the names this phone may not have.
     @State private var readPeople: [MomentDetail.SoulRef] = []
@@ -33,7 +38,7 @@ struct WhoWasThereSheet: View {
     var body: some View {
         SoulChooserSheet(title: "Who was there?", currentSelection: people, allowsSkip: false,
                          detents: [.medium, .large], isConfirming: model?.isSaving ?? false,
-                         confirmError: model?.saveError, gone: model?.goneSouls ?? [], onConfirm: confirm)
+                         confirmError: model?.saveError, gone: model?.goneSouls ?? [], linking: linking, onConfirm: confirm)
             .task {
                 guard model == nil else { return }
                 let model = WhoWasThereModel(momentId: detail.id, saved: people, read: read, write: save, reloadSouls: {
@@ -41,7 +46,17 @@ struct WhoWasThereSheet: View {
                 })
                 model.forget = forget
                 self.model = model
+                linking = makeLinking()
+                await linking?.load()
             }
+    }
+
+    private func makeLinking() -> SoulLinking? {
+        guard let owner = supabase.session?.user.id else { return nil }
+        let declines = LinkDeclineStore()
+        return SoulLinking(before: people, store: SoulConnectionStore(service: connections), declines: .init(
+            isDeclined: { declines.isDeclined($0, $1, ownerId: owner) },
+            decline: { declines.decline($0, $1, ownerId: owner) }))
     }
 
     private func read(_ momentId: UUID) async throws -> [UUID] {
@@ -79,6 +94,7 @@ struct WhoWasThereSheet: View {
         if detail.pebble != nil { achievements.fireCheck() }
         onSaved(MomentPeople.named(
             written, in: readPeople + detail.people + refs.souls.map { .init(id: $0.id, name: $0.name) }))
+        if let added = model?.added, !added.isEmpty { onAdded(added) }
     }
 
     /// An unfinished pebble must not bring back someone just taken off. Those this
