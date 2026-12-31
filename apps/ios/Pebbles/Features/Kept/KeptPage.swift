@@ -324,6 +324,10 @@ struct KeptPage: View {
     /// someone types: the button says so, and closes the keyboard on it.
     private var asksAboutPhoto: Bool { isTyping && model.audience.photoIsDue }
 
+    private var showWords: String {
+        asksAboutPhoto ? String(localized: "And the photo?") : model.audience.words.show
+    }
+
     private var showButton: some View {
         Button {
             let asks = asksAboutPhoto
@@ -331,13 +335,15 @@ struct KeptPage: View {
                 if asks { await settleKeyboard() } else { await model.show(after: settleKeyboard) }
             }
         } label: {
-            Text(verbatim: asksAboutPhoto ? String(localized: "And the photo?") : model.audience.words.show)
+            Text(verbatim: showWords)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, Spacing.md)
         }
         .buttonStyle(PebblesPrimaryButtonStyle(isLoading: model.isSharing && model.pending == nil))
+        // The wheel replaces the words: VoiceOver keeps them.
+        .accessibilityLabel(Text(verbatim: showWords))
         .disabled(asksAboutPhoto ? false : !model.audience.isReady || model.audience.pick.level == .secret)
     }
 
@@ -510,6 +516,7 @@ struct KeptBar: View {
             .shadow(color: Color.pebbles.scrim.opacity(0.1), radius: 3, y: 1)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("Done"))
         .disabled(onDone == nil)
     }
 }
@@ -536,6 +543,8 @@ struct KeptNotice: View {
                     }
                 }
                 .buttonStyle(KeptTextButtonStyle())
+                // The wheel replaces the word: VoiceOver keeps it.
+                .accessibilityLabel(Text(action))
                 .disabled(isRunning)
             }
         }
