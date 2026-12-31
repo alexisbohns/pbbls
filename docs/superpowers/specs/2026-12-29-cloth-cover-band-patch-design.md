@@ -148,6 +148,8 @@ Items marked *(proposed)* are this document's calls. The others apply the decisi
 
 ### C4. The band on an opened pebble
 
+> The sizes, the thread and the names of C4 and C5 changed on 2026-12-31: see `docs/superpowers/plans/2026-12-31-three-stitches.md`. That plan wins.
+
 - It sits under the object and above the note, edge to edge, 146 high. Its first 34 points pass behind the foot of the object, whatever the object.
 - Glyphs are 54 wide, centred 76 from the top, with the name's baseline at 126.
 - Each person takes the wider of their name and 68 points, with 26 between two people and 26 at each end.
