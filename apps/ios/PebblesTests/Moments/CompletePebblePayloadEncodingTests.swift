@@ -24,13 +24,13 @@ struct CompletePebblePayloadEncodingTests {
         let emotion = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
         let domain = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
         var payload = CompletePebblePayload(momentId: momentId)
-        payload.emotionId = emotion
+        payload.emotionIds = [emotion]
         payload.intensity = 2
         payload.positiveness = 1
         payload.domainIds = [domain]
         payload.collectionIds = []
         let json = try object(payload)
-        #expect(json["emotion_id"] as? String == "22222222-2222-4222-8222-222222222222")
+        #expect(json["emotion_ids"] as? [String] == ["22222222-2222-4222-8222-222222222222"])
         #expect(json["intensity"] as? Int == 2)
         #expect(json["positiveness"] as? Int == 1)
         #expect(json["visibility"] == nil)
@@ -50,7 +50,7 @@ struct CompletePebblePayloadEncodingTests {
     @Test("people never travel with the pebble: they are the moment's")
     func completePayloadHasNoPeopleKeys() throws {
         var draft = completedDraft()
-        draft.soulIds = [UUID()]
+        draft.pendingSoulIds = [UUID()]
         draft.collectionId = UUID()
         let json = try object(try #require(CompletePebblePayload(momentId: momentId, draft: draft)))
         #expect(json["soul_ids"] == nil)
@@ -63,8 +63,8 @@ struct CompletePebblePayloadEncodingTests {
         var payload = try #require(CompletePebblePayload(momentId: momentId, draft: completedDraft()))
         payload.skin = "old-print"
         let json = try object(payload)
-        #expect(Set(json.keys) == ["moment_id", "emotion_id", "intensity", "positiveness",
-                                   "domain_ids", "collection_ids", "skin"])
+        #expect(Set(json.keys) == ["moment_id", "emotion_ids", "intensity", "positiveness",
+                                   "domain_ids", "skin"])
         #expect(json["skin"] as? String == "old-print")
     }
 
@@ -74,7 +74,7 @@ struct CompletePebblePayloadEncodingTests {
         #expect(payload.skin == nil)
         let json = try object(payload)
         #expect(json["skin"] == nil)
-        #expect(json["emotion_id"] != nil)
+        #expect(json["emotion_ids"] != nil)
     }
 
     @Test("the second call: exactly moment_id and skin")

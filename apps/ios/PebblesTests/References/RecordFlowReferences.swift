@@ -4,15 +4,10 @@ import Testing
 
 extension References {
     /// The redesigned record flow (record-flow spec D5, D7, D8, D10, D12) at
-    /// the phone width, both schemes, English and French on Paper; the Life
-    /// screen once more at accessibility2 (the device-pass gate).
+    /// the phone width, both schemes, English and French on Paper.
     @Suite("Record flow references") @MainActor
     struct RecordFlowReferences {
         private static let pageHeight: CGFloat = 760
-        private static let sheetHeight: CGFloat = 560
-        /// The Life screen at accessibility2 does not scroll under ImageRenderer:
-        /// one domain column and a two-line pill need a taller page to draw whole.
-        private static let lifeAx2Height: CGFloat = 1100
         /// An iPhone SE's height: the shortest page the pause must fit at accessibility sizes.
         private static let shortPageHeight: CGFloat = 667
 
@@ -251,42 +246,6 @@ extension References {
                 PeopleFacesList(choice: choice, connections: people)
                     .padding(Spacing.lg)
                     .frame(maxHeight: .infinity, alignment: .top)
-            }
-        }
-
-        private static func valenceEmpty() -> some View {
-            host(height: pageHeight) {
-                RecordStepScaffold(
-                    title: "How did it land?",
-                    action: .primary("Continue", enabled: false, loading: false) {},
-                    scrolls: false
-                ) {
-                    ValencePickerContent(selected: nil, onSelect: { _ in })
-                }
-            }
-        }
-
-        private static func valenceHelp() -> some View {
-            host(height: sheetHeight) {
-                ValenceHelpSheet(scrolls: false)
-            }
-        }
-
-        private static func life(height: CGFloat = pageHeight) -> some View {
-            let model = CompleteFlowModel(haptic: { _ in })
-            model.draft.valence = .highlightMedium
-            // A complete draft, so the bar's button renders enabled.
-            model.draft.emotionId = uuid(23)
-            model.draft.domainIds = [domains[0].id, domains[2].id]
-            model.draft.soulIds = [SoulFixtures.sixteen[0].id]
-            return host(height: height) {
-                RecordStepScaffold(
-                    title: "What part of life?",
-                    contentFillsHeight: true,
-                    contentHasGutters: false
-                ) {
-                    CompleteLifeStep(model: model, onComplete: {}, scrolls: false)
-                }
             }
         }
 
@@ -622,28 +581,6 @@ extension References {
         func peopleList(scheme: ReferenceScheme) async {
             let view = await Self.peopleList()
             ReferenceImage.renderAndSave(view, named: "peopleList", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]))
-        }
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func valenceEmpty(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.valenceEmpty(), named: "valenceEmpty", config: Self.config(scheme))
-        }
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func valenceHelp(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.valenceHelp(), named: "valenceHelp", config: Self.config(scheme))
-        }
-
-        @Test(arguments: ReferenceScheme.allCases)
-        func life(scheme: ReferenceScheme) {
-            ReferenceImage.renderAndSave(Self.life(), named: "life", config: Self.config(scheme))
-        }
-
-        /// The device-pass gate: one column at this size, the bar still holds the strip and the button.
-        @Test
-        func lifeAx2() {
-            ReferenceImage.renderAndSave(Self.life(height: Self.lifeAx2Height), named: "life",
-                                         config: ReferenceConfig(scheme: .paper, dynamicType: .accessibility2))
         }
 
         /// The ceremony's pause: the hero stone, its name and karma, Continue.

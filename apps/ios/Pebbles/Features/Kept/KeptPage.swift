@@ -34,6 +34,8 @@ struct KeptPage: View {
     @State private var completing: PebbleTarget?
     @State private var showsRecorder = false
     @State private var madePebble = false
+    /// The pebble's flow is on screen, its way out included.
+    @State private var pebbleFlowIsUp = false
     @State private var recordsAnother = false
     /// Done: the cover is closing, and nothing on the page counts any more.
     @State private var isLeaving = false
@@ -386,6 +388,7 @@ struct KeptPage: View {
                                             store: SharingStore(supabase: supabase, connections: connections))
             case .people(let detail): asking = detail
             case .pebble(let content):
+                pebbleFlowIsUp = true
                 completing = PebbleTarget(id: moment.id, name: MomentName.display(draft.name),
                                           happenedAt: draft.happenedAt, content: content)
             case nil: break
@@ -448,10 +451,10 @@ struct KeptPage: View {
             momentName: target.name,
             content: target.content,
             onCompleted: { _ in
-                madePebble = true
+                // Left by ✕ while its write ran: this page is in use again, and stays.
+                if pebbleFlowIsUp { madePebble = true } else { Task { await model.read() } }
                 model.pebbleMade()
             },
-            afterSave: true,
             momentHappenedAt: target.happenedAt,
             momentHasWords: target.content.description != nil,
             onRecordAnother: {
@@ -465,6 +468,7 @@ struct KeptPage: View {
 
     /// ✕ comes back here; a finished pebble ends the flow, as it always did.
     private func pebbleClosed() {
+        pebbleFlowIsUp = false
         if recordsAnother {
             onRecordAnother()
         } else if madePebble {

@@ -43,28 +43,12 @@ struct SuccessStoneTests {
                                              size: landing))
     }
 
-    @Test("the second emotion is kept unless it becomes the main one, as the server does")
-    func secondEmotionRule() {
-        let content = CompletingContent(description: nil, photoPath: nil, hasVoice: false, secondEmotion: calm)
-
-        #expect(content.keptSecond(main: joy.id) == calm)
-        #expect(content.keptSecond(main: calm.id) == nil)
-        #expect(CompletingContent(description: nil, photoPath: nil, hasVoice: false).keptSecond(main: joy.id) == nil)
-    }
-
-    @Test("the flow's row carries the second emotion it kept")
+    @Test("the flow's row carries the second emotion chosen")
     func snapshotCarriesTheSecond() {
-        let content = CompletingContent(description: nil, photoPath: nil, hasVoice: false, secondEmotion: calm)
-        var draft = CompleteDraft()
-        draft.emotionId = joy.id
-        let row = { (draft: CompleteDraft) in
-            MomentSummary(completing: content, id: UUID(), name: nil, happenedAt: .now, draft: draft,
-                          result: nil, emotion: nil, souls: [], skin: nil)
-        }
-
-        #expect(row(draft).pebble?.secondaryEmotion == calm)
-        draft.emotionId = calm.id
-        #expect(row(draft).pebble?.secondaryEmotion == nil)
+        let content = CompletingContent(description: nil, photoPath: nil, hasVoice: false)
+        let row = MomentSummary(completing: content, id: UUID(), name: nil, happenedAt: .now, draft: .init(),
+                                result: nil, emotion: joy, second: calm, souls: [], skin: nil)
+        #expect(row.pebble?.secondaryEmotion == calm)
     }
 
     @Test("the material is named once the valence and the emotion are both chosen")

@@ -324,7 +324,7 @@ struct WhoWasThereModelTests {
         let owner = UUID(), ana = UUID()
         var draft = CompleteDraft()
         draft.valence = .neutralSmall
-        draft.soulIds = [ana, zoe]
+        draft.pendingSoulIds = [ana, zoe]
         store.save(draft, momentId: moment, ownerId: owner)
         let server = Server(people: [lea, ana])
         server.failure = URLError(.networkConnectionLost)
@@ -335,11 +335,7 @@ struct WhoWasThereModelTests {
         #expect(await !model.done())
         // The sheet is closed on that. The next flow restores what waits.
         let left = try #require(store.load(momentId: moment, ownerId: owner))
-        #expect(left.soulIds == [zoe], "Ana is gone, Zoé was never shown here")
-        let flow = CompleteFlowModel()
-        flow.start(people: server.people)
-        flow.restore(left, known: .init(collectionIds: []))
-        #expect(flow.draft.soulIds == [lea, zoe])
+        #expect(left.pendingSoulIds == [zoe], "Ana is gone, Zoé was never shown here")
     }
 
     @Test("a write that went through takes everyone it dealt with out of the draft")

@@ -71,7 +71,7 @@ final class SoulChooserModel {
     // MARK: Ranking and grouping (S1)
 
     /// The most-tagged people: count descending, name ascending, at most eight,
-    /// nobody with zero moments. The Life screen's strip takes the first four.
+    /// nobody with zero moments.
     var usual: [SoulWithGlyph] { Self.usual(from: souls) }
 
     static func usual(from souls: [SoulWithGlyph]) -> [SoulWithGlyph] {

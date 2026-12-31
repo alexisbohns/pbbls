@@ -10,7 +10,8 @@ import Foundation
 /// share again what was withdrawn on another device.
 struct CompletePebblePayload: Encodable, Equatable {
     let momentId: UUID
-    var emotionId: UUID?
+    /// The whole answer, main first: `complete_pebble` replaces both.
+    var emotionIds: [UUID]?
     var intensity: Int?
     var positiveness: Int?
     var domainIds: [UUID]?
@@ -26,7 +27,7 @@ struct CompletePebblePayload: Encodable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case intensity, positiveness, skin
         case momentId = "moment_id"
-        case emotionId = "emotion_id"
+        case emotionIds = "emotion_ids"
         case domainIds = "domain_ids"
         case collectionIds = "collection_ids"
     }
@@ -35,7 +36,7 @@ struct CompletePebblePayload: Encodable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         func lower(_ ids: [UUID]?) -> [String]? { ids?.map { $0.uuidString.lowercased() } }
         try container.encode(momentId.uuidString.lowercased(), forKey: .momentId)
-        try container.encodeIfPresent(emotionId.map { $0.uuidString.lowercased() }, forKey: .emotionId)
+        try container.encodeIfPresent(lower(emotionIds), forKey: .emotionIds)
         try container.encodeIfPresent(intensity, forKey: .intensity)
         try container.encodeIfPresent(positiveness, forKey: .positiveness)
         try container.encodeIfPresent(lower(domainIds), forKey: .domainIds)
@@ -50,9 +51,9 @@ extension CompletePebblePayload {
     init?(momentId: UUID, draft: CompleteDraft) {
         let domainIds = draft.domainIds
         guard draft.isComplete, let valence = draft.valence,
-              let emotionId = draft.emotionId, !domainIds.isEmpty else { return nil }
+              !draft.emotionIds.isEmpty, !domainIds.isEmpty else { return nil }
         self.init(momentId: momentId)
-        self.emotionId = emotionId
+        self.emotionIds = draft.emotionIds
         self.intensity = valence.intensity
         self.positiveness = valence.positiveness
         // #1099 D8: a set Edit pebble left as prefilled is omitted, and absent
@@ -66,7 +67,9 @@ extension CompletePebblePayload {
         } else {
             self.domainIds = domainIds
         }
-        if let prefill = draft.prefill, prefill.collectionId == draft.collectionId {
+        // Without a prefill nothing was cleared here, so no collection is no key: the pebble may
+        // have been made, and filed, on another device meanwhile.
+        if (draft.prefill?.collectionId ?? nil) == draft.collectionId {
             self.collectionIds = nil
         } else {
             self.collectionIds = draft.collectionId.map { [$0] } ?? []

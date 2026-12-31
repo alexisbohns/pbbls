@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 @testable import Pebbles
 
-/// `save_moment` (20270102090000_karma_scale.sql) and the reads around it: an
+/// `save_moment` and `complete_pebble` (20270102090000_karma_scale.sql), and the reads around them: an
 /// absent key keeps, "" clears a text, `snaps` replaces the whole set, a photo or
 /// a voice id is written once, a moment needs a name, a photo or a voice, and a
 /// refusal writes nothing. Any answer can be lost after its write landed. Not
@@ -82,11 +82,118 @@ final class FakeMomentServer {
                 ["id": $0.id.uuidString, "storage_path": $0.storagePath, "sort_order": $0.sortOrder] as [String: Any]
             }
         ]
+        if let pebble = pebbles[id] { extras["pebble"] = pebble.row }
         if let voice = row.voice {
             extras["voice"] = ["id": voice.id.uuidString, "storage_path": voice.storagePath,
                                "duration_ms": voice.durationMs] as [String: Any]
         }
         return try KeepRow.make(row, id: id, extras)
+    }
+
+    // MARK: Its pebble (`complete_pebble`, the same migration)
+
+    /// The caller's pebble on a moment, one at most.
+    struct Pebble: Equatable {
+        let id: UUID
+        var intensity: Int?
+        var positiveness: Int?
+        var emotionIds: [UUID] = []
+        var domainIds: [UUID] = []
+        var collectionIds: [UUID] = []
+        var skin: String?
+
+        var row: [String: Any] {
+            let ref = { (id: UUID) in ["id": id.uuidString, "slug": "s", "name": "S"] as [String: Any] }
+            var row: [String: Any] = [
+                "id": id.uuidString, "intensity": intensity ?? 0, "positiveness": positiveness ?? 0,
+                "visibility": "secret", "emotion": ref(emotionIds[0]), "domains": domainIds.map(ref),
+                "collections": collectionIds.map { ["id": $0.uuidString, "name": "C"] as [String: Any] }
+            ]
+            if emotionIds.count > 1 { row["secondary_emotion"] = ref(emotionIds[1]) }
+            row["skin"] = skin
+            return row
+        }
+    }
+
+    var pebbles: [UUID: Pebble] = [:]
+    private(set) var completions: [CompletePebblePayload] = []
+    /// One per completion, in order; an empty queue answers.
+    var completionFaults: [Fault?] = []
+    /// Runs as a completion leaves the phone.
+    var onComplete: () async -> Void = {}
+    /// The caller's; a payload naming another is refused whole.
+    var collections: Set<UUID> = []
+
+    /// Inserts the caller's pebble on the moment, or updates the one there: an absent key keeps, a
+    /// set given replaces the whole set, and the id comes back either way.
+    func complete(_ payload: CompletePebblePayload) async throws -> UUID {
+        completions.append(payload)
+        await onComplete()
+        let fault = completionFaults.isEmpty ? nil : completionFaults.removeFirst()
+        if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
+        if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }
+        guard moments.contains(where: { $0.id == payload.momentId }) else {
+            throw PostgrestError(code: "P0002", message: "moment_not_found")
+        }
+        let there = pebbles[payload.momentId]
+        var pebble = there ?? Pebble(id: UUID())
+        pebble.intensity = payload.intensity ?? pebble.intensity
+        pebble.positiveness = payload.positiveness ?? pebble.positiveness
+        pebble.emotionIds = payload.emotionIds ?? pebble.emotionIds
+        pebble.domainIds = payload.domainIds ?? pebble.domainIds
+        pebble.collectionIds = payload.collectionIds ?? pebble.collectionIds
+        pebble.skin = payload.skin ?? pebble.skin
+        let refusal: String? = if pebble.emotionIds.isEmpty { "pebble_needs_emotion"
+        } else if pebble.emotionIds.count > 2 { "too_many_emotions"
+        } else if Set(pebble.emotionIds).count < pebble.emotionIds.count { "duplicate_emotion"
+        } else if pebble.intensity == nil || pebble.positiveness == nil { "pebble_needs_valence"
+        } else if there == nil, pebble.domainIds.isEmpty { "pebble_needs_domain"
+        } else if !Set(payload.collectionIds ?? []).isSubset(of: collections) { "collection_not_owned"
+        } else { nil }
+        if let refusal { throw PostgrestError(code: "P0001", message: refusal) }
+        pebbles[payload.momentId] = pebble
+        if case .lostAnswer = fault { throw URLError(.networkConnectionLost) }
+        return pebble.id
+    }
+
+    private(set) var peopleWrites: [[UUID]] = []
+    /// One per write of the people, in order; an empty queue answers.
+    var peopleFaults: [Fault?] = []
+    /// The caller's souls, by id.
+    var known: [UUID: String] = [:]
+    var onPeople: () async -> Void = {}
+    /// Runs once the people were read and before that answer comes back.
+    var duringPeopleRead: () async -> Void = {}
+
+    /// `set_moment_souls`: the whole set, refused whole if someone in it is not the caller's.
+    func setPeople(_ ids: [UUID], on moment: UUID) async throws {
+        peopleWrites.append(ids)
+        await onPeople()
+        let fault = peopleFaults.isEmpty ? nil : peopleFaults.removeFirst()
+        if case .refused(let slug) = fault { throw PostgrestError(code: "P0001", message: slug) }
+        if case .neverArrived = fault { throw URLError(.notConnectedToInternet) }
+        guard ids.allSatisfy({ known[$0] != nil }) else {
+            throw PostgrestError(code: "P0001", message: "soul_not_owned")
+        }
+        souls[moment] = ids.map { .init(id: $0, name: known[$0] ?? "") }
+        if case .lostAnswer = fault { throw URLError(.networkConnectionLost) }
+    }
+
+    /// What the sentence of `moment` asks of the server. A pebble earns 4.
+    func pebbles(of moment: UUID) -> PebbleServer {
+        PebbleServer(
+            moment: { try self.detail(moment) },
+            people: {
+                try self.read("people")
+                let answer = self.souls[moment] ?? []
+                await self.duringPeopleRead()
+                return answer
+            },
+            setPeople: { try await self.setPeople($0, on: moment) },
+            complete: { try await self.complete($0) },
+            karma: { id in self.pebbles.values.contains { $0.id == id } ? 4 : 0 },
+            glyph: { _ in nil },
+            souls: { self.readsFail ? nil : Array(self.known.keys) })
     }
 
     private(set) var shares: [(id: UUID, sharing: MomentSharing)] = []

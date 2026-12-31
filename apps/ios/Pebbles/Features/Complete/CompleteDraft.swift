@@ -1,10 +1,12 @@
 import Foundation
 
-/// The Complete flow's answers (spec §6). Complete = valence + emotion + at
-/// least one domain (D2, D10); souls and collection are optional. Three domains and one collection at most.
+/// The sentence's answers (spec F17 to F21): complete with a duration, a polarity,
+/// an emotion and a domain.
 struct CompleteDraft: Equatable {
     /// How many domains a pebble carries at most (D10).
     static let domainCap = 3
+    /// The main one, and one more (F18).
+    static let emotionCap = 2
 
     /// What Edit pebble prefilled (#1099 D8): the pebble's domains and its
     /// first collection. `CompletePebblePayload` omits a set the user left as
@@ -14,38 +16,58 @@ struct CompleteDraft: Equatable {
         let collectionId: UUID?
     }
 
-    var valence: Valence?
-    var emotionId: UUID?
+    /// How long the moment marked (1 to 3), and how (-1 to 1). Apart: each is
+    /// answered, and kept, alone.
+    var intensity: Int?
+    var positiveness: Int?
+    /// The main one first, `emotionCap` at most.
+    var emotionIds: [UUID] = []
     /// In tap order, `domainCap` at most.
     var domainIds: [UUID] = []
-    /// Who was there, as the strip shows it. The moment's, not the pebble's:
-    /// `complete_pebble` never gets them.
-    var soulIds: [UUID] = []
+    /// People chosen in a flow of the previous version, and not on the moment yet. Who
+    /// was there is the moment's: nobody is chosen here, and `complete_pebble` never
+    /// gets them. They wait until `set_moment_souls` has them.
+    var pendingSoulIds: [UUID] = []
     var collectionId: UUID?
     /// Set only by `init(from:)`; nil in the Complete flow, so a first
     /// completion sends both sets. Never counts toward `isEmpty`. Not carried
-    /// by `CompleteDraftSnapshot`: Edit pebble never persists its draft, and an
-    /// autosave that did would turn an edit into a set-collapsing one.
+    /// by `CompleteDraftSnapshot`: Edit pebble never persists its draft.
     var prefill: Prefill?
+
+    /// Both answers, once both are given.
+    var valence: Valence? {
+        get {
+            guard let intensity, let positiveness else { return nil }
+            return Valence.from(positiveness: positiveness, intensity: intensity)
+        }
+        set {
+            intensity = newValue?.intensity
+            positiveness = newValue?.positiveness
+        }
+    }
+
+    /// The main emotion. Setting it keeps the second, unless they are the same.
+    var emotionId: UUID? {
+        get { emotionIds.first }
+        set { emotionIds = [newValue].compactMap { $0 } + emotionIds.dropFirst().filter { $0 != newValue } }
+    }
 
     var isComplete: Bool { valence != nil && emotionId != nil && !domainIds.isEmpty }
 
     /// Nothing the user picked.
     var isEmpty: Bool {
-        valence == nil && emotionId == nil && domainIds.isEmpty && soulIds.isEmpty && collectionId == nil
+        intensity == nil && positiveness == nil && emotionIds.isEmpty && domainIds.isEmpty
+            && pendingSoulIds.isEmpty && collectionId == nil
     }
 
-    struct KnownIds {
-        let collectionIds: Set<UUID>
-    }
-
-    /// A collection can be deleted while a draft waits: dropping it here costs a
-    /// chip, not a refusal later. People stay: the list on this phone may be older
-    /// than someone just created, and only the server's refusal proves them gone.
-    func sanitized(known: KnownIds) -> CompleteDraft {
-        var copy = self
-        if let collectionId, !known.collectionIds.contains(collectionId) { copy.collectionId = nil }
-        return copy
+    /// Whatever has no answer here takes `other`'s; the people waiting in either are kept.
+    mutating func fill(from other: CompleteDraft) {
+        intensity = intensity ?? other.intensity
+        positiveness = positiveness ?? other.positiveness
+        if emotionIds.isEmpty { emotionIds = other.emotionIds }
+        if domainIds.isEmpty { domainIds = other.domainIds }
+        collectionId = collectionId ?? other.collectionId
+        pendingSoulIds = MomentPeople.merged(pendingSoulIds, adding: other.pendingSoulIds)
     }
 }
 
@@ -55,7 +77,7 @@ extension CompleteDraft {
     init(from pebble: MomentDetail.Pebble) {
         self.init()
         valence = pebble.valence
-        emotionId = pebble.emotion.id
+        emotionIds = [pebble.emotion.id, pebble.secondaryEmotion?.id].compactMap { $0 }
         domainIds = Array(pebble.domains.map(\.id).prefix(Self.domainCap))
         collectionId = pebble.collections.first?.id
         prefill = Prefill(domainIds: domainIds, collectionId: collectionId)
