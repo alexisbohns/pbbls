@@ -3,7 +3,7 @@ import Testing
 @testable import Pebbles
 
 extension References {
-    /// #1751: the tag (board f2). Eight images, for the repository's weight:
+    /// #1751: the tag (board f2). Nine images, for the repository's weight:
     /// the lone tag and the three photo shapes tied to it at the Path's width
     /// by day, the landscape assembly at the opened width, the lone tag by
     /// night, the longest case (a 120-character title, eight souls, a full
@@ -26,6 +26,15 @@ extension References {
                                                       width: ObjectReferenceFixtures.openedWidth, form: .opened,
                                                       padding: Self.room)
             await ReferenceImage.renderStonesAndSave(view, named: "tag-landscape-opened",
+                                                     config: ReferenceConfig(scheme: .paper))
+        }
+
+        /// The lone tag keeps air at its sides on the page.
+        @Test func tagNoPhotoOpened() async {
+            let view = ObjectReferenceFixtures.render(TagObject.self, ObjectReferenceFixtures.noPhotoWords,
+                                                      width: ObjectReferenceFixtures.openedWidth, form: .opened,
+                                                      padding: Self.room)
+            await ReferenceImage.renderStonesAndSave(view, named: "tag-no-photo-opened",
                                                      config: ReferenceConfig(scheme: .paper))
         }
 

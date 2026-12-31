@@ -35,14 +35,29 @@ struct TagAssemblyTests {
         #expect(MomentObjects.all.contains { ObjectIdentifier($0) == ObjectIdentifier(TagObject.self) })
     }
 
-    @Test("without a photo: the tag alone under its loop")
+    @Test("without a photo: the tag alone under its loop, 72 % of the width, centred")
     func noPhotoLayout() {
         let layout = TagAssembly.layout(ratio: nil)
-        #expect(layout.size == CGSize(width: 100, height: 179))
+        #expect(layout.size.width == 100 && Self.close(layout.size.height, 128.88))
         #expect(layout.loop)
         #expect(layout.print == nil)
-        #expect(layout.tag == CGRect(x: 0, y: 22, width: 100, height: 157))
-        #expect(Self.close(TagObject.aspect(for: ObjectReferenceFixtures.noPhotoWords), 100 / 179, 0.0005))
+        #expect(layout.tag.width == 72 && layout.tag.midX == 50)
+        #expect(Self.close(layout.tag.minY, 15.84) && Self.close(layout.tag.height, 113.04))
+        #expect(layout.tag.maxY == layout.size.height)
+        #expect(Self.close(TagObject.aspect(for: ObjectReferenceFixtures.noPhotoWords), 100 / 128.88, 0.0005))
+    }
+
+    /// The Path's height cap already kept the lone tag narrow: its size there does not grow with its frame.
+    @Test("on the Path, the lone tag stands at the intensity's cap, no wider than 72 % of the column")
+    func lonePathWidth() {
+        let column = SpineLayout.Open.column(width: 393)
+        let layout = TagAssembly.layout(ratio: nil)
+        for intensity in 1...3 {
+            let width = ObjectSizes.pathWidth(aspect: layout.size.width / layout.size.height, intensity: intensity,
+                                              column: column)
+            #expect(layout.tag.width / 100 * width <= 0.72 * column, "intensity \(intensity)")
+            #expect(Self.close(layout.size.height / 100 * width, CardSizes.cap(intensity)), "intensity \(intensity)")
+        }
     }
 
     @Test("a landscape photo: the print over the tag's shoulder")
@@ -102,7 +117,7 @@ struct TagAssemblyTests {
         #expect(TagAssembly.aspect(ratio: 4, hasPhoto: true) == TagAssembly.aspect(ratio: 2, hasPhoto: true))
         #expect(TagAssembly.aspect(ratio: 0.2, hasPhoto: true) == TagAssembly.aspect(ratio: 0.5, hasPhoto: true))
         #expect(TagAssembly.aspect(ratio: nil, hasPhoto: true) == TagAssembly.aspect(ratio: 1, hasPhoto: true))
-        #expect(TagAssembly.aspect(ratio: 1.5, hasPhoto: false) == 100.0 / 179)
+        #expect(TagAssembly.aspect(ratio: 1.5, hasPhoto: false) == TagAssembly.aspect(ratio: nil, hasPhoto: false))
         let snapshot = ObjectReferenceFixtures.photo(.landscape)
         #expect(TagObject.aspect(for: snapshot) == TagAssembly.aspect(ratio: snapshot.photoRatio, hasPhoto: true))
     }

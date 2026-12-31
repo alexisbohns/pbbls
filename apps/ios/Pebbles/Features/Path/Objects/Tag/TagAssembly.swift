@@ -4,8 +4,9 @@ import SwiftUI
 /// The tag's assembly (#1751, board f2 "la ficelle"), in units of the
 /// object's width (`u = width / 100`, so `size.width == 100`).
 ///
-/// - Without a photo: the tag alone, 100u wide and 157u tall, under the loop
-///   of its string, which rises 22u above it (`loop`).
+/// - Without a photo: the tag alone, 72u wide and centred, so a page is not
+///   filled with kraft, under the loop of its string, which rises 22 tag units
+///   above it (`loop`).
 /// - With a photo: a small white-bordered print at (6, 6), the photo fitted
 ///   in a 71u × 66u box at its ratio (clamped to 0.5…2), and the tag, 52u
 ///   wide, at `x = 43`, hanging from the print's lower edge
@@ -34,7 +35,8 @@ enum TagAssembly {
 
     /// The tag's height over its width (board f2: 276 / 176).
     static let tagShape: CGFloat = 1.57
-    /// The loop's rise above a lone tag.
+    /// The lone tag's width, and its loop's rise above it, in tag units.
+    static let loneTagWidth: CGFloat = 72
     static let loopRise: CGFloat = 22
     /// The photo's box inside the print, and the print's white border.
     static let photoBox = CGSize(width: 71, height: 66)
@@ -91,7 +93,8 @@ enum TagAssembly {
     /// The assembly for a photo of ratio `ratio` (clamped to 0.5…2), or for no photo when nil.
     static func layout(ratio: CGFloat?) -> Layout {
         guard let ratio else {
-            let tag = CGRect(x: 0, y: loopRise, width: 100, height: 100 * tagShape)
+            let tag = CGRect(x: (100 - loneTagWidth) / 2, y: loopRise * loneTagWidth / 100,
+                             width: loneTagWidth, height: loneTagWidth * tagShape)
             return Layout(size: CGSize(width: 100, height: tag.maxY), print: nil, tag: tag, loop: true)
         }
         let r = ObjectSizes.clampedRatio(ratio)
