@@ -103,9 +103,10 @@ class StillSaving : Exception("another save of this moment is running")
  *   device, or the moment deleted, nothing is found and Keep makes a new one. So does a moment sent with a name alone
  *   that was changed elsewhere in any way [lostMoment] compares: its name, words or date, a photo, a voice, a pebble,
  *   people, or who sees it. A looser match could take another, older moment for it.
- * - An attempt looked for in vain is no longer what later changes are told from. If it lands after that, and the next one
- *   is refused for sharing its photo or voice, the refusal leads to it and nothing is lost. If the app is killed before
- *   that refusal is heard, what was changed between the two attempts is not sent again.
+ * - An attempt can land after the look-up that did not find it. If the next one was then lost or never arrived, what was
+ *   changed between the two is not sent again (name, words, date, a photo or voice replaced), and the save still reads as
+ *   done. No kill is needed. A photo or voice taken off in between is still removed. When the next attempt is instead
+ *   refused for sharing a photo or voice, and that answer is heard, the changes do go, but only those between these two.
  * - An edit carried by a second lost save, onto a moment already found, is sent again even over a later change elsewhere:
  *   nothing says whether that save landed.
  * - Android only: saved state is copied when the app stops, so a crash in the foreground can bring back an older draft with
@@ -230,8 +231,9 @@ class KeepOnce(
      * What of the form goes onto the moment [sent] names: `save_moment` leaves alone every key it is not sent, and `""` or
      * `[]` clears. That is what was changed here, and over an attempt nothing remembers, all the form shows as well.
      *
-     * The moment is read only when what it holds decides: a photo or voice taken off here goes if it is one this form sent;
-     * one shown over an unremembered attempt goes where there is none, since it would replace another.
+     * The moment is read only when what it holds decides. This form sent a photo or voice and shows none now: any of its
+     * own still there is taken off, whichever attempt put it there. One shown over an unremembered attempt goes where there
+     * is none, since it would replace another.
      */
     private suspend fun MomentSavePayload.onto(sent: UnansweredSave): MomentSavePayload {
         val momentId = requireNotNull(sent.momentId)
@@ -240,10 +242,11 @@ class KeepOnce(
         fun asks(
             part: Part,
             isShown: Boolean,
-        ) = if (isShown) !sent.isKnown && part !in sent.changed else part in sent.changed
+            ours: Set<String>,
+        ) = if (isShown) !sent.isKnown && part !in sent.changed else ours.isNotEmpty()
 
-        val asksPhoto = asks(Part.PHOTO, isShown = photo.isNotEmpty())
-        val asksVoice = asks(Part.VOICE, isShown = voice != null)
+        val asksPhoto = asks(Part.PHOTO, isShown = photo.isNotEmpty(), ours = sent.photos)
+        val asksVoice = asks(Part.VOICE, isShown = voice != null, ours = sent.voices)
         val there = if (asksPhoto || asksVoice) checked { momentThere(momentId) } else null
 
         fun sends(
@@ -258,7 +261,7 @@ class KeepOnce(
             happenedAt = happenedAt.takeIf { sends(Part.DATE, isShown = true) },
             snaps =
                 when {
-                    !asksPhoto -> photo.takeIf { Part.PHOTO in sent.changed }
+                    !asksPhoto -> photo.takeIf { it.isNotEmpty() && Part.PHOTO in sent.changed }
                     there == null -> null
                     photo.isEmpty() -> there.photosWithout(sent.photos)
                     there.snaps.isEmpty() -> photo

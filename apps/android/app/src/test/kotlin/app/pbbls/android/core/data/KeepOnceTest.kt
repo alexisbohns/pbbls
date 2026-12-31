@@ -937,6 +937,80 @@ class KeepOnceTest {
             )
         }
 
+    /** Taken off between the two attempts, neither answered: the first lands after its look-up, the second never does. */
+    @Test
+    fun whatWasTakenOffBeforeALateLandingIsRemoved() =
+        runTest {
+            val late =
+                row().copy(
+                    snaps = listOf(MomentSnap("p-1", "u/p-1", 0)),
+                    voice = VoiceNote("v-1", "u/v-1/voice.m4a", 4_000),
+                )
+            for (killed in listOf(true, false)) {
+                for (form in listOf(payload(voice = "v-1"), payload(snap = "p-1"))) {
+                    server.moments.clear()
+                    val keep = keeper()
+                    server.faults += listOf(Fault.NeverArrived, Fault.NeverArrived)
+                    failure(payload(snap = "p-1", voice = "v-1"), keep)
+                    failure(form, keep)
+                    server.add(late)
+                    val again = if (killed) keeper(unanswered = remembered.last()) else keep
+                    server.readsFail = true
+                    val sent = server.saves.size
+                    assertTrue(failure(form, again) is SaveUnchecked)
+                    assertEquals(sent, server.saves.size)
+                    server.readsFail = false
+                    again.save(form)
+                    val kept = server.moments.single()
+                    assertEquals(form.snaps.orEmpty().map { it.id }, kept.snaps.map { it.id })
+                    assertEquals(form.voice?.id, kept.voice?.id)
+                }
+            }
+        }
+
+    /** The photo picked here was refused each time, so none of this phone's is there to take off. */
+    @Test
+    fun aPhotoOnlyRefusedAttemptsCarriedRemovesNothing() =
+        runTest {
+            var isLate = true
+            val reads =
+                object : MomentReadServicing by server {
+                    // The first attempt lands just after it was looked for.
+                    override suspend fun momentIdOfVoice(voiceId: String): String? =
+                        if (isLate) null.also { isLate = false } else server.momentIdOfVoice(voiceId)
+                }
+            val keep = KeepOnce(server, reads)
+            server.faults += listOf(Fault.NeverArrived, null, Fault.Refused("media_quota_exceeded"))
+            failure(payload(voice = "v-1"), keep)
+            server.add(row().copy(snaps = listOf(otherPhoto), voice = VoiceNote("v-1", "u/v-1/voice.m4a", 4_000)))
+            assertTrue(failure(payload(snap = "p-1", voice = "v-1"), keep).isRefusal())
+            keep.save(payload(voice = "v-1"))
+            assertEquals(listOf(otherPhoto), server.moments.single().snaps)
+        }
+
+    /** Only a photo or voice once sent and no longer shown is worth a read of the moment. */
+    @Test
+    fun aPlainRetryDoesNotReadTheMoment() =
+        runTest {
+            var asked = 0
+            val reads =
+                object : MomentReadServicing by server {
+                    override suspend fun loadMoment(momentId: String): MomentDetail {
+                        asked += 1
+                        return server.loadMoment(momentId)
+                    }
+                }
+            for (form in listOf(payload("Bare"), payload(snap = "p-1"), payload(voice = "v-1"), payload(snap = "p-2", voice = "v-2"))) {
+                server.moments.clear()
+                val keep = KeepOnce(server, reads)
+                server.faults += Fault.LostAnswer
+                failure(form, keep)
+                keep.save(form)
+                assertEquals(1, server.moments.size)
+            }
+            assertEquals(0, asked)
+        }
+
     @Test
     fun aRefusedAttemptSentNoPhotoAndNoVoice() =
         runTest {
