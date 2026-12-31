@@ -22,6 +22,17 @@ struct ClothBandScrollTests {
         #expect(-409 + ClothBandStops.hold(left: -409, width: width, screen: screen) + width == screen)
     }
 
+    @Test("a cloth that shrank to the screen under a scroll is brought back to its place")
+    func shrunk() {
+        #expect(ClothBandStops.hold(left: -329, width: screen, screen: screen) == 329)
+        #expect(ClothBandStops.hold(left: 0, width: screen, screen: screen) == 0)
+    }
+
+    @Test("a cloth narrower than the screen is not moved, wherever it is laid", arguments: [0.0, 46.5, -10])
+    func narrow(left: Double) {
+        #expect(ClothBandStops.hold(left: left, width: 300, screen: screen) == 0)
+    }
+
     @Test("both ends are stops, and nothing lies past them")
     func ends() {
         let stops = ClothBandStops.stops(people, width: width, screen: screen)

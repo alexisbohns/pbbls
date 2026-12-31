@@ -50,7 +50,13 @@ struct PebblesApp: App {
         WindowGroup {
             #if DEBUG
             // A bench opened from launch stands alone: it needs no session.
-            if CoverBench.isAsked { pausingPictures(CoverBench()) } else { app }
+            if CoverBench.isAsked {
+                pausingPictures(CoverBench())
+            } else if PebbleBandBench.isAsked {
+                pausingPictures(PebbleBandBench())
+            } else {
+                app
+            }
             #else
             app
             #endif

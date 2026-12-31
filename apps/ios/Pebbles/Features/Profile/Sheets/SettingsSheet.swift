@@ -49,6 +49,7 @@ struct SettingsSheet: View {
     @State private var isPresentingStoneBench = false
     @State private var isPresentingClothBench = false
     @State private var isPresentingCoverBench = false
+    @State private var isPresentingBandBench = false
     #endif
     /// Delete account: its dialogs, recent sign-in and the edge-function call (#1533).
     @State private var deletion = AccountDeletion()
@@ -223,6 +224,9 @@ struct SettingsSheet: View {
             }
             .sheet(isPresented: $isPresentingCoverBench) {
                 CoverBench()
+            }
+            .sheet(isPresented: $isPresentingBandBench) {
+                PebbleBandBench()
             }
             #endif
             .accountDeletion(
@@ -631,6 +635,17 @@ struct SettingsSheet: View {
             } label: {
                 Label {
                     Text(verbatim: "Cover bench")
+                } icon: {
+                    PbblsGlyphView(.yarn, .row)
+                }
+            }
+            .buttonStyle(.plain)
+            .pebblesListRow(position: .middle)
+            Button {
+                isPresentingBandBench = true
+            } label: {
+                Label {
+                    Text(verbatim: "Pebble band bench")
                 } icon: {
                     PbblsGlyphView(.yarn, .row)
                 }

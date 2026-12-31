@@ -13,6 +13,9 @@ struct ClothMask {
 /// The names of a band, which only the app can write, since only it has the font.
 /// They follow the package's rules, `ClothLettering`, as `packages/cloth/scripts/pictures-page.ts` does.
 enum ClothLetters {
+    /// How far a band's names follow the text size: it grows with larger text, and never shrinks.
+    static func followed(_ textScale: Double) -> Double { min(max(textScale, 1), 1.5) }
+
     /// The name as it can be sewn: without what has colours of its own, then cut to `widest` points.
     static func sewn(_ name: String, size: Double, widest: Double = ClothLettering.widest) -> String {
         let plain = String(name.filter { !isColoured($0, size: size) })

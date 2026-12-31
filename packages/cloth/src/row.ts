@@ -46,3 +46,19 @@ export function rowOf(row: {
   }
   return { ...packed, scrolls: true }
 }
+
+/**
+ * Where a band's scroll comes to rest, `seen` being each person's two sides on a
+ * cloth `width` points wide. Each has a stop at the place on the screen where the
+ * first one is when nothing has moved. Whoever is too near the end to get there is
+ * seen from the end's own stop.
+ */
+export function stopsOf(row: {
+  seen: readonly (readonly [number, number])[]
+  width: number
+  viewport: number
+}): number[] {
+  const end = Math.max(0, row.width - row.viewport)
+  const room = row.seen[0]?.[0] ?? 0
+  return [...row.seen.map(([left]) => left - room).filter((stop) => stop < end), end]
+}
