@@ -111,8 +111,8 @@ final class SnapUploadCoordinator {
 
     // MARK: - User-driven transitions
 
-    /// A photo the camera just took for Home's camera moment, uploaded as
-    /// shot: that flow has no form and no crop editor. The bytes are in hand,
+    /// A photo the camera just took and that is kept at once (`PendingShot`),
+    /// uploaded as shot: it has no form and no crop editor. The bytes are in hand,
     /// so they take `ingest`. Capture and Edit moment do not come through
     /// here: their picks and shots end on `ingest(cropped:captureDate:userId:)`.
     func handleCaptured(_ data: Data, userId: UUID) async {

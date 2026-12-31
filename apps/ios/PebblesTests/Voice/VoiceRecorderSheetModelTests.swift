@@ -33,7 +33,7 @@ struct VoiceRecorderSheetModelTests {
         private let stops = StopProbe()
         let t0 = ContinuousClock.now
 
-        init() {
+        init(keepsOnStop: Bool = false) {
             recorder = VoiceRecorder(
                 capture: capture, clock: recorderClock, beginSession: {}, restoreSession: {}
             )
@@ -48,6 +48,7 @@ struct VoiceRecorderSheetModelTests {
                 recorder: recorder,
                 player: player,
                 date: nil,
+                keepsOnStop: keepsOnStop,
                 onDone: { [unowned self] in kept.append($0) },
                 onCancel: { [unowned self] in
                     cancelCalls += 1
@@ -69,6 +70,25 @@ struct VoiceRecorderSheetModelTests {
         }
 
         var takeFile: URL? { model.take?.fileURL }
+    }
+
+    // MARK: - Kept at once (F5)
+
+    @Test("a take that makes a moment by itself is handed over as it stops, once")
+    func keepsOnStop() async {
+        let rig = Rig(keepsOnStop: true)
+        await rig.recordTake()
+        rig.model.recorderStateDidChange()
+        rig.model.cancel()
+        #expect(rig.kept.count == 1 && rig.cancelCalls == 0)
+        #expect(rig.kept.first.map { FileManager.default.fileExists(atPath: $0.fileURL.path) } == true)
+    }
+
+    @Test("a recording under one second is thrown away, and the recorder stays")
+    func tooShort() async {
+        let rig = Rig(keepsOnStop: true)
+        await rig.recordTake(ms: 900)
+        #expect(rig.kept.isEmpty && rig.model.take == nil && !rig.model.isHandled)
     }
 
     private static func waitUntil(_ condition: () -> Bool) async {

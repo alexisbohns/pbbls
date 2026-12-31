@@ -44,6 +44,7 @@ struct SignedOutPurgeTests {
         let keptCloth = ClothPictureStore(root: ClothSamples.folder(), version: "test.1")
         let cloth = ClothPictures(
             open: { FakeClothPainter() }, store: keptCloth, sleep: { [sleeper] in try await sleeper.sleep($0) })
+        let pendingShares = PendingShares()
         let purge = SignedOutPurge(
             completeDrafts: completeDrafts,
             captureDrafts: captureDrafts,
@@ -53,7 +54,8 @@ struct SignedOutPurgeTests {
             urlCache: urlCache,
             wrapCache: wrapCache,
             stonePictures: stonePictures,
-            clothPictures: cloth
+            clothPictures: cloth,
+            pendingShares: pendingShares
         )
         return Fixture(
             purge: purge,
@@ -61,6 +63,18 @@ struct SignedOutPurgeTests {
             captureDrafts: captureDrafts, refs: refs, stats: stats, urlCache: urlCache, wrapCache: wrapCache,
             stones: stones, cloth: cloth, keptCloth: keptCloth
         )
+    }
+
+    @Test("A sharing that did not go through, with its names, is forgotten")
+    func forgetsPendingShares() {
+        let fixture = makeFixture(), moment = UUID()
+        fixture.purge.pendingShares.set(
+            .init(sharing: MomentSharing(level: .people, connectionIds: [UUID()]), failure: .refused, names: ["Léa"]),
+            for: moment)
+
+        fixture.purge.run()
+
+        #expect(fixture.purge.pendingShares.pending(for: moment) == nil)
     }
 
     @Test("The kept stones are deleted from disk")

@@ -1,0 +1,392 @@
+import Foundation
+import Supabase
+import Testing
+@testable import Pebbles
+
+/// `apps/web/lib/record/{kept,pending-share}.test.ts`, on the phone.
+@Suite("The kept page")
+@MainActor
+struct KeptModelTests: KeepFixtures {
+    private static let lea = UUID(), tom = UUID()
+
+    @MainActor
+    private final class Rig {
+        let server = FakeMomentServer()
+        let pendings = PendingShares()
+        let id: UUID
+        let model: KeptModel
+        var backgrounds: [String] = []
+        var changes = 0
+
+        init(_ payload: SaveMomentPayload, isAtOnce: Bool = true) async throws {
+            server.seed(payload)
+            server.connections = [KeptModelTests.lea, KeptModelTests.tom]
+            id = try #require(server.moments.first?.id)
+            let server = server, id = id, flow = server.flow(), store = server.store
+            let choice = AudienceChoice(store: AudienceChoice.Store(
+                connections: {
+                    zip([KeptModelTests.lea, KeptModelTests.tom], ["Léa", "Tom"]).map {
+                        Connection(connectionId: $0, connectedAt: .now,
+                                   peer: ConnectionPeer(displayName: $1, glyph: nil))
+                    }
+                },
+                suggestions: { [] }, usualPhotoAnswer: { true }, setUsualPhotoAnswer: { _ in }))
+            await choice.load()
+            var log: (String) -> Void = { _ in }
+            var changed: () -> Void = {}
+            model = KeptModel(
+                moment: try server.detail(id), isAtOnce: isAtOnce, audience: choice,
+                store: .init(read: { try server.detail(id) }, save: { _ = try await store.save($0) },
+                             share: { await flow.share(id, $0) }),
+                pendings: pendings,
+                background: BackgroundTime {
+                    log("begin")
+                    return { log("end") }
+                },
+                onChanged: { changed() })
+            log = { [unowned self] in backgrounds.append($0) }
+            changed = { [unowned self] in changes += 1 }
+        }
+
+        func name() -> String? { server.moments.first?.payload.name }
+
+        func recording() throws -> PendingShot {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
+            try Data("voice".utf8).write(to: file)
+            let once = KeepOnce(store: server.store)
+            return PendingShot(
+                .voice(RecordedVoice(fileURL: file, durationMs: 4_000),
+                       VoiceUploadCoordinator(repo: FakeVoiceRepository(), retryDelay: .milliseconds(1))),
+                takenAt: .now, userId: UUID(), onto: id, drafts: nil, background: .none) { try await once.save($0) }
+        }
+    }
+
+    private func photoPage() async throws -> Rig { try await Rig(payload(nil, snap: snap())) }
+    private func people(_ ids: UUID...) -> MomentSharing { MomentSharing(level: .people, connectionIds: Set(ids)) }
+
+    // MARK: - Doors
+
+    @Test("all three on a bare moment, in order; an answered one is not offered")
+    func doors() throws {
+        let row = payload("Swim")
+        #expect(KeptDoor.open(for: try KeepRow.make(row)) == [.people, .pebble, .voice])
+        let ana: [String: Any] = ["souls": [["id": UUID().uuidString, "name": "Ana"]]]
+        #expect(KeptDoor.open(for: try KeepRow.make(row, ana)) == [.pebble, .voice])
+        let spoken: [String: Any] = ["voice": ["id": UUID().uuidString, "storage_path": "u/v/voice.m4a",
+                                               "duration_ms": 4_000] as [String: Any]]
+        #expect(KeptDoor.open(for: try KeepRow.make(row, spoken)) == [.people, .pebble])
+    }
+
+    // MARK: - Every way on waits for the text
+
+    @Test("a door waits for the text", arguments: [KeptModel.Way.people, .pebble, .sharing])
+    func aDoorWaitsForFlush(way: KeptModel.Way) async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        #expect(await rig.model.go(way) != nil)
+        #expect(rig.name() == "The lake")
+        rig.server.faults = [.neverArrived]
+        rig.model.edit(name: "The lake at noon")
+        #expect(await rig.model.go(way) == nil)
+        #expect(rig.model.fields.failure != nil && rig.model.fields.draft.name == "The lake at noon")
+    }
+
+    @Test("Done waits for the text, typed during the save included")
+    func doneWaitsForFlush() async throws {
+        let rig = try await photoPage()
+        var typed: String? = "The lake"
+        rig.server.duringSave = {
+            if let text = typed { rig.model.edit(name: text) }
+            typed = nil
+        }
+        rig.model.edit(name: "The")
+        #expect(await rig.model.go(.done) == .close)
+        #expect(rig.name() == "The lake")
+    }
+
+    @Test("Done after a failed save keeps the page and the text")
+    func doneAfterAFailedSave() async throws {
+        let rig = try await photoPage()
+        rig.server.faults = [.lostAnswer]
+        rig.model.edit(words: "Cold.")
+        #expect(await rig.model.go(.done) == nil)
+        #expect(rig.model.fields.draft.words == "Cold.")
+        #expect(await rig.model.go(.done) == .close)
+        #expect(rig.server.moments.first?.payload.description == "Cold.")
+    }
+
+    @Test("two quick taps do one thing")
+    func twoTaps() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        async let first = rig.model.go(.done)
+        async let second = rig.model.go(.pebble)
+        let ways = await [first, second]
+        #expect(ways.compactMap { $0 }.count == 1)
+        #expect(rig.server.saves.count == 1)
+    }
+
+    @Test("leaving the app saves what was typed, with time to finish")
+    func backgroundFlushes() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        await rig.model.leftScreen()
+        #expect(rig.name() == "The lake")
+        #expect(rig.backgrounds == ["begin", "end"])
+    }
+
+    // MARK: - Show
+
+    @Test("Show saves the text first, then shares with who is named, photo as answered")
+    func showWaitsForFlush() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        var nameWhenShown: String?
+        rig.server.onShare = { nameWhenShown = rig.name() }
+        async let first: Void = rig.model.show()
+        async let second: Void = rig.model.show()
+        _ = await (first, second)
+        #expect(nameWhenShown == "The lake")
+        let asked = MomentSharing(level: .people, connectionIds: [Self.lea], photosShared: true)
+        #expect(rig.server.shares.map(\.sharing) == [asked])
+        #expect(rig.model.sharing == asked && !rig.model.isAtMe)
+    }
+
+    @Test("a text that was not saved is shown to nobody")
+    func showAfterAFailedSave() async throws {
+        let rig = try await photoPage()
+        rig.server.faults = [.neverArrived]
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        await rig.model.show()
+        #expect(rig.server.shares.isEmpty && rig.model.isAtMe)
+        #expect(rig.model.fields.failure != nil)
+    }
+
+    @Test("at Me there is nobody to show it to")
+    func nobodyPicked() async throws {
+        let rig = try await photoPage()
+        await rig.model.show()
+        #expect(rig.server.shares.isEmpty && !rig.model.canShow)
+    }
+
+    // MARK: - A sharing that did not go through
+
+    /// A page whose Show to Léa ended this way.
+    private func shown(_ fault: FakeMomentServer.Fault) async throws -> Rig {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.model.audience.tap(Self.lea)
+        rig.server.shareFaults = [fault]
+        await rig.model.show()
+        return rig
+    }
+
+    @Test("a refused one offers Retry, which sends only the sharing, once")
+    func refusedOffersRetry() async throws {
+        let rig = try await shown(.refused("not_authorized"))
+        #expect(rig.model.pending?.failure == .refused && rig.model.pending?.names == ["Léa"])
+        await rig.model.checkSharing()
+        #expect(rig.model.pending?.failure == .refused)
+        let saves = rig.server.saves.count
+        async let first: Void = rig.model.retryShare()
+        async let second: Void = rig.model.retryShare()
+        _ = await (first, second)
+        #expect(rig.server.shares.count == 2 && rig.server.saves.count == saves)
+        #expect(rig.model.pending == nil && rig.model.sharing?.isShared == true)
+    }
+
+    @Test("an unchecked one is never asked again, nor said to be at Me")
+    func uncheckedOffersNoRetry() async throws {
+        let rig = try await shown(.lostAnswer)
+        #expect(rig.model.pending?.failure == .unchecked && !rig.model.isAtMe)
+        await rig.model.retryShare()
+        await rig.model.show()
+        #expect(rig.server.shares.count == 1)
+    }
+
+    @Test("Check again finds it shared: the line goes")
+    func checkFindsItShared() async throws {
+        let rig = try await shown(.lostAnswer)
+        await rig.model.checkSharing()
+        #expect(rig.model.pending == nil && rig.model.sharing?.connectionIds == [Self.lea])
+        #expect(rig.server.shares.count == 1)
+    }
+
+    @Test("Check again finds it at Me: it may be asked again")
+    func checkFindsItAtMe() async throws {
+        let rig = try await shown(.neverArrived)
+        await rig.model.checkSharing()
+        #expect(rig.model.pending?.failure == .refused)
+        await rig.model.retryShare()
+        #expect(rig.model.pending == nil && rig.model.sharing?.connectionIds == [Self.lea])
+    }
+
+    @Test("Check again finds it deleted: the page closes")
+    func checkFindsItDeleted() async throws {
+        let rig = try await shown(.lostAnswer)
+        rig.server.delete(rig.id)
+        await rig.model.checkSharing()
+        #expect(rig.model.isGone)
+    }
+
+    @Test("the page's own read may come before the sharing: at Me, it settles nothing; as asked, it does")
+    func ownReadSettlesOnlyWhatWasAsked() async throws {
+        let rig = try await shown(.neverArrived)
+        #expect(await rig.model.read())
+        #expect(rig.model.pending?.failure == .unchecked && !rig.model.isAtMe)
+        let landed = try await shown(.lostAnswer)
+        #expect(await landed.model.read())
+        #expect(landed.model.pending == nil && landed.model.sharing?.isShared == true)
+    }
+
+    @Test("Check again cannot read: the line stays")
+    func checkFails() async throws {
+        let rig = try await shown(.lostAnswer)
+        rig.server.readsFail = true
+        await rig.model.checkSharing()
+        #expect(rig.model.pending?.failure == .unchecked && !rig.model.isGone && !rig.model.isAtMe)
+    }
+
+    @Test("someone gone is left out of the Retry, which is never widened")
+    func someoneGone() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.server.connections = [Self.tom]
+        rig.model.audience.tap(Self.lea)
+        rig.model.audience.tap(Self.tom)
+        await rig.model.show()
+        #expect(rig.model.pending?.names == ["Tom"])
+        #expect(rig.model.note == String(localized: "Someone you picked is no longer a connection."))
+        await rig.model.retryShare()
+        #expect(rig.server.shares.last?.sharing.level == .people)
+        #expect(rig.server.shares.last?.sharing.connectionIds == [Self.tom])
+        #expect(rig.model.note == nil)
+    }
+
+    @Test("nobody left: it stays with the person, and nothing is left to retry")
+    func nobodyLeft() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.server.connections = []
+        rig.model.audience.tap(Self.lea)
+        await rig.model.show()
+        #expect(rig.model.pending == nil && rig.model.isAtMe && rig.model.note != nil)
+    }
+
+    @Test("a page that opens on a sharing refused or unanswered says so",
+          arguments: [KeepOutcome.keptShareRefused(UUID(), .onlyMe), .keptShareUnchecked(UUID(), .onlyMe)])
+    func opensOnTheOutcome(kind: KeepOutcome) async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        let asked = people(Self.lea)
+        if case .keptShareRefused = kind {
+            rig.model.settle(.keptShareRefused(rig.id, asked), asked: asked, names: ["Léa"])
+            #expect(rig.model.pending?.message == ShareWords.one("Léa").notYet)
+        } else {
+            rig.model.settle(.keptShareUnchecked(rig.id, asked), asked: asked, names: ["Léa"])
+            #expect(rig.model.pending?.failure == .unchecked && !rig.model.isAtMe)
+        }
+    }
+
+    @Test("a sharing sheet closed on a lost answer leaves the page not knowing")
+    func sheetUnsure() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.model.sharingUnsure(people(Self.lea))
+        #expect(rig.model.pending?.failure == .unchecked && rig.model.pending?.names == ["Léa"])
+        #expect(!rig.model.isAtMe)
+    }
+
+    // MARK: - Deleted elsewhere
+
+    @Test("a moment deleted elsewhere is found gone by any way on",
+          arguments: [KeptModel.Way.people, .pebble, .sharing, .done])
+    func goneByASave(way: KeptModel.Way) async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        rig.server.delete(rig.id)
+        #expect(await rig.model.go(way) == nil)
+        #expect(rig.model.isGone)
+        #expect(await rig.model.go(.done) == nil)
+    }
+
+    @Test("Show finds it gone")
+    func goneByAShare() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        #expect(await rig.model.fields.flush())
+        rig.model.audience.tap(Self.lea)
+        rig.server.delete(rig.id)
+        await rig.model.show()
+        #expect(rig.model.isGone && rig.model.pending == nil)
+    }
+
+    // MARK: - Who was there
+
+    @Test("after a lost answer, neither the chooser nor the pebble opens before the moment is read",
+          arguments: [KeptModel.Way.people, .pebble])
+    func peopleInDoubt(way: KeptModel.Way) async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        #expect(await rig.model.read())
+        rig.model.peopleUnsure()
+        rig.server.readsFail = true
+        #expect(await rig.model.go(way) == nil)
+        #expect(rig.model.problem != nil)
+        rig.server.readsFail = false
+        let ana = MomentDetail.SoulRef(id: UUID(), name: "Ana")
+        rig.server.souls[rig.id] = [ana]
+        switch await rig.model.go(way) {
+        case .people(let detail): #expect(detail.people == [ana])
+        case .pebble(let content): #expect(content.people == [ana.id])
+        default: Issue.record("the door did not open")
+        }
+    }
+
+    @Test("the pebble starts from what was just written")
+    func pebbleContent() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(words: "Cold.")
+        guard case .pebble(let content) = await rig.model.go(.pebble) else {
+            Issue.record("the door did not open")
+            return
+        }
+        #expect(content.description == "Cold." && content.photoPath != nil)
+    }
+
+    // MARK: - A voice
+
+    @Test("while the recorder is open nothing leaves the page, and the text is saved behind it")
+    func recorderHoldsThePage() async throws {
+        let rig = try await photoPage()
+        rig.model.edit(name: "The lake")
+        #expect(rig.model.openRecorder())
+        #expect(!rig.model.openRecorder())
+        #expect(await rig.model.go(.done) == nil)
+        try await until { rig.name() == "The lake" }
+        rig.model.recorderClosed()
+        #expect(await rig.model.go(.done) == .close)
+    }
+
+    @Test("a voice goes on the moment at once, and its door goes with it")
+    func addsAVoice() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        await rig.model.add(try rig.recording())
+        #expect(rig.server.moments.count == 1 && rig.server.moments.first?.payload.voice != nil)
+        #expect(rig.model.doors == [.people, .pebble] && rig.model.comingVoice == nil)
+    }
+
+    @Test("a voice that failed keeps the page until Retry or Discard")
+    func failedVoiceKeepsThePage() async throws {
+        let rig = try await Rig(payload("Swim"), isAtOnce: false)
+        rig.server.faults = [.neverArrived, .neverArrived]
+        await rig.model.add(try rig.recording())
+        #expect(rig.model.comingVoice?.isFailed == true)
+        #expect(await rig.model.go(.done) == nil)
+        #expect(await rig.model.go(.pebble) == nil)
+        await rig.model.retryVoice()
+        #expect(rig.model.comingVoice?.isFailed == true)
+        await rig.model.discardVoice()
+        #expect(rig.model.doors.contains(.voice))
+        #expect(await rig.model.go(.done) == .close)
+    }
+}

@@ -11,8 +11,6 @@ struct HomeContent: View {
     var clock: Date? = nil
     let zone: TimeZone
     let locale: Locale
-    var cameraSaving = false
-    var cameraError: String? = nil
     var onCamera: () -> Void = {}
     var onQuick: () -> Void = {}
     var onPebble: () -> Void = {}
@@ -22,11 +20,10 @@ struct HomeContent: View {
     var onRetryWraps: () -> Void = {}
     var onTask: (HomeChecklist.Task) -> Void = { _ in }
     var onClaim: () -> Void = {}
-    var onDismissCameraError: () -> Void = {}
 
     var body: some View {
         // The order (#1382 D12–D14): the header group, the first five, the month
-        // wraps, About, then the camera's states.
+        // wraps, About.
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
             // One header group: the month's weeks, the greeting, the quick actions.
             VStack(alignment: .leading, spacing: 0) {
@@ -43,8 +40,7 @@ struct HomeContent: View {
                 HomeShortcuts(
                     onCamera: onCamera,
                     onQuick: onQuick,
-                    onPebble: onPebble,
-                    cameraDisabled: cameraSaving
+                    onPebble: onPebble
                 )
                 .padding(.top, HomeLayout.aboveActions)
             }
@@ -81,26 +77,6 @@ struct HomeContent: View {
 
             // Spec §1.6: the About header is static; the rows land with the read.
             GuidesList(guides: model.guides)
-
-            if cameraSaving {
-                Text("home.camera.saving")
-                    .spineType(.summary)
-                    .italic()
-                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
-            }
-
-            if let cameraError {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: cameraError)
-                        .pebblesFont(.callout)
-                        .foregroundStyle(Color.pebbles.error)
-                    Spacer(minLength: 0)
-                    Button(action: onDismissCameraError) {
-                        Image(systemName: "xmark").foregroundStyle(Color.pebbles.onSurfaceVariant)
-                    }
-                    .accessibilityLabel(Text("Close"))
-                }
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.lg)

@@ -20,6 +20,11 @@ final class VoiceRecorderSheetModel {
     /// True once the take has been handed over or the sheet cancelled.
     private(set) var isHandled = false
 
+    /// The moment is made by the recording itself (F5): a take is handed over as
+    /// soon as it stops, with nothing to listen to or to press. One under a
+    /// second is thrown away by the recorder and never gets here.
+    let keepsOnStop: Bool
+
     @ObservationIgnored private let onDone: (RecordedVoice) -> Void
     @ObservationIgnored private let onCancel: () -> Void
     /// The file the player was last loaded from.
@@ -29,11 +34,13 @@ final class VoiceRecorderSheetModel {
         recorder: VoiceRecorder,
         player: VoicePlayer,
         date: Date? = .now,
+        keepsOnStop: Bool = false,
         onDone: @escaping (RecordedVoice) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.recorder = recorder
         self.player = player
+        self.keepsOnStop = keepsOnStop
         self.onDone = onDone
         self.onCancel = onCancel
         // A take under review is not kept yet: no upload state, no stored length.
@@ -75,6 +82,10 @@ final class VoiceRecorderSheetModel {
     func recorderStateDidChange() {
         guard let take else {
             loadedFile = nil
+            return
+        }
+        if keepsOnStop {
+            keep()
             return
         }
         guard loadedFile != take.fileURL else { return }

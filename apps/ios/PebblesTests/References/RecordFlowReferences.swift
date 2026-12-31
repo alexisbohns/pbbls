@@ -66,6 +66,9 @@ extension References {
                 .environment(refs)
                 .environment(AchievementsService(client: supabase.client))
                 .environment(ConnectionsService(supabase: supabase))
+                .environment(KarmaNotificationService())
+                .environment(CompleteDraftStore(directory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("record-flow-references")))
                 .environment(EmotionPaletteService(client: supabase.client))
                 // The sweep is clocked from .now: two recordings would differ.
                 .environment(\.stoneSweeps, false)
@@ -92,7 +95,7 @@ extension References {
             /// The usual answer about photos; nil asks.
             var usual: Bool?
             var answer: Bool?
-            var focus: RecordMomentStep.Field?
+            var focus: MomentField?
             var title: LocalizedStringResource = "Your moment"
             var size = CGSize(width: ReferenceConfig.phoneWidth, height: 780)
             /// What the keyboard leaves, on the same phone.
@@ -147,6 +150,53 @@ extension References {
                         actions: RecordPageActions(), isStill: true, stillFocus: page.focus)
                 }
                 .frame(width: page.size.width)
+            }
+        }
+
+        /// What a kept page shows, and how its sharing ended.
+        private struct Kept {
+            var page = Page()
+            var isAtOnce = true
+            var people: [MomentDetail.SoulRef] = []
+            var outcome: ((UUID) -> KeepOutcome)?
+            var asked = MomentSharing.onlyMe
+        }
+
+        private static func keptPage(_ kept: Kept) async -> some View {
+            let page = kept.page
+            let choice = await audience(page)
+            let id = uuid(51), user = uuid(52)
+            var payload = SaveMomentPayload()
+            payload.name = page.name.isEmpty ? nil : page.name
+            payload.description = page.words.isEmpty ? nil : page.words
+            payload.happenedAt = wednesday
+            if page.hasPhoto { payload.snaps = [.init(id: uuid(41), storagePath: "canal", sortOrder: 0)] }
+            if page.voice != nil {
+                payload.voice = .init(id: uuid(42), storagePath: "voice.m4a", durationMs: 42_000)
+            }
+            SnapImageCache.shared.store(picture, for: "canal")
+            var moment = MomentDetail(kept: id, payload, userId: user, sharing: .onlyMe)
+            moment.souls = kept.people.isEmpty ? nil : kept.people
+            let model = KeptModel(
+                moment: moment, isAtOnce: kept.isAtOnce, audience: choice,
+                store: .init(read: { throw URLError(.notConnectedToInternet) }, save: { _ in }, share: { _ in nil }),
+                pendings: PendingShares(), background: .none)
+            if let outcome = kept.outcome {
+                model.settle(outcome(id), asked: kept.asked,
+                             names: people.filter { kept.asked.connectionIds.contains($0.id) }.map(\.displayName))
+            }
+            return host(height: page.size.height) {
+                KeptPage(model: model, photo: page.hasPhoto ? picture : nil, onDone: {}, onPebbleMade: {},
+                         onRecordAnother: {}, isStill: page.usual == nil || page.focus != nil,
+                         stillFocus: page.focus)
+                    .frame(width: page.size.width)
+            }
+        }
+
+        private static func shotPage(isPhoto: Bool = true, failure: String?) -> some View {
+            host(height: 780) {
+                PendingShotPage(image: isPhoto ? picture : nil, durationMs: isPhoto ? nil : 42_000, failure: failure,
+                                onRetry: {}, onDiscard: {})
             }
         }
 
@@ -292,6 +342,144 @@ extension References {
         @Test(arguments: ReferenceScheme.allCases)
         func momentPageStack(scheme: ReferenceScheme) async {
             await render(Page(name: "The canal with Léa", picked: 8, answer: true), "momentPageStack", scheme)
+        }
+
+        // MARK: - The kept page
+
+        private func render(kept: Kept, _ name: String, _ scheme: ReferenceScheme) async {
+            let view = await Self.keptPage(kept)
+            let config = ReferenceConfig(scheme: scheme, locales: [.en, .fr])
+            if kept.page.usual == nil || kept.page.focus != nil {
+                ReferenceImage.renderAndSave(view, named: name, config: config)
+            } else {
+                ReferenceImage.renderHostedAndSave(view, named: name, config: config, height: kept.page.size.height)
+            }
+        }
+
+        private static let lea = MomentSharing(level: .people, connectionIds: [uuid(100)], photosShared: true)
+
+        /// Drawing A4: kept, shown to Léa, and the three doors.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptMoment(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", words: "We talked until the light went.",
+                                               size: CGSize(width: ReferenceConfig.phoneWidth, height: 900)),
+                                    isAtOnce: false, outcome: { .kept($0) }, asked: Self.lea), "keptMoment", scheme)
+        }
+
+        /// Drawing A4 with words alone, and someone noted: its door is gone.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptWords(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", words: "We talked until the light went.",
+                                               hasPhoto: false),
+                                    isAtOnce: false, people: [.init(id: Self.uuid(61), name: "Ana")]),
+                         "keptWords", scheme)
+        }
+
+        /// Drawing A5: who was there, opened from the kept page.
+        @Test(arguments: ReferenceScheme.allCases)
+        func whoWasThere(scheme: ReferenceScheme) {
+            var payload = SaveMomentPayload()
+            payload.name = "The canal with Léa"
+            payload.happenedAt = Self.wednesday
+            let detail = MomentDetail(kept: Self.uuid(51), payload, userId: Self.uuid(52), sharing: .onlyMe)
+            let view = Self.host(height: 780) {
+                WhoWasThereSheet(detail: detail, onSaved: { _ in }, onUnsure: {}, onGone: {})
+            }
+            ReferenceImage.renderHostedAndSave(
+                view, named: "whoWasThere", config: ReferenceConfig(scheme: scheme, locales: [.en, .fr]), height: 780)
+        }
+
+        /// F12: the server refused the sharing.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptRefused(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", hasPhoto: false), isAtOnce: false,
+                                    outcome: { .keptShareRefused($0, Self.lea) }, asked: Self.lea),
+                         "keptRefused", scheme)
+        }
+
+        /// F12: the sharing was not answered.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptUnchecked(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", hasPhoto: false), isAtOnce: false,
+                                    outcome: { .keptShareUnchecked($0, Self.lea) }, asked: Self.lea),
+                         "keptUnchecked", scheme)
+        }
+
+        /// F5: the photo on its way.
+        @Test(arguments: ReferenceScheme.allCases)
+        func shotSending(scheme: ReferenceScheme) {
+            ReferenceImage.renderAndSave(Self.shotPage(failure: nil), named: "shotSending", config: Self.config(scheme))
+        }
+
+        /// F5: it did not go up; Retry and Discard.
+        @Test(arguments: ReferenceScheme.allCases)
+        func shotFailed(scheme: ReferenceScheme) {
+            ReferenceImage.renderHostedAndSave(
+                Self.shotPage(failure: "The photo didn't upload. Nothing was saved."), named: "shotFailed",
+                config: ReferenceConfig(scheme: scheme, locales: [.en]), height: 780)
+            ReferenceImage.renderHostedAndSave(
+                Self.shotPage(isPhoto: false, failure: "Upload failed"), named: "voiceFailed",
+                config: ReferenceConfig(scheme: scheme, locales: [.en]), height: 780)
+        }
+
+        /// Drawing B2: a photo just taken, at Me.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptPhoto(scheme: ReferenceScheme) async {
+            await render(kept: Kept(), "keptPhoto", scheme)
+        }
+
+        /// Drawing B2k: its name, over the keyboard, at Me.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptPhotoTyping(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal wi", focus: .name, size: Page.overKeyboard)),
+                         "keptPhotoTyping", scheme)
+        }
+
+        /// Drawing B3: about to be shown to Léa, with the photo.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptPhotoShow(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", picked: 1, usual: true)),
+                         "keptPhotoShow", scheme)
+        }
+
+        /// Drawing B3k: the words, about to be shown to Léa.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptPhotoShowTyping(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", words: "We talked until", picked: 1,
+                                               usual: true, focus: .words, size: Page.overKeyboard)),
+                         "keptPhotoShowTyping", scheme)
+        }
+
+        /// Drawing C2: a voice just recorded, at Me.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptVoice(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(hasPhoto: false, voice: Self.voice)), "keptVoice", scheme)
+        }
+
+        /// Drawings C2k and C4k: its name, then its words, over the keyboard.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptVoiceTyping(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal wi", hasPhoto: false, voice: Self.voice, focus: .name,
+                                               size: Page.overKeyboard)), "keptVoiceTyping", scheme)
+            await render(kept: Kept(page: Page(name: "The canal with Léa", words: "We talked until", hasPhoto: false,
+                                               voice: Self.voice, picked: 1, focus: .words, size: Page.overKeyboard)),
+                         "keptVoiceShowTyping", scheme)
+        }
+
+        /// Drawing C3: a voice and someone picked, and nothing to show them yet.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptVoiceNoName(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(hasPhoto: false, voice: Self.voice, picked: 1)),
+                         "keptVoiceNoName", scheme)
+            await render(kept: Kept(page: Page(hasPhoto: false, voice: Self.voice, picked: 1, focus: .name,
+                                               size: Page.overKeyboard)), "keptVoiceNoNameTyping", scheme)
+        }
+
+        /// Drawing C4: named, about to be shown.
+        @Test(arguments: ReferenceScheme.allCases)
+        func keptVoiceShow(scheme: ReferenceScheme) async {
+            await render(kept: Kept(page: Page(name: "The canal with Léa", hasPhoto: false, voice: Self.voice,
+                                               picked: 1)), "keptVoiceShow", scheme)
         }
 
         /// Public, with what the level means under the button.

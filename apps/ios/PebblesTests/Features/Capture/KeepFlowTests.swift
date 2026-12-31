@@ -169,6 +169,15 @@ struct KeepFlowTests: KeepFixtures {
         #expect(drafts.load(ownerId: owner) == nil)
     }
 
+    @Test("a moment deleted before it could be shared is gone, not refused")
+    func deletedBeforeTheShare() async throws {
+        let server = FakeMomentServer()
+        server.connections = [lea]
+        server.shareFaults = [.refused("moment_not_found")]
+        let outcome = await server.flow().keep(payload(), sharing: people(lea))
+        #expect(outcome == .gone(try #require(server.moments.first?.id)))
+    }
+
     // MARK: - Someone gone
 
     @Test("a refusal says that someone left, only when someone did and someone stays")

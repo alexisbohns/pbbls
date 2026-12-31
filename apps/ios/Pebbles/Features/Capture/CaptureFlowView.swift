@@ -6,14 +6,13 @@ import os
 /// button that saves it and shows it to whom it says. The unsaved page is
 /// autosaved on the device so a kill brings it back, without who it was for.
 ///
-/// "Save & make it a pebble" is a bridge until the kept page exists: it saves
-/// for Me alone, as it names nobody, then swaps this same cover to the Complete
-/// flow, so there is never a second presentation.
+/// Once kept, the same cover shows the moment on its own page (F4). A photo just
+/// taken or a voice just recorded is kept at once and lands there too (F5).
 struct CaptureFlowView: View {
     /// Where the flow starts, and where "Record another" starts again.
     let entry: RecordEntry
-    /// Fired once the moment is kept and again after it is completed, so
-    /// the Path reloads and focuses its week (A5).
+    /// Fired once the moment is kept and after each change made to it on its
+    /// page, so the Path reloads and focuses its week (A5).
     let onMomentChanged: (UUID) -> Void
 
     /// The onboarding's hand-off (#1510 D9): replaces the moment page's title and nothing else. It
@@ -25,7 +24,6 @@ struct CaptureFlowView: View {
     @Environment(CaptureDraftStore.self) private var drafts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
-    @Environment(TabNavigation.self) private var nav
 
     @State private var model: CaptureFlowModel
     /// Who the moment is for. Never restored: it starts at Me.
@@ -41,6 +39,8 @@ struct CaptureFlowView: View {
     /// changes, so a new recording never starts from the previous one's file.
     @State private var voicePlayer = VoicePlayer()
     @State private var showsVoiceRecorder = false
+    /// The recorder was opened from an empty page: its take is a moment by itself.
+    @State private var recordsAtOnce = false
     /// The player whose first play is being prepared (its load is running). A
     /// second tap meanwhile finds it here and does nothing; a new player after
     /// a redo is a different identity, so it is never held up by a stale one.
@@ -77,36 +77,24 @@ struct CaptureFlowView: View {
     @State private var isLeaving = false
     /// Drives the step transition direction so back slides back.
     @State private var isMovingBack = false
-    /// Set once the moment is kept by "Save & make it a pebble": the cover then
-    /// shows Complete for it instead of Capture.
-    @State private var completing: CompleteTarget?
-    /// Which button started the save in flight, so only that one spins.
-    @State private var savingThenComplete = false
-    /// Kept, but its sharing did not go through: an alert until part 4 brings the kept page.
-    @State private var unshared: UnsharedMoment?
-    @State private var showsUnshared = false
+    /// Home's photo, from the first frame until the account is at hand to send it.
+    @State private var takenPhoto: TakenPhoto?
+    /// A photo or a voice being kept at once.
+    @State private var shot: PendingShot?
+    /// The moment is kept: the cover shows its page.
+    @State private var kept: KeptModel?
+    /// The kept photo, in hand.
+    @State private var keptPhoto: UIImage?
     /// The debounced device-local autosave of the page (D2), built in `.task`
     /// so it has the store and the session.
     @State private var autosaver: CaptureDraftAutosaver?
     /// One-time guard: the restore is attempted once per presentation.
     @State private var hasRestored = false
 
-    private struct CompleteTarget: Equatable {
-        let momentId: UUID
-        let name: String?
-        /// What was saved, for the proposed card model.
-        let content: CompletingContent
-    }
-
-    /// A kept moment whose sharing did not go through, and where the flow goes next.
-    private struct UnsharedMoment {
-        let momentId: UUID
-        let sharing: MomentSharing
-        /// No answer: the sharing may be there, so it is not asked again.
-        let isUnchecked: Bool
-        /// Someone picked is no longer a connection, and is off `sharing`.
-        var lostSomeone = false
-        let next: CompleteTarget?
+    private struct TakenPhoto {
+        let image: UIImage
+        let takenAt: Date
+        var failure: String?
     }
 
     private let logger = Logger(subsystem: "app.pbbls.ios", category: "capture-flow")
@@ -118,6 +106,9 @@ struct CaptureFlowView: View {
         self.onMomentChanged = onMomentChanged
         _prompt = State(initialValue: entry.prompt)
         _model = State(initialValue: CaptureFlowModel(startingAt: entry.step))
+        if case let .shot(image, takenAt) = entry {
+            _takenPhoto = State(initialValue: TakenPhoto(image: image, takenAt: takenAt))
+        }
     }
 
     /// Non-nil while the attached photo blocks saving: a snap must be neither
@@ -146,23 +137,15 @@ struct CaptureFlowView: View {
     /// picked, before the coordinator has a snap for it.
     private var hasSomethingToKeep: Bool { model.hasSomethingEntered || pickedPhoto != nil || pickGate.isActive }
 
+    /// Nothing on the page, not even a date someone set: a photo just taken or a
+    /// voice just recorded is then a moment by itself, and is attached otherwise.
+    private var pageIsEmpty: Bool { !hasSomethingToKeep && !model.hasEditedDate }
+
     var body: some View {
-        Group {
-            if let completing {
-                CompleteFlowView(
-                    momentId: completing.momentId,
-                    momentName: completing.name,
-                    content: completing.content,
-                    onCompleted: onMomentChanged,
-                    afterSave: true,
-                    momentHappenedAt: model.draft.happenedAt,
-                    momentHasWords: !model.draft.description.trimmingCharacters(in: .whitespaces).isEmpty,
-                    onRecordAnother: { startAnother() }
-                )
-            } else {
-                presentingPhotoTools(observingDraft(pages))
-            }
-        }
+        // The camera, the library and the recorder hang here, outside the pages:
+        // a page that takes another's place must not take them down.
+        presentingRecorder(presentingPhotoTools(current))
+
         .task {
             TapHaptics.prepare()
             if snaps == nil {
@@ -174,9 +157,32 @@ struct CaptureFlowView: View {
             if autosaver == nil {
                 autosaver = CaptureDraftAutosaver(store: drafts, ownerId: { [supabase] in supabase.session?.user.id })
             }
-            // After the coordinators exist, so a restored photo or voice has a place to land.
-            restoreIfNeeded()
-            await startAudience()
+            if takenPhoto != nil {
+                keepTakenPhoto()
+            } else if shot == nil, kept == nil {
+                // After the coordinators exist, so a restored photo or voice has a place to land.
+                restoreIfNeeded()
+                await startAudience()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var current: some View {
+        if let kept {
+            KeptPage(model: kept, photo: keptPhoto, onDone: { dismiss() }, onPebbleMade: closeAtOnce,
+                     onRecordAnother: startAnother)
+                .id(kept.id)
+        } else if let shot {
+            PendingShotPage(
+                image: shot.photo, durationMs: shot.durationMs, failure: shot.message,
+                onRetry: { Task { await follow(shot) { await shot.retry() } } },
+                onDiscard: { discard(shot) })
+        } else if let takenPhoto {
+            PendingShotPage(image: takenPhoto.image, failure: takenPhoto.failure,
+                            onRetry: keepTakenPhoto, onDiscard: { dismiss() })
+        } else {
+            observingDraft(pages)
         }
     }
 
@@ -201,13 +207,17 @@ struct CaptureFlowView: View {
         .background(Color.pebbles.surface)
         .pebblesScreen()
         .animation(.snappy(duration: 0.28), value: model.step)
-        .sheet(isPresented: $showsVoiceRecorder) {
+    }
+
+    private func presentingRecorder<V: View>(_ content: V) -> some View {
+        content.sheet(isPresented: $showsVoiceRecorder) {
             // `onCancel` can arrive after the sheet has already closed: setting
             // the flag again is harmless.
             VoiceRecorderSheet(
+                keepsOnStop: recordsAtOnce,
                 onDone: { recorded in
                     showsVoiceRecorder = false
-                    attachVoice(recorded)
+                    if recordsAtOnce { keepVoiceAtOnce(recorded) } else { attachVoice(recorded) }
                 },
                 onCancel: { showsVoiceRecorder = false }
             )
@@ -246,7 +256,7 @@ struct CaptureFlowView: View {
                 RecordMomentStep(
                     model: model, choice: audience, photo: pagePhoto,
                     voice: voices?.formVoice, player: voicePlayer,
-                    blockedMessage: blockedMessage, pickError: pickError, isMakingPebble: savingThenComplete,
+                    blockedMessage: blockedMessage, pickError: pickError,
                     actions: pageActions
                 )
             }
@@ -282,8 +292,7 @@ struct CaptureFlowView: View {
             playVoice: playVoice,
             removeVoice: removeVoice,
             retryVoice: retryVoice,
-            keep: { Task { await save(thenComplete: false) } },
-            keepAndMakePebble: { Task { await save(thenComplete: true) } }
+            keep: { Task { await save() } }
         )
     }
 
@@ -352,6 +361,10 @@ struct CaptureFlowView: View {
                 CameraPicker(
                     onCapture: { image, shutter in
                         showsCamera = false
+                        if pageIsEmpty {
+                            keepPhotoAtOnce(image, takenAt: shutter)
+                            return
+                        }
                         guard let data = image.jpegData(compressionQuality: 0.9) else { return }
                         // The shutter is when, unless the user says otherwise.
                         take {
@@ -380,24 +393,10 @@ struct CaptureFlowView: View {
                 titleVisibility: .visible
             ) {
                 if canSaveNow, let audience {
-                    Button(audience.words.keep) { Task { await save(thenComplete: false) } }
+                    Button(audience.words.keep) { Task { await save() } }
                 }
                 Button("Discard", role: .destructive) { discard() }
                 Button("Keep going", role: .cancel) {}
-            }
-            .alert(
-                Text(verbatim: unshared.map(unsharedTitle) ?? ""),
-                isPresented: $showsUnshared,
-                presenting: unshared
-            ) { moment in
-                if !moment.isUnchecked, moment.sharing.isShared {
-                    Button("Retry") { Task { await retryShare(moment) } }
-                    Button("Not now", role: .cancel) { finish(moment.momentId, next: moment.next) }
-                } else {
-                    Button("OK") { finish(moment.momentId, next: moment.next) }
-                }
-            } message: { moment in
-                if moment.lostSomeone { Text("Someone you picked is no longer a connection.") }
             }
     }
 
@@ -438,169 +437,166 @@ struct CaptureFlowView: View {
 // MARK: - Keeping, then showing
 
 extension CaptureFlowView {
-    private func save(thenComplete: Bool) async {
+    private func save() async {
         // Before any commit lock: a second press, or a recorder about to change
         // the voice, sends nothing.
-        guard !model.isSaving, !isLeaving, !showsVoiceRecorder, let audience else { return }
+        guard !model.isSaving, !isLeaving, !showsVoiceRecorder, kept == nil, let audience else { return }
         guard let userId = currentUserId else {
             logger.error("save_moment: no current user id")
-            failSave(MomentWriteError.notAuthenticated.userMessage)
+            model.fail(on: .moment, MomentWriteError.notAuthenticated.userMessage)
             return
         }
         if let blocked = blockedMessage {
-            failSave(blocked)
+            model.fail(on: .moment, blocked)
             return
         }
-        guard audience.isReady, let sharing = audience.sharing(makingPebble: thenComplete) else { return }
-        savingThenComplete = thenComplete
+        guard audience.isReady else { return }
         pickError = nil
-        model.beginSaving()
-        // From here until the save settles, no pick or Remove can change the
-        // photo or the voice the payload sends.
-        snaps?.beginCommit()
-        voices?.beginCommit()
-        var payload = SaveMomentPayload(capture: model.draft, formSnap: snaps?.formSnap, userId: userId)
-        // Capture never removes a voice: `removeVoice` stays unset.
-        payload.voice = voices?.payloadVoice(userId: userId)
-        // What the save sends, read before it settles: the commit then owns the photo.
-        let content = CompletingContent(
-            description: model.draft.description,
-            photoPath: SaveMomentPayload.snaps(for: snaps?.formSnap, userId: userId).first?.storagePath,
-            hasVoice: model.hasVoice,
-            people: [])
         // The page as it is sent: the keep writes it to disk before the save leaves.
         scheduleAutosave()
-        let outcome = await keepFlow(userId: userId).keep(payload, sharing: sharing) { markKept(userId: userId) }
-        switch outcome {
-        case nil:
-            // Another press still runs: the photo and the voice are its own to let go.
-            model.stopSaving()
-        case .refused(let message):
-            reopen(saying: message)
-        case .unanswered:
-            reopen(saying: unansweredKeepMessage)
-        case let outcome?:
-            settle(outcome, asked: sharing) { id in
-                thenComplete
-                    ? CompleteTarget(momentId: id, name: MomentName.display(model.draft.name), content: content)
-                    : nil
-            }
-        }
-    }
-
-    /// Kept, and nobody shown it yet: the photo and the voice are the moment's,
-    /// and a kill from here on must not bring the page back.
-    private func markKept(userId: UUID) {
-        autosaver?.clear()
-        snaps?.markCommitted()
-        // A new moment replaced no saved voice, so there is no old file to purge.
         voicePlayer.stop()
-        voices?.markSaved(userId: userId)
-        voices?.discardLocalFiles()
+        let saving = CaptureSaving(model: model, snaps: snaps, voices: voices, autosaver: autosaver, userId: userId)
+        let sharing = audience.sharing
+        guard let result = await saving.press(keepFlow(userId: userId), sharing: sharing) else { return }
+        // The picture stays behind when its photo is taken off the page.
+        keptPhoto = result.sent.snaps?.isEmpty == false ? photoImage : nil
+        openKeptPage(result.id, result.sent, userId: userId, audience: audience, isAtOnce: false)
+            .settle(result.outcome, asked: sharing, names: audience.names(of: audience.pick.people))
     }
 
-    /// The save failed (A2): the uploaded photo and voice stay so a retry can use them.
-    private func reopen(saying message: String) {
-        snaps?.abortCommit()
-        voices?.abortCommit()
-        failSave(message)
-    }
-
-    /// The moment is kept; the page stays locked until the flow leaves it.
-    private func settle(_ outcome: KeepOutcome, asked: MomentSharing, next: (UUID) -> CompleteTarget?) {
-        switch outcome {
-        case .kept(let id):
-            audience?.rememberPhotoAnswer()
-            finish(id, next: next(id))
-        case let .keptShareRefused(id, sharing):
-            unshared = UnsharedMoment(momentId: id, sharing: sharing, isUnchecked: false,
-                                      lostSomeone: outcome.lostSomeone(from: asked), next: next(id))
-            showsUnshared = true
-        case let .keptShareUnchecked(id, sharing):
-            unshared = UnsharedMoment(momentId: id, sharing: sharing, isUnchecked: true, next: next(id))
-            showsUnshared = true
-        case .refused, .unanswered:
-            // A share never ends this way.
-            break
+    @discardableResult
+    private func openKeptPage(_ id: UUID, _ sent: SaveMomentPayload, userId: UUID, audience: AudienceChoice,
+                              isAtOnce: Bool) -> KeptModel {
+        if let path = sent.snaps?.first?.storagePath, let keptPhoto {
+            // Its card draws it from here, with nothing to download.
+            SnapImageCache.shared.store(keptPhoto, for: path)
         }
-    }
-
-    private func retryShare(_ moment: UnsharedMoment) async {
-        guard let userId = currentUserId,
-              let outcome = await keepFlow(userId: userId).share(moment.momentId, moment.sharing) else {
-            finish(moment.momentId, next: moment.next)
-            return
-        }
-        // The alert that was answered must be gone before another can come.
-        try? await Task.sleep(for: .milliseconds(400))
-        settle(outcome, asked: moment.sharing) { _ in moment.next }
-    }
-
-    private func unsharedTitle(_ moment: UnsharedMoment) -> String {
-        if moment.isUnchecked {
-            return String(localized: "Your moment is kept, but we couldn't check who can see it.")
-        }
-        guard moment.sharing.isShared, let audience else {
-            // swiftlint:disable:next line_length
-            return String(localized: "Your moment is kept, for you only. Nobody you picked is still connected with you.")
-        }
-        return audience.words(for: moment.sharing).notYet
-    }
-
-    private func finish(_ momentId: UUID, next: CompleteTarget?) {
-        model.succeed()
-        onMomentChanged(momentId)
-        if let next {
-            completing = next
-        } else {
-            dismiss()
-            showOnPath(momentId)
-        }
+        let moments = MomentsService(client: supabase.client)
+        let flow = makeKeepFlow(userId: userId)
+        let page = KeptModel(
+            moment: MomentDetail(kept: id, sent, userId: userId, sharing: .onlyMe), isAtOnce: isAtOnce,
+            audience: audience,
+            store: KeptModel.Store(
+                read: { try await moments.momentIfThere(id: id) },
+                save: { _ = try await moments.saveMoment($0) },
+                share: { await flow.share(id, $0) }),
+            onChanged: { [onMomentChanged] in onMomentChanged(id) })
+        kept = page
+        onMomentChanged(id)
+        return page
     }
 
     private func keepFlow(userId: UUID) -> KeepFlow {
         if let keep { return keep }
         // What an earlier run sent and was not answered, and from here on what this one does.
-        let once = KeepOnce(
-            store: KeepStore(client: supabase.client, userId: userId), trace: autosaver?.trace ?? KeepTrace(),
-            onTrace: { [autosaver] in autosaver?.record($0) })
-        let moments = MomentsService(client: supabase.client)
-        let made = KeepFlow(store: KeepFlow.Store(
-            save: { try await once.save($0) },
-            share: { try await moments.setAudience(momentId: $0, sharing: $1) },
-            connections: { [connections] in try await connections.list().map(\.id) }))
+        let made = makeKeepFlow(userId: userId, trace: autosaver?.trace ?? KeepTrace()) { [autosaver] in
+            autosaver?.record($0)
+        }
         keep = made
         return made
     }
 
-    /// The Path opens the kept moment's card on its week, once its reload holds
-    /// it. Until part 4, whose kept page is where the flow stays.
-    private func showOnPath(_ momentId: UUID) {
-        nav.go(.path, intent: .openMoment(momentId))
-    }
-
-    /// A save can start from the close dialog on any page; the error lives on
-    /// the moment page, so a failure lands there to be seen.
-    private func failSave(_ message: String) {
-        if model.step != .moment { model.go(to: .moment) }
-        model.fail(message)
+    private func makeKeepFlow(userId: UUID, trace: KeepTrace = KeepTrace(),
+                              onTrace: @escaping (KeepTrace) -> Void = { _ in }) -> KeepFlow {
+        let once = KeepOnce(
+            store: KeepStore(client: supabase.client, userId: userId), trace: trace, onTrace: onTrace)
+        let moments = MomentsService(client: supabase.client)
+        return KeepFlow(store: KeepFlow.Store(
+            save: { try await once.save($0) },
+            share: { try await moments.setAudience(momentId: $0, sharing: $1) },
+            connections: { [connections] in try await connections.list().map(\.id) }))
     }
 
     /// A fresh choice, at Me, for the moment now on the page.
     private func startAudience() async {
         if audience == nil {
-            let moments = MomentsService(client: supabase.client)
-            audience = AudienceChoice(store: AudienceChoice.Store(
-                connections: { [connections] in try await connections.list() },
-                suggestions: { [connections] in try await connections.sharingSuggestions(momentId: nil) },
-                usualPhotoAnswer: { try await moments.usualPhotoAnswer() },
-                setUsualPhotoAnswer: { [supabase] answer in
-                    guard let userId = await supabase.session?.user.id else { return }
-                    try await moments.setUsualPhotoAnswer(answer, userId: userId)
-                }))
+            audience = makeAudience(for: nil)
             audience?.moment = shownMoment
         }
         await audience?.load()
+    }
+
+    /// `momentId`: the suggestions leave out who sees that moment already.
+    private func makeAudience(for momentId: UUID?) -> AudienceChoice {
+        let moments = MomentsService(client: supabase.client)
+        return AudienceChoice(store: AudienceChoice.Store(
+            connections: { [connections] in try await connections.list() },
+            suggestions: { [connections] in try await connections.sharingSuggestions(momentId: momentId) },
+            usualPhotoAnswer: { try await moments.usualPhotoAnswer() },
+            setUsualPhotoAnswer: { [supabase] answer in
+                guard let userId = await supabase.session?.user.id else { return }
+                try await moments.setUsualPhotoAnswer(answer, userId: userId)
+            }))
+    }
+}
+
+// MARK: - Kept at once (F5)
+
+extension CaptureFlowView {
+    /// Home's photo: sent as soon as the account is at hand.
+    private func keepTakenPhoto() {
+        guard let photo = takenPhoto else { return }
+        guard currentUserId != nil else {
+            logger.error("a photo was taken without a user")
+            takenPhoto?.failure = MomentWriteError.notAuthenticated.userMessage
+            return
+        }
+        keepPhotoAtOnce(photo.image, takenAt: photo.takenAt)
+        takenPhoto = nil
+    }
+
+    private func keepPhotoAtOnce(_ image: UIImage, takenAt: Date) {
+        keepAtOnce(.photo(image, SnapUploadCoordinator(repo: PebbleSnapRepository(client: supabase.client))),
+                   takenAt: takenAt)
+    }
+
+    private func keepVoiceAtOnce(_ recorded: RecordedVoice) {
+        keepAtOnce(.voice(recorded, VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))),
+                   takenAt: .now)
+    }
+
+    private func keepAtOnce(_ media: PendingShot.Media, takenAt: Date) {
+        guard shot == nil, kept == nil, !isLeaving, let userId = currentUserId else {
+            logger.error("a photo or a voice could not be kept at once: no user, or a page already open")
+            return
+        }
+        // The empty page behind it must not write itself over the shot's draft.
+        // A page never restored has a draft on disk that is not this one's to clear.
+        if hasRestored { autosaver?.clear() }
+        let once = KeepOnce(store: KeepStore(client: supabase.client, userId: userId))
+        let made = PendingShot(media, takenAt: takenAt, userId: userId, drafts: drafts) { try await once.save($0) }
+        shot = made
+        Task { await follow(made) { await made.start() } }
+    }
+
+    /// Runs `step`, then opens the page of the moment if it was kept.
+    private func follow(_ sending: PendingShot, _ step: () async -> Void) async {
+        await step()
+        guard shot === sending, case .kept(let id) = sending.state, let sent = sending.sent,
+              let userId = currentUserId else { return }
+        keptPhoto = sending.photo
+        openKeptPage(id, sent, userId: userId, audience: makeAudience(for: id), isAtOnce: true)
+        shot = nil
+    }
+
+    /// Back to where it was taken: the page behind it, or Home.
+    private func discard(_ failed: PendingShot) {
+        Task { await failed.discard() }
+        guard hasRestored else {
+            // Home's photo: there is no page behind it.
+            dismiss()
+            return
+        }
+        shot = nil
+        autosaver?.enabled = true
+    }
+
+    /// The pebble's own cover has just closed over this one, which holds
+    /// nothing any more: it goes without a second slide.
+    private func closeAtOnce() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { dismiss() }
     }
 }
 
@@ -613,6 +609,7 @@ extension CaptureFlowView {
     private func openVoiceRecorder() {
         guard !model.isSaving else { return }
         voicePlayer.stop()
+        recordsAtOnce = pageIsEmpty
         showsVoiceRecorder = true
     }
 
@@ -767,9 +764,9 @@ extension CaptureFlowView {
     /// "Record another" on the end screen (D12): the same cover, from its first page.
     private func startAnother() {
         prompt = nil
-        completing = nil
-        unshared = nil
-        showsUnshared = false
+        kept = nil
+        shot = nil
+        keptPhoto = nil
         pickError = nil
         model = CaptureFlowModel(startingAt: entry.step)
         resetPicker()
@@ -783,17 +780,15 @@ extension CaptureFlowView {
         voices = VoiceUploadCoordinator(repo: PebbleVoiceRepository(client: supabase.client))
         resetVoicePlayer()
         showsVoiceRecorder = false
-        savingThenComplete = false
-        hasRestored = true
-        // The save cleared the autosave; the restore that re-enables it is skipped here.
-        autosaver?.enabled = true
+        // The save cleared the autosave, and turned it off.
+        if hasRestored { autosaver?.enabled = true } else { restoreIfNeeded() }
         audience = nil
         Task { await startAudience() }
     }
 
     /// Everything entered but who it was for (F3): that choice is never written.
     private func scheduleAutosave() {
-        guard let userId = currentUserId, completing == nil else { return }
+        guard let userId = currentUserId else { return }
         autosaver?.schedule(.init(
             draft: model.draft,
             hasEditedDate: model.hasEditedDate,

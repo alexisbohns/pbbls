@@ -25,7 +25,7 @@ final class FakeMomentServer {
 
     var store: KeepStore {
         KeepStore(
-            save: { try self.save($0) },
+            save: { try await self.answer($0) },
             momentOfSnap: { id in
                 try self.read("snap \(id)")
                 return self.moments.first { $0.payload.snaps?.contains { $0.id == id } == true }?.id
@@ -49,7 +49,42 @@ final class FakeMomentServer {
             })
     }
 
+    /// Runs once a save reached the server and before its answer comes back.
+    var duringSave: (() async -> Void)?
+
+    private func answer(_ payload: SaveMomentPayload) async throws -> UUID {
+        let answer = Result { try save(payload) }
+        await duringSave?()
+        return try answer.get()
+    }
+
     // MARK: Who sees it
+
+    private var audiences: [UUID: MomentSharing] = [:]
+    /// Who was there, by moment.
+    var souls: [UUID: [MomentDetail.SoulRef]] = [:]
+
+    /// The moment as `v_moments_full` answers it; a deleted one is not found.
+    func detail(_ id: UUID) throws -> MomentDetail {
+        try read("moment \(id)")
+        guard let row = moments.first(where: { $0.id == id })?.payload else {
+            throw PostgrestError(code: "P0002", message: "moment_not_found")
+        }
+        let sharing = audiences[id] ?? .onlyMe
+        var extras: [String: Any] = [
+            "audience": sharing.level.rawValue, "photos_shared": sharing.photosShared,
+            "audience_connection_ids": sharing.connectionIds.map(\.uuidString),
+            "souls": (souls[id] ?? []).map { ["id": $0.id.uuidString, "name": $0.name] },
+            "snaps": (row.snaps ?? []).map {
+                ["id": $0.id.uuidString, "storage_path": $0.storagePath, "sort_order": $0.sortOrder] as [String: Any]
+            }
+        ]
+        if let voice = row.voice {
+            extras["voice"] = ["id": voice.id.uuidString, "storage_path": voice.storagePath,
+                               "duration_ms": voice.durationMs] as [String: Any]
+        }
+        return try KeepRow.make(row, id: id, extras)
+    }
 
     private(set) var shares: [(id: UUID, sharing: MomentSharing)] = []
     /// One per share, in order; an empty queue answers.
@@ -80,6 +115,10 @@ final class FakeMomentServer {
         guard sharing.connectionIds.isSubset(of: connections) else {
             throw PostgrestError(code: "P0002", message: "connection_not_found")
         }
+        guard moments.contains(where: { $0.id == id }) else {
+            throw PostgrestError(code: "P0002", message: "moment_not_found")
+        }
+        audiences[id] = sharing
         if case .lostAnswer = fault { throw URLError(.networkConnectionLost) }
     }
 
@@ -139,6 +178,9 @@ final class FakeMomentServer {
 
     /// Another device changes the only moment there is.
     func elsewhere(_ change: (inout SaveMomentPayload) -> Void) { change(&moments[0].payload) }
+
+    /// A moment that is there already, saved by nobody's press.
+    func seed(_ payload: SaveMomentPayload) { moments.append((UUID(), payload)) }
 
     func delete(_ id: UUID) { moments.removeAll { $0.id == id } }
 }

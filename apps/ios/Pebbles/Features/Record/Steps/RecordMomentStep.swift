@@ -28,16 +28,12 @@ struct RecordPageActions {
     var removeVoice: () -> Void = {}
     var retryVoice: () -> Void = {}
     var keep: () -> Void = {}
-    /// The bridge until the kept page exists (part 4), and goes with it.
-    var keepAndMakePebble: () -> Void = {}
 }
 
 /// The moment page (F3): the photo, a name, when, a few words, a voice, then who
 /// sees it and one button. While someone types, the photo shrinks beside the
 /// name and the faces fold into one line over the keyboard (F11).
 struct RecordMomentStep: View {
-    enum Field { case name, words }
-
     let model: CaptureFlowModel
     let choice: AudienceChoice
     let photo: RecordPagePhoto
@@ -47,28 +43,20 @@ struct RecordMomentStep: View {
     let blockedMessage: String?
     /// The last pick could not be read. What the page holds can still be kept.
     var pickError: String?
-    /// The save in flight was started by the bridge's second button.
-    var isMakingPebble = false
     let actions: RecordPageActions
-    /// Reference renders only: ImageRenderer draws neither ScrollView content
-    /// nor TextFields, so a still page draws each field's text as a `Text`.
+    /// Reference renders only: ImageRenderer draws no ScrollView content (see
+    /// `MomentFieldFocus`).
     var isStill = false
-    var stillFocus: Field?
+    var stillFocus: MomentField?
 
-    /// The fields own their text so the clamp can write back into them: a
-    /// computed `Binding` that truncates in its setter leaves the extra
-    /// characters on screen (see `RecordNameStep`).
-    @State private var name = ""
-    @State private var words = ""
     @State private var listensToVoice = false
-    @FocusState private var focus: Field?
+    @FocusState private var focus: MomentField?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The counter fades in once this many characters are left.
-    private static let countdownFrom = 40
-
-    private var focused: Field? { isStill ? stillFocus : focus }
-    private var isTyping: Bool { focused != nil }
+    private var fieldFocus: MomentFieldFocus {
+        MomentFieldFocus(binding: $focus, isStill: isStill, stillFocus: stillFocus)
+    }
+    private var isTyping: Bool { fieldFocus.current != nil }
 
     var body: some View {
         Group {
@@ -83,8 +71,6 @@ struct RecordMomentStep: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { bar }
         .animation(.snappy(duration: 0.25), value: isTyping)
         .onAppear {
-            name = model.draft.name
-            words = model.draft.description
             if !photo.isShown, voice == nil { focus = .name }
         }
     }
@@ -93,7 +79,7 @@ struct RecordMomentStep: View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             photoAndName
             whenRow
-            wordsField
+            MomentWordsField(text: model.draft.description, focus: fieldFocus) { model.setDescription($0) }
             voiceRow
             // At the largest sizes the row would leave the page no room.
             if typeSize.isAccessibilitySize, !isTyping { WhoSeesIt(choice: choice) }
@@ -115,7 +101,6 @@ struct RecordMomentStep: View {
                 } else {
                     if !typeSize.isAccessibilitySize { WhoSeesIt(choice: choice) }
                     keepButton
-                    if choice.offersPebble { makePebbleButton }
                     if choice.pick.level != .secret { staysYours }
                 }
             }
@@ -126,8 +111,10 @@ struct RecordMomentStep: View {
     /// What keeps the moment from being kept, or how the last try ended.
     @ViewBuilder
     private var messages: some View {
-        if let error = pickError ?? model.saveError {
-            message(Text(verbatim: error), color: Color.pebbles.error)
+        if model.saveError != nil || pickError != nil {
+            // Both: an unread pick never hides that the moment was not kept.
+            if let error = model.saveError { message(Text(verbatim: error), color: Color.pebbles.error) }
+            if let pickError { message(Text(verbatim: pickError), color: Color.pebbles.error) }
         } else if let blockedMessage {
             message(Text(verbatim: blockedMessage), color: Color.pebbles.onSurfaceVariant)
         } else if model.hasSomethingEntered, !model.canSave {
@@ -160,27 +147,8 @@ struct RecordMomentStep: View {
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, Spacing.md)
         }
-        .buttonStyle(PebblesPrimaryButtonStyle(isLoading: model.isSaving && !isMakingPebble))
+        .buttonStyle(PebblesPrimaryButtonStyle(isLoading: model.isSaving))
         .disabled(asksAboutPhoto ? false : !canKeep || !choice.isReady)
-    }
-
-    private var makePebbleButton: some View {
-        Button(action: actions.keepAndMakePebble) {
-            Group {
-                if model.isSaving, isMakingPebble {
-                    ProgressView().tint(Color.pebbles.primary)
-                } else {
-                    Text("Save & make it a pebble").pebblesFont(.bodyEmphasized)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .foregroundStyle(Color.pebbles.primary)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!canKeep || !choice.isReady)
-        .opacity(canKeep && choice.isReady ? 1 : 0.4)
     }
 
     private var staysYours: some View {
@@ -212,36 +180,9 @@ struct RecordMomentStep: View {
             } else {
                 addPhoto
             }
-            field(isBeside ? nil : "NAME", focusedOn: .name, minHeight: isBeside ? 72 : 54) { nameInput }
-        }
-    }
-
-    @ViewBuilder
-    private var nameInput: some View {
-        let placeholder: LocalizedStringResource = "What do you call it?"
-        // The hand is for what is written: at rest the question is in the page's own voice.
-        let font: PebblesFont = name.isEmpty && focused != .name ? .body : .nameInputHand
-        if isStill {
-            stillText(model.draft.name, placeholder: placeholder)
-                .pebblesFont(model.draft.name.isEmpty && focused != .name ? .body : .nameInputHand)
-        } else {
-            TextField(String(localized: placeholder), text: $name, axis: .vertical)
-                .lineLimit(1...2)
-                .pebblesFont(font)
-                .focused($focus, equals: .name)
-                .submitLabel(.next)
-                .onChange(of: name) { _, value in
-                    // A vertical field takes Return as a new line: it is "next" here.
-                    if value.contains(where: \.isNewline) {
-                        name = value.filter { !$0.isNewline }
-                        focus = .words
-                        return
-                    }
-                    let clamped = String(value.prefix(CaptureFlowModel.nameLimit))
-                    if clamped != value { name = clamped }
-                    model.setName(clamped)
-                }
-                .onChange(of: model.draft.name) { _, value in if value != name { name = value } }
+            MomentNameField(
+                text: model.draft.name, focus: fieldFocus, isLabelled: !isBeside, minHeight: isBeside ? 72 : 54,
+                onEdit: { model.setName($0) }, onReturn: { focus = .words })
         }
     }
 
@@ -262,79 +203,17 @@ struct RecordMomentStep: View {
         }
     }
 
-    // MARK: - When, words
+    // MARK: - When
 
-    @ViewBuilder
     private var whenRow: some View {
         VStack(alignment: .leading, spacing: Spacing.xs + 3) {
-            if !isTyping { label("WHEN") }
+            if !isTyping { MomentFieldLabel(text: "WHEN") }
             RecordWhenChip(
                 happenedAt: Binding(get: { model.draft.happenedAt }, set: { model.setHappenedAt($0) }),
                 source: model.whenSource
             )
         }
     }
-
-    private var wordsRemaining: Int { max(0, CaptureFlowModel.descriptionLimit - words.count) }
-
-    private var wordsField: some View {
-        VStack(alignment: .trailing, spacing: Spacing.xs) {
-            field("A FEW WORDS", focusedOn: .words, minHeight: 76) {
-                if isStill {
-                    stillText(model.draft.description, placeholder: "What happened?").pebblesFont(.body)
-                } else {
-                    TextField("What happened?", text: $words, axis: .vertical)
-                        .lineLimit(focus == .words ? 5...8 : 2...6)
-                        .pebblesFont(.body)
-                        .focused($focus, equals: .words)
-                        .onChange(of: words) { _, value in
-                            let clamped = String(value.prefix(CaptureFlowModel.descriptionLimit))
-                            if clamped != value { words = clamped }
-                            model.setDescription(clamped)
-                        }
-                        .onChange(of: model.draft.description) { _, value in if value != words { words = value } }
-                }
-            }
-            if wordsRemaining <= Self.countdownFrom {
-                Text(verbatim: "\(wordsRemaining)")
-                    .pebblesFont(.captionEmphasized)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.pebbles.onSurfaceVariant)
-                    .accessibilityLabel(Text("\(wordsRemaining) characters left"))
-            }
-        }
-    }
-
-    /// The text a field holds, or its placeholder in the placeholder colour.
-    @ViewBuilder
-    private func stillText(_ text: String, placeholder: LocalizedStringResource) -> some View {
-        if text.isEmpty {
-            Text(placeholder).foregroundStyle(Color.pebbles.onSurfaceVariant)
-        } else {
-            Text(verbatim: text)
-        }
-    }
-
-    private func label(_ text: LocalizedStringResource) -> some View {
-        Text(text).pebblesFont(.meta).foregroundStyle(Color.pebbles.onSurfaceVariant)
-    }
-
-    private func field<Content: View>(_ title: LocalizedStringResource?, focusedOn field: Field, minHeight: CGFloat,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs + 3) {
-            if let title { label(title) }
-            content()
-                .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm)
-                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: field == .name ? .leading : .topLeading)
-                .background(shape.fill(Color.pebbles.surfaceContainerLow))
-                .overlay(shape.strokeBorder(Color.pebbles.primary, lineWidth: focused == field ? 2 : 0))
-                .contentShape(Rectangle())
-                .onTapGesture { focus = field }
-        }
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
 
     // MARK: - Voice
 
@@ -374,7 +253,7 @@ struct RecordMomentStep: View {
 
 /// The photo across the page, with what can be done to it, or small beside the
 /// name while someone types.
-private struct RecordPhotoFrame: View {
+struct RecordPhotoFrame: View {
     let photo: RecordPagePhoto
     let isSmall: Bool
     let isShared: Bool

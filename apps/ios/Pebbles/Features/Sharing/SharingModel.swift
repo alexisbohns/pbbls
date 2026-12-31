@@ -43,6 +43,8 @@ final class SharingModel: Identifiable {
     private(set) var peoplePhase: PeoplePhase = .loading
     private(set) var isSaving = false
     private(set) var saveError: String?
+    /// A save nobody answered, until one succeeds: who sees the moment is not known.
+    private(set) var unanswered: MomentSharing?
 
     /// The moment has a name or a description: something to show without its photo.
     private let hasText: Bool
@@ -145,9 +147,11 @@ final class SharingModel: Identifiable {
         } catch {
             logger.error("set_moment_audience failed: \(error.localizedDescription, privacy: .private)")
             saveError = Self.message(for: error.localizedDescription)
+            if WriteFailure(error) == .unanswered { unanswered = choice }
             if error.localizedDescription.contains("connection_not_found") { await loadPeople() }
             return nil
         }
+        unanswered = nil
         if asksPhoto { await photo.remember(store.setUsualPhotoAnswer) }
         return choice
     }

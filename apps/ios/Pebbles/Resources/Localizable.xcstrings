@@ -3872,6 +3872,23 @@
         }
       }
     },
+    "Check again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check again"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier à nouveau"
+          }
+        }
+      }
+    },
     "Your moment is kept, but we couldn't check who can see it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8800,23 +8817,6 @@
         }
       }
     },
-    "home.camera.saving" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saving your photo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrement de ta photo…"
-          }
-        }
-      }
-    },
     "home.camera.unavailableBody" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8847,57 +8847,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La photo n'a pas été envoyée. Rien n'a été enregistré."
-          }
-        }
-      }
-    },
-    "home.toast.openFailed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't open the moment. Find it on the Path."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'ouvrir le moment. Retrouve-le sur le Chemin."
-          }
-        }
-      }
-    },
-    "home.toast.name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier"
-          }
-        }
-      }
-    },
-    "home.toast.saved" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment saved"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment enregistré"
           }
         }
       }
@@ -10711,23 +10660,6 @@
         }
       }
     },
-    "home.quick.error" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't save the moment. Try again."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'enregistrer le moment. Réessaie."
-          }
-        }
-      }
-    },
     "home.shortcut.camera" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11225,6 +11157,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rejoindre la communauté"
+          }
+        }
+      }
+    },
+    "If you like" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you like"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et si tu veux"
+          }
+        }
+      }
+    },
+    "It stays yours, always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stays yours, always"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle reste à toi, toujours"
+          }
+        }
+      }
+    },
+    "Just for you, nobody is told" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just for you, nobody is told"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour toi seulement, personne n'est prévenu"
           }
         }
       }
@@ -16551,23 +16534,6 @@
         }
       }
     },
-    "Save & make it a pebble" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save & make it a pebble"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer et en faire un galet"
-          }
-        }
-      }
-    },
     "Save as draft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18389,6 +18355,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ton moment"
+          }
+        }
+      }
+    },
+    "A sentence to complete, and your stone appears" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sentence to complete, and your stone appears"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une phrase à compléter, et ta pierre apparaît"
+          }
+        }
+      }
+    },
+    "Your photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta photo"
+          }
+        }
+      }
+    },
+    "Your voice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your voice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix"
           }
         }
       }
