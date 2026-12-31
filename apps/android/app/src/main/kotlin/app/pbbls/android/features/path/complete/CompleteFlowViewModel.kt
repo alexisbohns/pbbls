@@ -9,6 +9,7 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CompleteSnapshotStoring
+import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
@@ -29,6 +30,9 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
+import app.pbbls.android.core.model.changedPeople
+import app.pbbls.android.core.model.mergePeople
+import app.pbbls.android.core.model.settledPeople
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
 import app.pbbls.android.features.path.ComposerMedia
@@ -165,6 +169,15 @@ class CompleteFlowViewModel
         private var before: MomentDetail? = null
 
         /**
+         * The moment's people as the server last said (#1871); null until a read has answered. The Life step starts from
+         * them, and what it changes is told from them.
+         */
+        private var momentPeople: List<String>? = null
+
+        /** The set a write sent without hearing back: the moment is read again before another is built. */
+        private var lostPeople: List<String>? = null
+
+        /**
          * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
          * attempt, so it is not "someone else's". Reset by a server verdict that stored nothing.
          */
@@ -236,7 +249,10 @@ class CompleteFlowViewModel
                                 leave(CompleteFlowEffect.Dismiss)
                                 return@onSuccess
                             }
-                            if (detail.pebble == null) before = detail
+                            if (detail.pebble == null) {
+                                before = detail
+                                startFromPeople(detail)
+                            }
                             _uiState.update {
                                 it.copy(
                                     momentName = detail.name,
@@ -255,6 +271,13 @@ class CompleteFlowViewModel
                 launch { readFirstPebble() }
                 autosave(id)
             }
+        }
+
+        /** The moment's people come first, then whoever a draft restored meanwhile adds: a draft never replaces them. */
+        private fun startFromPeople(detail: MomentDetail) {
+            val people = detail.people.map { it.id }
+            momentPeople = people
+            model.settleSouls(mergePeople(people, model.answers.soulIds))
         }
 
         /**
@@ -314,8 +337,10 @@ class CompleteFlowViewModel
                     null
                 }
             // Checked after the wait on reference data: a pick made meanwhile must not be overwritten (as iOS).
-            if (model.step != CompleteStep.VALENCE || model.answers != PebbleAnswers()) return
-            model.resume(snapshot.toAnswers(known))
+            // The moment's own people are not a pick: the load may have put them there first.
+            if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) return
+            val restored = snapshot.toAnswers(known)
+            model.resume(restored.copy(soulIds = mergePeople(model.answers.soulIds, restored.soulIds)))
         }
 
         private suspend fun autosave(id: String) {
@@ -328,14 +353,21 @@ class CompleteFlowViewModel
                     // Checked after the wait: a completion that landed during it already cleared the entry.
                     if (model.completed != null || model.isCompleting) return@collectLatest
                     val owner = userId ?: return@collectLatest
-                    snapshots.save(id, owner, CompleteSnapshot.from(answers))
+                    snapshots.save(id, owner, draftOf(answers))
                 }
         }
+
+        /**
+         * What stays on the device: of the people, only those the moment does not have yet. The rest are the moment's, so a
+         * flow opened and left untouched is no draft, and a draft never brings back someone taken off meanwhile.
+         */
+        private fun draftOf(answers: PebbleAnswers): CompleteSnapshot =
+            CompleteSnapshot.from(answers.copy(soulIds = answers.soulIds - momentPeople.orEmpty().toSet()))
 
         private fun flushNow() {
             val id = momentId ?: return
             val owner = userId ?: return
-            if (model.completed == null) snapshots.save(id, owner, CompleteSnapshot.from(model.answers))
+            if (model.completed == null) snapshots.save(id, owner, draftOf(model.answers))
         }
 
         /** ✕ never asks (A-4): the answers stay on the device and resume next time. */
@@ -464,13 +496,15 @@ class CompleteFlowViewModel
         }
 
         /**
-         * The moment as the server holds it now. A failed or slow (3 s) read falls back to the start read,
-         * but only before this flow's first write: after one, a pebble of ours may exist, so the start read is
-         * stale and nothing is proposed. The timeout wraps the catch: it must not be swallowed as a cancellation.
+         * What stands in for a pre-write read that failed or was slow (3 s): the start read, but only before this
+         * flow's first write. After one, a pebble of ours may exist, so the start read is stale and nothing is proposed.
          */
-        private suspend fun readBeforeWrite(id: String): MomentDetail? = readWithin(id, "pre-write") ?: before.takeUnless { attemptedWrite }
+        private fun startRead(): MomentDetail? = before.takeUnless { attemptedWrite }
 
-        /** One read of the moment, null when it failed or took more than 3 s: a slow network must hold nothing up. */
+        /**
+         * One read of the moment, null when it failed or took more than 3 s: a slow network must hold nothing up.
+         * The timeout wraps the catch: it must not be swallowed as a cancellation.
+         */
         private suspend fun readWithin(
             id: String,
             what: String,
@@ -495,6 +529,7 @@ class CompleteFlowViewModel
             val answers = model.answers
             val valence = answers.valence
             val soulsById = refs.souls.associateBy { it.id }
+            val names = detail.people.associate { it.id to it.name }
             val emotion = answers.emotionId?.let { palettes.byEmotionId[it] }
             return base.copy(
                 pebbleId = result.pebbleId,
@@ -502,7 +537,10 @@ class CompleteFlowViewModel
                 positiveness = valence?.positiveness ?: base.positiveness,
                 emotion = emotion?.let { EmotionRef(it.id, it.slug, it.name) },
                 glyph = result.glyph,
-                souls = answers.soulIds.mapNotNull { id -> soulsById[id]?.let { ObjectSoul(it.id, it.name) } },
+                souls =
+                    answers.soulIds.mapNotNull { id ->
+                        (soulsById[id]?.name ?: names[id])?.let { ObjectSoul(id, it) }
+                    },
             )
         }
 
@@ -562,6 +600,51 @@ class CompleteFlowViewModel
             if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
+        /**
+         * Writes the people the Life step holds, when they are not the moment's already; false when that failed, and then
+         * nothing may be completed. The pebble itself never carries them. [fresh] is the moment's people read just now, null
+         * when that failed: what is known from the start then stands in, unless an earlier write had no answer.
+         */
+        private suspend fun writePeople(
+            id: String,
+            fresh: List<String>?,
+        ): Boolean {
+            val chosen = model.answers.soulIds
+            val lost = lostPeople
+            val now = fresh ?: momentPeople.takeIf { lost == null }
+            if (now == null) {
+                // Nobody to add, and the server keeps whoever is there. Otherwise the whole set cannot be told: write nothing.
+                if (chosen.isEmpty() && lost == null) return true
+                Log.w(TAG, "the moment's people could not be read; nothing is written")
+                model.fail(R.string.complete_partial_failure)
+                flushNow()
+                return false
+            }
+            val start = if (lost == null) momentPeople.orEmpty() else settledPeople(momentPeople.orEmpty(), lost, now)
+            momentPeople = start
+            lostPeople = null
+            val people = changedPeople(start, chosen, now)
+            if (people.toSet() != now.toSet()) {
+                runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
+                    Log.e(TAG, "set_moment_souls failed", it)
+                    val error = it.toDataError()
+                    if (!error.storedNothing()) lostPeople = people
+                    // The server refused the whole set over someone who no longer exists: without them, the next try passes.
+                    if (error == DataError.Conflict("soul_not_owned")) {
+                        refs.refreshSouls()
+                        val known = refs.souls.map { soul -> soul.id }.toSet()
+                        if (refs.hasLoaded) model.settleSouls(model.answers.soulIds.filter { soul -> soul in known })
+                    }
+                    model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
+                    flushNow()
+                    return false
+                }
+            }
+            momentPeople = people
+            model.settleSouls(people)
+            return true
+        }
+
         fun complete() {
             val id = momentId ?: return
             if (userId == null) {
@@ -582,7 +665,8 @@ class CompleteFlowViewModel
                     }
                     // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
                     // own) must never be overwritten by this flow's answers and proposal.
-                    val read = readBeforeWrite(id)
+                    val fresh = readWithin(id, "pre-write")
+                    val read = fresh ?: startRead()
                     // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
                     if (read?.pebble != null && !attemptedWrite) {
                         isFinishedElsewhere = true
@@ -591,6 +675,8 @@ class CompleteFlowViewModel
                         return@withContext
                     }
                     lastPreWriteRead = read ?: lastPreWriteRead
+                    // Before the pebble: were it made first, a failure here would leave it without its people.
+                    if (!writePeople(id, fresh?.people?.map { it.id })) return@withContext
                     val existing = CompleteSkin.existing(read)
                     // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
                     val proposal = read?.let { CompleteSkin.proposalFor(it, answers.domainIds, refs.domains) }

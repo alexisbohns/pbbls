@@ -83,7 +83,6 @@ fun EditPebbleScreen(
         onCancel = viewModel::dismiss,
         onSave = viewModel::save,
         onRetry = viewModel::retry,
-        onAchievementCheck = viewModel::onAchievementCheck,
         modifier = modifier,
         hapticsOn = { viewModel.hapticsOn },
     )
@@ -108,7 +107,6 @@ fun EditPebbleContent(
     onRetry: () -> Unit,
     hapticsOn: () -> Boolean,
     modifier: Modifier = Modifier,
-    onAchievementCheck: () -> Unit = {},
 ) {
     val referenceData = LocalReferenceDataService.current
     val colors = MaterialTheme.colorScheme
@@ -141,7 +139,6 @@ fun EditPebbleContent(
                     draft = state.draft,
                     onDraftChange = onDraftChange,
                     domains = referenceData.domains,
-                    souls = referenceData.souls,
                     collections = referenceData.collections,
                     selectedEmotion = selectedEmotion,
                     saveError = state.saveErrorRes?.let { stringResource(it) },
@@ -160,7 +157,6 @@ fun EditPebbleContent(
                     showMomentFields = false,
                     showPebbleFields = true,
                     modifier = Modifier.weight(1f),
-                    onAchievementCheck = onAchievementCheck,
                     hapticsOn = hapticsOn,
                 )
         }

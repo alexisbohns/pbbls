@@ -1,6 +1,7 @@
 package app.pbbls.android.core.model
 
 import app.pbbls.android.core.data.momentAudienceParams
+import app.pbbls.android.core.data.momentSoulsParams
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,7 +137,7 @@ class MomentPayloadEncodingTest {
     }
 
     @Test
-    fun `complete sends every pebble key and never a glyph, card or inline creation key`() {
+    fun `complete sends every pebble key and never people, a glyph, card or inline creation key`() {
         val answers =
             PebbleAnswers(
                 valence = Valence.LOWLIGHT_LARGE,
@@ -148,7 +149,7 @@ class MomentPayloadEncodingTest {
         val expected =
             """
             {"moment_id":"m-1","emotion_id":"e-1","intensity":3,"positiveness":-1,
-             "domain_ids":["d-1","d-2"],"soul_ids":["s-1","s-2"],"collection_ids":[]}
+             "domain_ids":["d-1","d-2"],"collection_ids":[]}
             """.trimIndent()
         assertEquals(
             Json.parseToJsonElement(expected),
@@ -187,7 +188,7 @@ class MomentPayloadEncodingTest {
     @Test
     fun `an edit that left domains and collection alone omits both keys`() {
         assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"soul_ids":[]}""",
+            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1}""",
             wire(PebbleCompletePayload.edit("m", draft)),
         )
     }
@@ -195,7 +196,7 @@ class MomentPayloadEncodingTest {
     @Test
     fun `an edit that changed the domain replaces the set with the pick`() {
         assertEquals(
-            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"domain_ids":["d9"],"soul_ids":[]}""",
+            """{"moment_id":"m","emotion_id":"e-1","intensity":3,"positiveness":-1,"domain_ids":["d9"]}""",
             wire(PebbleCompletePayload.edit("m", draft.copy(domainId = "d9"))),
         )
     }
@@ -216,6 +217,36 @@ class MomentPayloadEncodingTest {
         val fresh = PebbleCompletePayload.edit("m", draft.copy(prefilled = false, prefillDomainId = null, prefillCollectionId = null))
         assertEquals(listOf("d-1"), fresh.domainIds)
         assertEquals(listOf("c-1"), fresh.collectionIds)
+    }
+
+    /** People belong to the moment (#1871): a stale pebble write must never bring back someone taken off it. */
+    @Test
+    fun `no pebble write carries people`() {
+        val answers = draft.answers.copy(soulIds = listOf("s-1"))
+        val bodies =
+            listOf(
+                PebbleCompletePayload.from("m", answers),
+                PebbleCompletePayload.edit("m", draft),
+                PebbleCompletePayload.skinOnly("m", "tag"),
+            ).map(::wire)
+        for (body in bodies) assertFalse(body, body.contains("soul_ids") || body.contains("new_souls"))
+    }
+
+    @Test
+    fun `set_moment_souls sends the whole set, lowercased, and an empty one for nobody`() {
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {"p_moment_id":"847f4ab7-ce89-4cce-b643-195f864743c4",
+                 "p_soul_ids":["83a4489c-b437-4d2d-b7ea-20deabcc463b","a1a2085e-59bb-4920-9a97-6f5a08333ea0"]}
+                """.trimIndent(),
+            ),
+            momentSoulsParams(
+                "847F4AB7-CE89-4CCE-B643-195F864743C4",
+                listOf("83A4489C-B437-4D2D-B7EA-20DEABCC463B", "a1a2085e-59bb-4920-9a97-6f5a08333ea0"),
+            ),
+        )
+        assertEquals("""{"p_moment_id":"m","p_soul_ids":[]}""", momentSoulsParams("m", emptyList()).toString())
     }
 
     @Test

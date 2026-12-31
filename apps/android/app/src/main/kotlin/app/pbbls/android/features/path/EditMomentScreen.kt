@@ -165,7 +165,6 @@ fun EditMomentContent(
                         onDraftChange = onDraftChange,
                         // The pebble fields are hidden here (R5), so their lists stay empty.
                         domains = emptyList(),
-                        souls = emptyList(),
                         collections = emptyList(),
                         selectedEmotion = null,
                         saveError = state.saveErrorRes?.let { stringResource(it) },

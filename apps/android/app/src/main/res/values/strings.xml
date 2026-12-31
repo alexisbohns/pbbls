@@ -608,8 +608,6 @@
     <!-- GlyphBanner byline lead-in ("By <name>"; sentence case since #853 dropped the uppercase meta token). -->
     <string name="glyph_banner_by">By</string>
     <!-- Souls section + inline create. -->
-    <string name="create_souls_header">Souls</string>
-    <string name="create_soul_add">New soul</string>
     <string name="create_soul_title">New soul</string>
     <string name="create_soul_name_placeholder">Name</string>
     <!-- Optional section (collection). -->

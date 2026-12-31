@@ -609,8 +609,6 @@
     <!-- Amorce de la signature du GlyphBanner (« PAR <nom> », mis en capitales par le jeton meta). -->
     <string name="glyph_banner_by">Par</string>
     <!-- Souls section + inline create. -->
-    <string name="create_souls_header">Âmes</string>
-    <string name="create_soul_add">Nouvelle âme</string>
     <string name="create_soul_title">Nouvelle âme</string>
     <string name="create_soul_name_placeholder">Nom</string>
     <!-- Optional section (collection). -->

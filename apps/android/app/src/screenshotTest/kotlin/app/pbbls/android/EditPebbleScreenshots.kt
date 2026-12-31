@@ -117,7 +117,6 @@ private fun draftWith(valence: Valence): PebbleDraft =
         emotionId = "e-joy",
         domainId = "d-work",
         valence = valence,
-        soulIds = listOf("s1", "s2"),
         collectionId = "c-wins",
     )
 
@@ -208,7 +207,7 @@ fun EditFormErrorDark() {
     PebblesTheme { EditPebblePreview(draftWith(Valence.NEUTRAL_MEDIUM), R.string.moment_save_error_generic) }
 }
 
-/** Edit pebble (R5): the stone, then mood, souls and the optional section; no moment fields, no photo. */
+/** Edit pebble (R5): the stone, then mood and the optional section; no moment fields, no photo. */
 @PreviewTest
 @Preview(showBackground = true)
 @PreviewFrench
