@@ -829,7 +829,6 @@
     <string name="connection_detail_more_a11y">More</string>
 
     <!-- Who sees each part of a moment (#1852) -->
-    <string name="sharing_only_me">Only me</string>
     <string name="sharing_some_people">Some people</string>
     <string name="sharing_my_connections">My connections</string>
     <string name="sharing_anyone_with_link">Anyone with the link</string>
@@ -876,6 +875,18 @@
     </plurals>
     <string name="sharing_show_connections">Show to my connections</string>
     <string name="sharing_show_public">Make public</string>
+    <string name="sharing_unheard_one">%1$s won\'t hear your voice. Without a name or words, there would be nothing to see.</string>
+    <string name="sharing_unheard">Nobody will hear your voice. Without a name or words, there would be nothing to see.</string>
+    <string name="sharing_unchecked">Your moment is kept, but we couldn\'t check who can see it.</string>
+    <string name="sharing_stays_with_you">Your moment is kept, for you only. Nobody you picked is still connected with you.</string>
+    <string name="sharing_kept_one">Kept for you. %1$s can\'t see it yet</string>
+    <string name="sharing_kept_two">Kept for you. %1$s and %2$s can\'t see it yet</string>
+    <string name="sharing_kept_connections">Kept for you. Your connections can\'t see it yet</string>
+    <string name="sharing_kept_public">Kept for you. It isn\'t public yet</string>
+    <plurals name="sharing_kept_many">
+        <item quantity="one">Kept for you. %1$d person can\'t see it yet</item>
+        <item quantity="other">Kept for you. %1$d people can\'t see it yet</item>
+    </plurals>
 
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harassment</string>

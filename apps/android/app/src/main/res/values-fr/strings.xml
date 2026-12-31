@@ -825,7 +825,6 @@
     <string name="connection_detail_more_a11y">Plus</string>
 
     <!-- Who sees each part of a moment (#1852) -->
-    <string name="sharing_only_me">Moi seulement</string>
     <string name="sharing_some_people">Quelques personnes</string>
     <string name="sharing_my_connections">Mes connexions</string>
     <string name="sharing_anyone_with_link">Toute personne ayant le lien</string>
@@ -836,7 +835,7 @@
     <string name="sharing_part_moment_detail">Nom, date et description</string>
     <string name="sharing_part_emotions">Émotions</string>
     <string name="sharing_part_voice_and_cards">Voix et cartes</string>
-    <string name="sharing_only_you">Toi seulement</string>
+    <string name="sharing_only_you">Pour toi seulement</string>
     <string name="sharing_photo_share">Partager aussi la photo</string>
     <string name="sharing_photo_keep">Garder la photo privée</string>
     <string name="sharing_photo_first_time">Choisis. Ta réponse est gardée pour la prochaine fois, et tu peux la changer dans les Réglages.</string>
@@ -874,6 +873,19 @@
     </plurals>
     <string name="sharing_show_connections">Montrer à mes connexions</string>
     <string name="sharing_show_public">Rendre public</string>
+    <string name="sharing_unheard_one">%1$s n\'entendra pas ta voix. Sans nom ni mots, il n\'y aurait rien à voir.</string>
+    <string name="sharing_unheard">Personne n\'entendra ta voix. Sans nom ni mots, il n\'y aurait rien à voir.</string>
+    <string name="sharing_unchecked">Ton moment est gardé, mais on n\'a pas pu vérifier qui le voit.</string>
+    <string name="sharing_stays_with_you">Ton moment est gardé, pour toi seulement. Aucune personne choisie n\'est plus en connexion avec toi.</string>
+    <string name="sharing_kept_one">Gardé pour toi. %1$s ne le voit pas encore</string>
+    <string name="sharing_kept_two">Gardé pour toi. %1$s et %2$s ne le voient pas encore</string>
+    <string name="sharing_kept_connections">Gardé pour toi. Tes connexions ne le voient pas encore</string>
+    <string name="sharing_kept_public">Gardé pour toi. Il n\'est pas encore public</string>
+    <plurals name="sharing_kept_many">
+        <item quantity="one">Gardé pour toi. %1$d personne ne le voit pas encore</item>
+        <item quantity="many">Gardé pour toi. %1$d personnes ne le voient pas encore</item>
+        <item quantity="other">Gardé pour toi. %1$d personnes ne le voient pas encore</item>
+    </plurals>
 
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harcèlement</string>

@@ -327,7 +327,12 @@ private fun ChoicesPage(
                         isSelected = state.level == level,
                         enabled = !state.isSaving,
                         onClick = { actions.onChoose(level) },
-                        detail = names.takeIf { level == MomentAudience.PEOPLE },
+                        detail =
+                            when (level) {
+                                MomentAudience.PEOPLE -> names
+                                MomentAudience.PUBLIC -> stringResource(R.string.sharing_anyone_with_link)
+                                else -> null
+                            },
                         opens = level == MomentAudience.PEOPLE,
                     )
                 }

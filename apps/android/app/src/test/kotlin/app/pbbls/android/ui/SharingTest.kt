@@ -61,7 +61,7 @@ class SharingTest : AppUiTest() {
         openPath()
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
 
-        row(string(R.string.sharing_only_me)).performScrollTo().performClick()
+        row(string(R.string.sharing_only_you)).performScrollTo().performClick()
         onText(R.string.sharing_part_emotions).assertIsDisplayed()
         onText(R.string.sharing_part_moment).performClick()
         onText(R.string.sharing_some_people).performClick()

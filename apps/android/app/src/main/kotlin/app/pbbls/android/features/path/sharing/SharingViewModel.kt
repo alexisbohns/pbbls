@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
+import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
@@ -184,7 +185,9 @@ class SharingViewModel
                         if (lostSomeone) {
                             R.string.sharing_error_person_gone
                         } else {
-                            momentWriteKnownErrorRes(error) ?: R.string.sharing_error
+                            // Without an answer the change may have landed: only a refusal may say that nothing changed.
+                            momentWriteKnownErrorRes(error)
+                                ?: if (failure.isRefusal()) R.string.sharing_error else R.string.sharing_unchecked
                         },
                 )
             }

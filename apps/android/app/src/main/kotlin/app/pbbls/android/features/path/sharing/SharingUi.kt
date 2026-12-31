@@ -43,10 +43,10 @@ private val CHEVRON = 16.dp
 internal val MomentAudience.labelRes: Int
     get() =
         when (this) {
-            MomentAudience.SECRET -> R.string.sharing_only_me
+            MomentAudience.SECRET -> R.string.sharing_only_you
             MomentAudience.PEOPLE -> R.string.sharing_some_people
             MomentAudience.CONNECTIONS -> R.string.sharing_my_connections
-            MomentAudience.PUBLIC -> R.string.sharing_anyone_with_link
+            MomentAudience.PUBLIC -> R.string.sharing_face_public
         }
 
 internal val MomentAudience.glyph: PbblsGlyph
@@ -61,7 +61,7 @@ internal val MomentAudience.glyph: PbblsGlyph
 /** Who can see the moment, as the opened page's row says it. */
 @Immutable
 internal data class SharingLine(
-    /** "Only me", "Léa and Tom", "My connections"… */
+    /** "Only you", "Léa and Tom", "My connections"… */
     val label: String,
     val level: MomentAudience,
     /** The moment is shared and its photo is not. */
@@ -70,7 +70,7 @@ internal data class SharingLine(
     val onTap: (() -> Unit)? = null,
 )
 
-/** "Only me", "Léa and Tom", "My connections"… Until the names are known, "Some people". */
+/** "Only you", "Léa and Tom", "My connections"… Until the names are known, "Some people". */
 @Composable
 internal fun sharingSummary(
     sharing: MomentSharing,

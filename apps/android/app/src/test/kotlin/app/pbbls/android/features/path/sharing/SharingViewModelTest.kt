@@ -138,7 +138,7 @@ class SharingViewModelTest {
         }
 
     @Test
-    fun `offline keeps the choice, says so, and Save tries again`() =
+    fun `a lost answer keeps the choice, never says nothing changed, and Save tries again`() =
         runTest {
             vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
             advanceUntilIdle()
@@ -146,12 +146,24 @@ class SharingViewModelTest {
             writes.failOnAudience = IOException("offline")
             vm.save()
             advanceUntilIdle()
-            assertEquals(R.string.sharing_error, sheet.errorRes)
+            assertEquals(R.string.sharing_unchecked, sheet.errorRes)
             assertEquals(MomentAudience.PUBLIC, sheet.level)
             vm.save()
             advanceUntilIdle()
             assertEquals(1, writes.audiences.size)
             assertNull(vm.sheet.value)
+        }
+
+    @Test
+    fun `a refusal says nothing changed`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            writes.failOnAudience = postgrestException("audience_not_allowed")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error, sheet.errorRes)
         }
 
     @Test

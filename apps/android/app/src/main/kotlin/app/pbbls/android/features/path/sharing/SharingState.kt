@@ -38,7 +38,7 @@ data class SharingState(
     /** The photo question applies: the moment has one, and someone else can see it. */
     val asksPhoto: Boolean get() = hasPhoto && level.canCarryPhoto
 
-    /** `people` with nobody chosen yet: [MomentSharing] would read it as Only me. */
+    /** `people` with nobody chosen yet: [MomentSharing] would read it as Only you. */
     val needsPeople: Boolean get() = level == MomentAudience.PEOPLE && selectedIds.isEmpty()
 
     val choice: MomentSharing get() = MomentSharing.of(level, selectedIds, photosShared = asksPhoto && photo.value == true)

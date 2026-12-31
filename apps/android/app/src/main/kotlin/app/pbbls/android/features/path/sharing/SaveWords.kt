@@ -84,3 +84,14 @@ internal fun SaveWords.text(
             resources.getQuantityString(if (keeps) R.plurals.sharing_keep_many else R.plurals.sharing_show_many, count, count)
     }
 }
+
+/** The moment is kept and its sharing was refused: who does not see it yet. Me when nobody picked is still connected. */
+internal fun SaveWords.notYetText(resources: Resources): String =
+    when (this) {
+        SaveWords.Me -> resources.getString(R.string.sharing_stays_with_you)
+        SaveWords.Connections -> resources.getString(R.string.sharing_kept_connections)
+        SaveWords.Public -> resources.getString(R.string.sharing_kept_public)
+        is SaveWords.One -> resources.getString(R.string.sharing_kept_one, name)
+        is SaveWords.Two -> resources.getString(R.string.sharing_kept_two, first, second)
+        is SaveWords.Many -> resources.getQuantityString(R.plurals.sharing_kept_many, count, count)
+    }

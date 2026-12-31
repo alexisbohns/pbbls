@@ -347,13 +347,16 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.richer_record_another).assertDoesNotExist()
 
         onText(R.string.richer_who_can_see).performClick()
-        onText(R.string.sharing_anyone_with_link).performClick()
+        // Public says what it means under its name.
+        compose
+            .onNode(hasText(string(R.string.sharing_face_public)) and hasText(string(R.string.sharing_anyone_with_link)))
+            .performClick()
         onText(R.string.action_save).performClick()
         compose.waitForIdle()
 
         assertEquals(listOf("moment-1" to MomentSharing.of(MomentAudience.PUBLIC)), writes.audiences)
         // The row now reads the new value, beside its title.
-        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.sharing_anyone_with_link))).assertExists()
+        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.sharing_face_public))).assertExists()
 
         finishKeepingTheCard()
         onText(R.string.path_objects_its_card).assertDoesNotExist()
