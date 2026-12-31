@@ -424,8 +424,6 @@
     <string name="souls_load_error">Couldn\'t load souls.</string>
     <string name="people_row_a11y">Who was there: %1$s</string>
     <string name="souls_who_was_there">Who was there?</string>
-    <string name="souls_more">More</string>
-    <string name="souls_add_people">Add people</string>
     <string name="souls_search">Search souls</string>
     <string name="souls_add_named">Add %1$s</string>
     <string name="souls_add_caption">A drawing can wait</string>
@@ -589,15 +587,9 @@
     <!-- Basics. -->
     <string name="create_name_placeholder">Name</string>
     <string name="create_description_placeholder">Description (optional)</string>
-    <!-- Mood section (emotion, domain, valence). -->
+    <!-- Mood and collection (Edit pebble). -->
     <string name="create_mood_header">Mood</string>
-    <string name="create_emotion_label">Emotion</string>
-    <string name="create_emotion_title">Emotions</string>
-    <string name="create_domain_label">Domain</string>
     <string name="create_collection_label">Collection</string>
-    <string name="create_valence_label">Valence</string>
-    <string name="create_valence_title">Choose a valence</string>
-    <string name="create_choose">Choose…</string>
     <string name="create_none">None</string>
     <!-- Glyph section. -->
     <string name="create_glyph_header">Glyph</string>
@@ -611,36 +603,10 @@
     <string name="create_soul_name_placeholder">Name</string>
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Optional</string>
-    <!-- Valence polarity + size-group labels (3×3 picker). -->
+    <!-- Polarity labels. -->
     <string name="valence_highlight">Positive</string>
     <string name="valence_neutral">Neutral</string>
     <string name="valence_lowlight">Negative</string>
-    <string name="valence_group_small_name">Day event</string>
-    <string name="valence_group_medium_name">Week event</string>
-    <string name="valence_group_large_name">Month event</string>
-    <string name="valence_group_small_desc">This moment impacted my day</string>
-    <string name="valence_group_medium_desc">This moment impacted my whole week</string>
-    <string name="valence_group_large_desc">This moment impacted my whole month</string>
-    <!-- The lockup under the valence fan: the polarity word in the hand font over the span it covers.
-         Two separate strings rather than one sentence because each line is typeset differently, and
-         because a translator needs to move them independently. Negative and positive reuse the
-         polarity labels above, and so does neutral since "moment" now names what a pebble is made from. -->
-    <string name="valence_headline_neutral">Neutral</string>
-    <string name="valence_span_day">OF MY DAY</string>
-    <string name="valence_span_week">OF MY WEEK</string>
-    <string name="valence_span_month">OF MY MONTH</string>
-    <!-- The fan's margins (D7): rows up the left, columns under the fan (the polarity labels above). -->
-    <string name="valence_axis_month">Month</string>
-    <string name="valence_axis_week">Week</string>
-    <string name="valence_axis_day">Day</string>
-    <string name="valence_ghost_prompt">Swipe or tap to choose</string>
-    <string name="valence_help_link">How to read this</string>
-    <string name="valence_help_line_1">Two questions, one stone.</string>
-    <string name="valence_help_line_2">Left to right: negative, neutral, positive.</string>
-    <string name="valence_help_line_3">Bottom to top: did it fill your day, your week, your month? Bigger moment, bigger stone.</string>
-    <string name="valence_help_line_4">No wrong stone. You can change it later.</string>
-    <string name="valence_help_got_it">Got it</string>
-    <string name="emotion_load_error">Couldn\'t load feelings</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections: %1$s</string>
     <string name="bare_place_started">You started this</string>
@@ -990,19 +956,12 @@
     <string name="achievement_capsule_a11y_single">Achievement unlocked: %1$s</string>
     <string name="achievement_capsule_a11y_karma">You earned %1$d karma</string>
 
-    <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
+    <!-- Flow step copy (M58): Capture's steps and the end screen (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Start with a picture</string>
-    <string name="record_valence_title">How did it land?</string>
-    <string name="record_emotion_title">What did you feel?</string>
-    <string name="record_life_title">What part of life?</string>
-    <string name="record_life_recent">RECENT</string>
-    <string name="record_life_all">ALL</string>
     <string name="complete_partial_failure">Moment saved, pebble not made yet.</string>
-    <string name="record_success_title">Your pebble</string>
     <string name="record_action_skip">Skip</string>
     <string name="record_action_continue">Continue</string>
-    <string name="record_step_a11y">Step %1$d of %2$d</string>
     <string name="record_back_a11y">Back</string>
     <string name="record_name_remaining_a11y">%1$d characters left</string>
     <string name="record_photo_retry">Retry</string>

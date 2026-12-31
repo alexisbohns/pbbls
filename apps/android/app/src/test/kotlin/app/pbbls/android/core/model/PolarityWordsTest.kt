@@ -1,4 +1,4 @@
-package app.pbbls.android.features.path.valence
+package app.pbbls.android.core.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -37,18 +37,16 @@ class PolarityWordsTest {
     }
 
     @Test
-    fun `the help line and the six firsts name them`() {
-        val keys = arrayOf("valence_help_line_2", "achievements_ceremony_six_firsts_body")
+    fun `the six firsts name them`() {
+        val keys = arrayOf("achievements_ceremony_six_firsts_body")
         assertEquals(
             listOf(
-                "Left to right: negative, neutral, positive.",
                 "Small, medium and large; negative, neutral and positive.",
             ),
             en.of(*keys),
         )
         assertEquals(
             listOf(
-                "De gauche à droite : négatif, neutre, positif.",
                 "Petit, moyen et grand ; négatif, neutre et positif.",
             ),
             fr.of(*keys),

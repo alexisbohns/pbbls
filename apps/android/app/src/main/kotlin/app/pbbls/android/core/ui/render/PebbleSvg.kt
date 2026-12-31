@@ -34,8 +34,7 @@ fun PebbleSvg(
  * Parse + render-to-[Picture] once per markup string (via [remember]), then
  * replay the recorded picture scaled uniformly to fit the composable's bounds
  * and centered — the `.aspectRatio(contentMode: .fit)` analog. Callers control
- * sizing entirely through [modifier]. Shared by [PebbleSvg] (stroke-injected
- * glyph markup) and [ValenceGlyph].
+ * sizing entirely through [modifier].
  */
 @Composable
 internal fun SvgCanvas(

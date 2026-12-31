@@ -6,7 +6,6 @@ import app.pbbls.android.core.data.CropSource
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapProcessor
 import app.pbbls.android.core.model.crop.CropGeometry
-import app.pbbls.android.features.path.valence.ValencePrewarmer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,14 +38,6 @@ interface ComposerMedia {
         source: CropSource,
         geometry: CropGeometry,
     ): ProcessedImage
-
-    /**
-     * Warm the valence fan's eighteen wobbled assets. Process-wide caches, so a
-     * second flow pays nothing. Only Complete draws the fan; Capture inherits
-     * the method and never calls it, which is cheaper than a second interface
-     * for one method.
-     */
-    suspend fun prewarmValence()
 }
 
 /** [ComposerMedia] over the real processors, holding the one application context. */
@@ -56,7 +47,6 @@ class AndroidComposerMedia
     constructor(
         @ApplicationContext private val context: Context,
         private val snapProcessor: SnapProcessor,
-        private val valencePrewarmer: ValencePrewarmer,
     ) : ComposerMedia {
         override suspend fun cropSource(uri: Uri): CropSource = snapProcessor.cropSource(context, uri)
 
@@ -66,6 +56,4 @@ class AndroidComposerMedia
             source: CropSource,
             geometry: CropGeometry,
         ): ProcessedImage = snapProcessor.processCropped(source, geometry)
-
-        override suspend fun prewarmValence() = valencePrewarmer.prewarm(context)
     }

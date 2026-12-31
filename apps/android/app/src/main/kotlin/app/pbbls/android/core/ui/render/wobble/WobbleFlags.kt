@@ -17,7 +17,7 @@ import app.pbbls.android.BuildConfig
  * constant, so R8 strips the dormant branch.
  *
  * [app.pbbls.android.core.ui.render.GlyphImage] is the only gated site. The
- * seals, the rings and the valence fan use this folder whatever the flag says,
+ * seals and the rings use this folder whatever the flag says,
  * so the folder stays when the experiment ends: ending it means this flag,
  * `GlyphImage`'s branch and the `WOBBLE_ENABLED` plumbing in
  * `build.gradle.kts` / `android-release.yml`.

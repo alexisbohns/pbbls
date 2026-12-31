@@ -17,9 +17,6 @@ import java.time.OffsetDateTime
  * small Robolectric bitmap (so the crop editor opens on it), and Done returns [processed].
  */
 class FakeComposerMedia : ComposerMedia {
-    var prewarmCount = 0
-        private set
-
     /** The picks sent up whole, oldest first. */
     val wholes = mutableListOf<CropSource>()
 
@@ -72,9 +69,5 @@ class FakeComposerMedia : ComposerMedia {
         renderedGeometries += geometry
         (processGates.removeFirstOrNull() ?: processGate)?.await()
         return armed
-    }
-
-    override suspend fun prewarmValence() {
-        prewarmCount += 1
     }
 }

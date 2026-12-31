@@ -429,8 +429,6 @@
     <string name="souls_load_error">Impossible de charger les âmes.</string>
     <string name="people_row_a11y">Qui était là : %1$s</string>
     <string name="souls_who_was_there">Qui était là ?</string>
-    <string name="souls_more">Plus</string>
-    <string name="souls_add_people">Ajouter des gens</string>
     <string name="souls_search">Chercher une âme</string>
     <string name="souls_add_named">Ajouter %1$s</string>
     <string name="souls_add_caption">Le dessin peut attendre</string>
@@ -590,15 +588,9 @@
     <!-- Basics. -->
     <string name="create_name_placeholder">Nom</string>
     <string name="create_description_placeholder">Description (facultatif)</string>
-    <!-- Mood section (emotion, domain, valence). -->
+    <!-- Mood and collection (Edit pebble). -->
     <string name="create_mood_header">Humeur</string>
-    <string name="create_emotion_label">Émotion</string>
-    <string name="create_emotion_title">Émotions</string>
-    <string name="create_domain_label">Domaine</string>
     <string name="create_collection_label">Collection</string>
-    <string name="create_valence_label">Valence</string>
-    <string name="create_valence_title">Choisir une valence</string>
-    <string name="create_choose">Choisir…</string>
     <string name="create_none">Aucune</string>
     <!-- Glyph section. -->
     <string name="create_glyph_header">Glyphe</string>
@@ -612,31 +604,10 @@
     <string name="create_soul_name_placeholder">Nom</string>
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Facultatif</string>
-    <!-- Valence polarity + size-group labels (3×3 picker). -->
+    <!-- Polarity labels. -->
     <string name="valence_highlight">Positif</string>
     <string name="valence_neutral">Neutre</string>
     <string name="valence_lowlight">Négatif</string>
-    <string name="valence_group_small_name">Évènement du jour</string>
-    <string name="valence_group_medium_name">Évènement de la semaine</string>
-    <string name="valence_group_large_name">Évènement du mois</string>
-    <string name="valence_group_small_desc">Ce moment a marqué ma journée</string>
-    <string name="valence_group_medium_desc">Ce moment a marqué toute ma semaine</string>
-    <string name="valence_group_large_desc">Ce moment a marqué tout mon mois</string>
-    <string name="valence_headline_neutral">Neutre</string>
-    <string name="valence_span_day">DE MA JOURNÉE</string>
-    <string name="valence_span_week">DE MA SEMAINE</string>
-    <string name="valence_span_month">DE MON MOIS</string>
-    <string name="valence_axis_month">Mois</string>
-    <string name="valence_axis_week">Semaine</string>
-    <string name="valence_axis_day">Jour</string>
-    <string name="valence_ghost_prompt">Glisse ou touche pour choisir</string>
-    <string name="valence_help_link">Comment lire ceci</string>
-    <string name="valence_help_line_1">Deux questions, un galet.</string>
-    <string name="valence_help_line_2">De gauche à droite : négatif, neutre, positif.</string>
-    <string name="valence_help_line_3">De bas en haut : a-t-il rempli ta journée, ta semaine, ton mois ? Plus grand le moment, plus gros le galet.</string>
-    <string name="valence_help_line_4">Pas de mauvais galet. Tu pourras le changer.</string>
-    <string name="valence_help_got_it">Compris</string>
-    <string name="emotion_load_error">Impossible de charger les émotions</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections : %1$s</string>
     <string name="bare_place_started">Tu avais commencé</string>
@@ -990,19 +961,12 @@
     <string name="achievement_capsule_a11y_single">Succès débloqué : %1$s</string>
     <string name="achievement_capsule_a11y_karma">Tu as gagné %1$d karma</string>
 
-    <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
+    <!-- Flow step copy (M58): Capture's steps and the end screen (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Commence par une image</string>
-    <string name="record_valence_title">Ça t\'a fait quoi ?</string>
-    <string name="record_emotion_title">Tu as ressenti quoi ?</string>
-    <string name="record_life_title">Quel domaine de ta vie ?</string>
-    <string name="record_life_recent">RÉCENTS</string>
-    <string name="record_life_all">TOUS</string>
     <string name="complete_partial_failure">Moment enregistré, pas encore de galet.</string>
-    <string name="record_success_title">Ton galet</string>
     <string name="record_action_skip">Ignorer</string>
     <string name="record_action_continue">Continuer</string>
-    <string name="record_step_a11y">Étape %1$d sur %2$d</string>
     <string name="record_back_a11y">Retour</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
     <string name="record_photo_retry">Réessayer</string>

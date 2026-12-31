@@ -30,7 +30,6 @@ import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.PebbleDraft
-import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.features.path.voice.VoiceChip
 
 /**
@@ -210,11 +209,3 @@ private fun AddMediaRow(
         )
     }
 }
-
-/** Polarity → localized label; `internal` so the valence picker reuses it. */
-internal fun valencePolarityLabelRes(polarity: ValencePolarity): Int =
-    when (polarity) {
-        ValencePolarity.HIGHLIGHT -> R.string.valence_highlight
-        ValencePolarity.NEUTRAL -> R.string.valence_neutral
-        ValencePolarity.LOWLIGHT -> R.string.valence_lowlight
-    }

@@ -50,18 +50,6 @@ data class CompleteSnapshot(
             pendingSoulIds = soulIds,
         )
 
-    /** For the flow the sentence replaces, which holds one emotion and a duration and polarity in one answer. */
-    fun toAnswers(knownDomainIds: Set<String>?): PebbleAnswers {
-        val sentence = toSentence(knownDomainIds)
-        return PebbleAnswers(
-            valence = sentence.valence,
-            emotionId = sentence.emotionIds.firstOrNull(),
-            domainIds = sentence.domainIds,
-            soulIds = sentence.pendingSoulIds,
-            collectionId = sentence.collectionId,
-        )
-    }
-
     /** Without the people who are dealt with, on the moment or taken off it: a later visit must not add them back. */
     fun withoutPeople(handled: Iterable<String>): CompleteSnapshot = copy(soulIds = soulIds - handled.lowercased().toSet())
 
@@ -74,18 +62,6 @@ data class CompleteSnapshot(
                 domainIds = sentence.domainIds.lowercased(),
                 soulIds = sentence.pendingSoulIds.lowercased(),
                 collectionIds = listOfNotNull(sentence.collectionId).lowercased(),
-            )
-
-        fun from(answers: PebbleAnswers): CompleteSnapshot =
-            from(
-                SentenceDraft(
-                    intensity = answers.valence?.intensity,
-                    positiveness = answers.valence?.positiveness,
-                    emotionIds = listOfNotNull(answers.emotionId),
-                    domainIds = answers.domainIds,
-                    collectionId = answers.collectionId,
-                    pendingSoulIds = answers.soulIds,
-                ),
             )
     }
 }

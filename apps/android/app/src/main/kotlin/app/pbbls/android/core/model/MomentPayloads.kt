@@ -111,8 +111,6 @@ data class VoiceSavePayload(
 data class PebbleCompletePayload(
     @SerialName("moment_id")
     val momentId: String,
-    @SerialName("emotion_id")
-    val emotionId: String? = null,
     val intensity: Int? = null,
     val positiveness: Int? = null,
     @SerialName("domain_ids")
@@ -121,7 +119,7 @@ data class PebbleCompletePayload(
     val collectionIds: List<String>? = null,
     /** A card model's slug from `MomentObjects`; absent means keep (iOS `CompletePebblePayload.skin`). */
     val skin: String? = null,
-    /** One or two, the main one first: the whole answer, so a second left out is cleared. Wins over [emotionId]. */
+    /** One or two, the main one first: the whole answer, so a second left out is cleared. */
     @SerialName("emotion_ids")
     val emotionIds: List<String>? = null,
 ) {
@@ -147,23 +145,6 @@ data class PebbleCompletePayload(
             momentId: String,
             skin: String,
         ): PebbleCompletePayload = PebbleCompletePayload(momentId, skin = skin)
-
-        /** The same from the flow the sentence replaces, with its one emotion. */
-        fun from(
-            momentId: String,
-            answers: PebbleAnswers,
-        ): PebbleCompletePayload {
-            val valence = requireNotNull(answers.valence) { "complete without a valence" }
-            require(answers.domainIds.isNotEmpty()) { "complete without a domain" }
-            return PebbleCompletePayload(
-                momentId = momentId,
-                emotionId = requireNotNull(answers.emotionId) { "complete without an emotion" },
-                intensity = valence.intensity,
-                positiveness = valence.positiveness,
-                domainIds = answers.domainIds,
-                collectionIds = answers.collectionId?.let(::listOf),
-            )
-        }
 
         /**
          * Edit pebble: the emotions whole, and the domains or the collections only when they changed, since absent means keep.

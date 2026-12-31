@@ -11,17 +11,18 @@ import org.junit.Test
 
 class CompleteSnapshotTest {
     private val answers =
-        PebbleAnswers(
-            valence = Valence.LOWLIGHT_SMALL,
-            emotionId = "e-1",
+        SentenceDraft(
+            intensity = 1,
+            positiveness = -1,
+            emotionIds = listOf("e-1"),
             domainIds = listOf("d-1", "d-2"),
-            soulIds = listOf("s-1", "s-gone"),
             collectionId = "c-gone",
+            pendingSoulIds = listOf("s-1", "s-gone"),
         )
 
     @Test
     fun `answers round-trip through the snapshot`() {
-        assertEquals(answers, CompleteSnapshot.from(answers).toAnswers(knownDomainIds = null))
+        assertEquals(answers, CompleteSnapshot.from(answers).toSentence(knownDomainIds = null))
     }
 
     @Test
@@ -29,62 +30,57 @@ class CompleteSnapshotTest {
         val old = """{"emotion_id":"e-1","domain_id":"d1","soul_ids":["s-1"]}"""
         val snapshot = Json.decodeFromString(CompleteSnapshot.serializer(), old)
         assertFalse(snapshot.isEmpty)
-        assertEquals(listOf("d1"), snapshot.toAnswers(knownDomainIds = null).domainIds)
-        val rewritten = CompleteSnapshot.from(snapshot.toAnswers(knownDomainIds = null))
+        assertEquals(listOf("d1"), snapshot.toSentence(knownDomainIds = null).domainIds)
+        val rewritten = CompleteSnapshot.from(snapshot.toSentence(knownDomainIds = null))
         assertFalse(Json.encodeToString(CompleteSnapshot.serializer(), rewritten).contains("\"domain_id\""))
     }
 
     @Test
     fun `a domain that is gone is dropped on restore, and unknown reference data keeps every id`() {
         val known = setOf("d-2")
-        assertEquals(listOf("d-2"), CompleteSnapshot.from(answers).toAnswers(known).domainIds)
-        assertEquals(listOf("d-1", "d-2"), CompleteSnapshot.from(answers).toAnswers(knownDomainIds = null).domainIds)
+        assertEquals(listOf("d-2"), CompleteSnapshot.from(answers).toSentence(known).domainIds)
+        assertEquals(listOf("d-1", "d-2"), CompleteSnapshot.from(answers).toSentence(knownDomainIds = null).domainIds)
     }
 
     @Test
     fun `a restored draft that loses its only domain is not complete`() {
-        val only = PebbleAnswers(valence = Valence.LOWLIGHT_SMALL, emotionId = "e-1", domainIds = listOf("d-gone"))
+        val only = SentenceDraft(1, -1, listOf("e-1"), listOf("d-gone"))
         val known = setOf("d-1")
-        val restored = CompleteSnapshot.from(only).toAnswers(known)
+        val restored = CompleteSnapshot.from(only).toSentence(known)
         assertEquals(emptyList<String>(), restored.domainIds)
         assertFalse(restored.isComplete)
-        val model =
-            app.pbbls.android.features.path.complete
-                .CompleteFlowModel(haptic = {})
-        model.resume(restored)
-        assertEquals(app.pbbls.android.features.path.complete.CompleteStep.LIFE, model.step)
-        assertFalse(model.state.value.isAnswered)
+        assertEquals(SentenceQuestion.DOMAIN, firstQuestion(restored))
     }
 
     @Test
     fun `a valence alone is input, since nothing seeds it any more`() {
-        assertFalse(CompleteSnapshot.from(PebbleAnswers(valence = Valence.NEUTRAL_MEDIUM)).isEmpty)
-        assertFalse(CompleteSnapshot.from(PebbleAnswers(valence = Valence.LOWLIGHT_SMALL)).isEmpty)
+        assertFalse(CompleteSnapshot.from(SentenceDraft(intensity = 2, positiveness = 0)).isEmpty)
+        assertFalse(CompleteSnapshot.from(SentenceDraft(intensity = 1, positiveness = -1)).isEmpty)
     }
 
     @Test
     fun `the default grade alone is not input`() {
-        assertTrue(CompleteSnapshot.from(PebbleAnswers()).isEmpty)
+        assertTrue(CompleteSnapshot.from(SentenceDraft()).isEmpty)
     }
 
     @Test
     fun `a snapshot with a valence restores it and one without restores none`() {
-        val with = CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_LARGE, emotionId = "e-1"))
-        assertEquals(Valence.HIGHLIGHT_LARGE, with.toAnswers(knownDomainIds = null).valence)
-        val without = CompleteSnapshot.from(PebbleAnswers(emotionId = "e-1"))
-        assertNull(without.toAnswers(knownDomainIds = null).valence)
-        assertEquals("e-1", without.toAnswers(knownDomainIds = null).emotionId)
+        val with = CompleteSnapshot.from(SentenceDraft(3, 1, listOf("e-1")))
+        assertEquals(Valence.HIGHLIGHT_LARGE, with.toSentence(knownDomainIds = null).valence)
+        val without = CompleteSnapshot.from(SentenceDraft(emotionIds = listOf("e-1")))
+        assertNull(without.toSentence(knownDomainIds = null).valence)
+        assertEquals(listOf("e-1"), without.toSentence(knownDomainIds = null).emotionIds)
     }
 
     @Test
     fun `a valence alone survives the store's round trip`() {
-        val owned = OwnedCompleteSnapshot("user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_MEDIUM)))
+        val owned = OwnedCompleteSnapshot("user-1", CompleteSnapshot.from(SentenceDraft(intensity = 2, positiveness = 1)))
         val decoded =
             Json.decodeFromString(
                 OwnedCompleteSnapshot.serializer(),
                 Json.encodeToString(OwnedCompleteSnapshot.serializer(), owned),
             )
-        assertEquals(Valence.HIGHLIGHT_MEDIUM, decoded.restorableFor("user-1")?.toAnswers(knownDomainIds = null)?.valence)
+        assertEquals(Valence.HIGHLIGHT_MEDIUM, decoded.restorableFor("user-1")?.toSentence(knownDomainIds = null)?.valence)
     }
 
     @Test
@@ -237,7 +233,6 @@ class CompleteSnapshotTest {
     fun `a collection, a person or an emotion this phone does not know is kept`() {
         val draft = SentenceDraft(1, 0, listOf("e-new"), listOf("d-1"), "c-other-device", listOf("s-new"))
         assertEquals(draft, CompleteSnapshot.from(draft).toSentence(knownDomainIds = setOf("d-1")))
-        assertEquals("c-other-device", CompleteSnapshot.from(draft).toAnswers(knownDomainIds = setOf("d-1")).collectionId)
     }
 
     @Test

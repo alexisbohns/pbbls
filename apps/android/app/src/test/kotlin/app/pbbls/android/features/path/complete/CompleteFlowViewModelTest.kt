@@ -1346,7 +1346,7 @@ class CompleteFlowViewModelTest {
             advanceUntilIdle()
             effects.stop()
 
-            assertEquals(1, h.write.completed.count { it.skin == "classic" && it.emotionId == null })
+            assertEquals(1, h.write.completed.count { it.skin == "classic" && it.emotionIds == null })
             assertEquals(1, effects.values.count { it == CompleteFlowEffect.Finished })
         }
 
@@ -1840,7 +1840,6 @@ class CompleteFlowViewModelTest {
 
             val sent = h.write.completed.single()
             assertEquals(listOf("e-1", "e-2"), sent.emotionIds)
-            assertNull("one key says it, not two", sent.emotionId)
             assertNull("nobody chose a collection, so nothing may erase one", sent.collectionIds)
         }
 

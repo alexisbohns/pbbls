@@ -13,7 +13,6 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProfileServicing
-import app.pbbls.android.core.data.RecordFlowMemorying
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
 import app.pbbls.android.core.data.stones.StonePictureStoring
@@ -102,7 +101,6 @@ class RootViewModel
         private val wrapCache: WrapDiskCaching,
         private val stones: StonePicturing,
         private val stoneStore: StonePictureStoring,
-        private val recordFlowMemory: RecordFlowMemorying,
         private val haptics: HapticsPreference,
         private val pendingShares: PendingShares,
         private val savedStateHandle: SavedStateHandle,
@@ -194,12 +192,11 @@ class RootViewModel
             // once the device is signed out. The same cache keeps the achievements page (#1307),
             // so this one wipe covers it too.
             if (!isInitializing && userId == null) {
+                // Also the recent domains an older build kept: which domains someone tagged is private too.
                 completeSnapshots.clearAll()
                 wrapCache.clearAll()
                 // The stones are drawn from the same private moments (#1899).
                 clearStones()
-                // Which domains someone tagged is private journal content at rest too; the help flag is harmless and stays.
-                recordFlowMemory.clearDomains()
                 // Who a failed share was for (F12): people's names, in memory only.
                 pendingShares.clearAll()
             }

@@ -14,9 +14,8 @@ import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
-import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.Valence
+import app.pbbls.android.core.model.SentenceDraft
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
@@ -727,7 +726,7 @@ class PebbleDetailViewModelTest {
     private fun draftSnapshots(
         momentId: String,
         owner: String = "user-1",
-        answers: PebbleAnswers = PebbleAnswers(valence = Valence.HIGHLIGHT_MEDIUM),
+        answers: SentenceDraft = SentenceDraft(intensity = 2, positiveness = 1),
     ) = FakeCompleteSnapshotStore().also { it.save(momentId, owner, CompleteSnapshot.from(answers)) }
 
     private fun detailViewModel(
@@ -771,7 +770,7 @@ class PebbleDetailViewModelTest {
         runTest {
             val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail(pebble = null)))
 
-            val empty = detailViewModel(service, draftSnapshots("moment-1", answers = PebbleAnswers()))
+            val empty = detailViewModel(service, draftSnapshots("moment-1", answers = SentenceDraft()))
             empty.start("moment-1")
             advanceUntilIdle()
             assertFalse((empty.uiState.value as PebbleDetailUiState.Content).hasDraft)
@@ -804,7 +803,7 @@ class PebbleDetailViewModelTest {
             assertFalse((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
 
             // ✕ from Complete keeps the answers; the page comes back to the foreground.
-            snapshots.save("moment-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_MEDIUM)))
+            snapshots.save("moment-1", "user-1", CompleteSnapshot.from(SentenceDraft(intensity = 2, positiveness = 1)))
             vm.onResumed()
             advanceUntilIdle()
             assertTrue((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
@@ -826,7 +825,7 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
             assertFalse((vm.uiState.value as PebbleDetailUiState.Content).hasDraft)
 
-            snapshots.save("moment-1", "user-1", CompleteSnapshot.from(PebbleAnswers(valence = Valence.HIGHLIGHT_MEDIUM)))
+            snapshots.save("moment-1", "user-1", CompleteSnapshot.from(SentenceDraft(intensity = 2, positiveness = 1)))
             service.failNext = IOException("offline")
             vm.onResumed()
 
