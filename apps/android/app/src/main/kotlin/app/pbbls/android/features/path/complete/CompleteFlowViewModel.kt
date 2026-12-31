@@ -44,6 +44,8 @@ import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.choosing.settleRatio
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
+import app.pbbls.android.features.path.people.PeopleAnswer
+import app.pbbls.android.features.path.people.PeopleWriter
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -161,6 +163,8 @@ class CompleteFlowViewModel
         val hapticsOn: Boolean get() = haptics.isOn
 
         private val model = CompleteFlowModel(haptic = { effectsOut.emit(CompleteFlowEffect.Haptic(it)) })
+
+        private val peopleWriter = PeopleWriter(writes, refs, peopleWrites)
 
         private val _uiState = MutableStateFlow(CompleteFlowUiState())
         val uiState: StateFlow<CompleteFlowUiState> = _uiState.asStateFlow()
@@ -716,16 +720,15 @@ class CompleteFlowViewModel
             momentPeople = start
             val refused = draftPeople - chosen.toSet()
             val people = changedPeople(start, chosen, fresh - refused)
-            if (peopleWrites.unsure(id).isNotEmpty() || people.toSet() != fresh.toSet()) {
-                runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
-                    onPeopleFailed(id, touchedPeople(start, chosen) + refused, it)
-                    return false
-                }
+            val touched = touchedPeople(start, chosen) + refused
+            val answer = peopleWriter.write(id, fresh, people, touched)
+            if (answer is PeopleAnswer.Failed) {
+                onPeopleFailed(answer, touched)
+                return false
             }
             unsurePeople = emptySet()
             inheritedPeople = emptySet()
             draftPeople = emptySet()
-            peopleWrites.answered(id)
             momentPeople = people
             model.settleSouls(people)
             // They are the moment's now: a draft that still held them would add them again after they are taken off.
@@ -733,25 +736,18 @@ class CompleteFlowViewModel
             return true
         }
 
-        private suspend fun onPeopleFailed(
-            id: String,
+        private fun onPeopleFailed(
+            answer: PeopleAnswer.Failed,
             touched: Set<String>,
-            failure: Throwable,
         ) {
-            Log.e(TAG, "set_moment_souls failed", failure)
-            val error = failure.toDataError()
-            if (!error.storedNothing()) {
-                unsurePeople = unsurePeople + touched
-                peopleWrites.lost(id, touched)
-                peopleWrites.pageIsStale(id)
-            }
+            if (answer.isLost) unsurePeople = unsurePeople + touched
             // The server refused the whole set over someone who no longer exists: without them, the next try passes.
-            if (error == DataError.Conflict("soul_not_owned") && refs.refreshSouls()) {
+            answer.souls?.let { souls ->
                 // The moment's own people stay: a list without them proves nothing.
-                val known = refs.souls.map { it.id }.toSet() + momentPeople.orEmpty()
+                val known = souls + momentPeople.orEmpty()
                 model.settleSouls(model.answers.soulIds.filter { it in known })
             }
-            model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
+            model.fail(momentWriteKnownErrorRes(answer.error) ?: R.string.complete_partial_failure)
             flushNow()
         }
 
