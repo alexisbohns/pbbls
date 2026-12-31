@@ -1219,8 +1219,9 @@ class CaptureFlowViewModelTest {
             assertNull(h.viewModel.uiState.value.snap)
         }
 
+    /** The photo's id is the same for every attempt, a restored one included; only the answer ends the draft. */
     @Test
-    fun `a save takes the photo reference out of saved state, and a failure puts it back`() =
+    fun `the photo's reference stays in saved state through a save, and goes once it is kept`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
@@ -1228,17 +1229,18 @@ class CaptureFlowViewModelTest {
             settle()
             val id = handle.get<String>("capture-snap-id")
             assertTrue(id != null)
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.save(thenComplete = false)
-            // Synchronously, before the write is answered: a kill now must not restore it.
-            assertNull(handle.get<String>("capture-snap-id"))
+            runCurrent()
+            assertEquals(id, handle.get<String>("capture-snap-id"))
+            gate.complete(Unit)
             advanceUntilIdle()
             settle()
             assertEquals(id, handle.get<String>("capture-snap-id"))
-            // The retry works, and the files stay the moment's.
             h.viewModel.save(thenComplete = false)
-            assertNull(handle.get<String>("capture-snap-id"))
             advanceUntilIdle()
             settle()
             assertNull(handle.get<String>("capture-snap-id"))
@@ -1520,7 +1522,7 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
-    fun `a kill during the save does not bring its voice back, and a refused save keeps it`() =
+    fun `the voice's reference stays in saved state through a save, and a refused save keeps it`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
@@ -1531,7 +1533,7 @@ class CaptureFlowViewModelTest {
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.save(thenComplete = false)
             runCurrent()
-            assertNull(handle.get<String>("capture-voice-id"))
+            assertEquals(voice.id, handle.get<String>("capture-voice-id"))
 
             gate.complete(Unit)
             advanceUntilIdle()
@@ -1796,7 +1798,7 @@ class CaptureFlowViewModelTest {
             assertTrue(handle.contains("capture-unanswered"))
 
             // What the system keeps is the state's own bundle, not the live object.
-            val again = Harness(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }), server)
+            val again = Harness(bundleOf(handle), server)
             again.viewModel.machine().setName("Swim at dawn")
             again.viewModel.save(thenComplete = false)
             advanceUntilIdle()
@@ -1825,9 +1827,8 @@ class CaptureFlowViewModelTest {
             assertFalse(handle.contains("capture-unanswered"))
         }
 
-    /** As the photo's reference: a draft restored from the middle of a save has lost its photo, and would take it off the moment. */
     @Test
-    fun `the unanswered save leaves saved state while a save runs, and with the draft`() =
+    fun `the unanswered save stays in saved state while a retry runs, and leaves with the draft`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle, server)
@@ -1837,31 +1838,166 @@ class CaptureFlowViewModelTest {
             server.faults += Fault.NeverArrived
             h.viewModel.save(thenComplete = false)
             runCurrent()
-            assertFalse(handle.contains("capture-unanswered"))
-            assertNull(handle.get<String>("capture-snap-id"))
+            assertTrue(handle.contains("capture-unanswered"))
+            assertTrue(handle.get<String>("capture-snap-id") != null)
             gate.complete(Unit)
             advanceUntilIdle()
             settle()
             assertTrue(handle.contains("capture-unanswered"))
-            assertTrue(handle.get<String>("capture-snap-id") != null)
 
             h.viewModel.onDiscard()
             advanceUntilIdle()
             assertFalse(handle.contains("capture-unanswered"))
         }
 
+    /** What the system holds once the app has stopped: a copy, which no later answer changes. */
+    private fun bundleOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+
+    /** Keep is pressed and the app stops before the answer; the save lands, and the process is killed. */
+    private fun TestScope.killedMidSave(
+        handle: SavedStateHandle,
+        h: Harness,
+        fault: Fault? = null,
+    ): Harness {
+        val gate = CompletableDeferred<Unit>()
+        server.gate = gate
+        server.faults += fault
+        h.viewModel.save(thenComplete = false)
+        runCurrent()
+        val stopped = bundleOf(handle)
+        gate.complete(Unit)
+        server.gate = null
+        advanceUntilIdle()
+        settle()
+        return Harness(stopped, server).also { settle() }
+    }
+
+    @Test
+    fun `a draft restored from the middle of its first save finds its moment, with a photo or a voice`() =
+        runTest {
+            for (withPhoto in listOf(true, false)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                if (withPhoto) pickAndCrop(h.viewModel) else recordAndKeep(h)
+                settle()
+                h.viewModel.machine().setName("Swim")
+                val again = killedMidSave(handle, h)
+                val sent = server.moments.single()
+
+                again.viewModel.machine().setName("Swim at dawn")
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                val kept = server.moments.single()
+                assertEquals("Swim at dawn", kept.name)
+                assertEquals(sent.snaps, kept.snaps)
+                assertEquals(sent.voice, kept.voice)
+                assertTrue(kept.snaps.isNotEmpty() || kept.voice != null)
+            }
+        }
+
+    @Test
+    fun `a photo replaced after the restore still ends on the one moment`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            pickAndCrop(h.viewModel)
+            settle()
+            h.viewModel.machine().setName("Swim")
+            val again = killedMidSave(handle, h)
+            val first =
+                server.moments
+                    .single()
+                    .snaps
+                    .single()
+                    .id
+
+            pickAndCrop(again.viewModel)
+            settle()
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            val now =
+                server.moments
+                    .single()
+                    .snaps
+                    .single()
+                    .id
+            assertTrue(now != first)
+            assertEquals(now, again.snapRepo.uploaded.single())
+            assertTrue("the moment used it when it was replaced", again.snapRepo.deletedSnapIds.isEmpty())
+        }
+
+    @Test
+    fun `a first save that never arrived keeps its photo across the restore`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            pickAndCrop(h.viewModel)
+            settle()
+            h.viewModel.machine().setName("Swim")
+            val again = killedMidSave(handle, h, Fault.NeverArrived)
+            assertTrue(server.moments.isEmpty())
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(
+                h.snapRepo.uploaded,
+                server.moments
+                    .single()
+                    .snaps
+                    .map { it.id },
+            )
+        }
+
+    @Test
+    fun `a retry killed mid-way ends on the one moment, photo and voice changed or not`() =
+        runTest {
+            for (changed in listOf(false, true)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                loseTheAnswer(h)
+                if (changed) {
+                    h.viewModel.onRemovePhoto()
+                    h.voiceForm.openListening()
+                    h.voiceForm.askToRemove()
+                    h.voiceForm.confirmQuestion()
+                    settle()
+                }
+                h.viewModel.machine().setName("Swim at noon")
+                val again = killedMidSave(handle, h)
+
+                again.viewModel.machine().setName("Swim at dawn")
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                val kept = server.moments.single()
+                assertEquals("Swim at dawn", kept.name)
+                assertEquals("$changed", changed, kept.snaps.isEmpty())
+                assertEquals("$changed", changed, kept.voice == null)
+            }
+        }
+
+    /** The second tap never leaves the form: [app.pbbls.android.core.data.KeepOnce] would share its answer, and it would land twice here. */
     @Test
     fun twoTapsSendOneSave() =
         runTest {
             val h = Harness(server = server)
+            val effects = recordEffects(h.viewModel.effects)
+            val gate = CompletableDeferred<Unit>()
+            server.gate = gate
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim")
             h.viewModel.save(thenComplete = false)
+            runCurrent()
             h.viewModel.save(thenComplete = false)
+            runCurrent()
+            gate.complete(Unit)
             advanceUntilIdle()
             h.viewModel.save(thenComplete = false)
             advanceUntilIdle()
             assertEquals(1, server.saves.size)
+            assertEquals(1, effects.values.count { it == CaptureFlowEffect.Saved })
+            assertEquals(1, h.achievements.fireCheckCount)
+            effects.stop()
         }
 
     /** Whether the photo is used is read over the network, which may be why someone gives up: it must not hold the screen. */

@@ -215,23 +215,20 @@ class CaptureFlowViewModel
                     ),
             )
 
-        /** From a save's start to its answer: the draft's photo reference is out of saved state meanwhile. */
-        private var isCommitting = false
-
-        /** What the last save without an answer sent, as [keep] remembers it. */
-        private var unanswered: UnansweredSave? =
+        /** What an earlier process sent and never saw answered. */
+        private val restoredUnanswered: UnansweredSave? =
             savedState.get<String>(KEY_UNANSWERED)?.let { saved ->
                 runCatchingCancellable { Json.decodeFromString<UnansweredSave>(saved) }
                     .onFailure { Log.e(TAG, "the unanswered save could not be restored", it) }
                     .getOrNull()
             }
 
-        /** This flow's one moment, saved once whatever the network does. */
-        private val keep =
-            KeepOnce(writes, reads, unanswered) {
-                unanswered = it
-                if (!isCommitting) keepUnanswered()
-            }
+        /**
+         * This flow's one moment, saved once whatever the network does. Its memory goes to saved state as it changes,
+         * a save's start included: the system copies that state when the app stops, and an answer that comes later is
+         * not in the copy.
+         */
+        private val keep = KeepOnce(writes, reads, restoredUnanswered, ::keepUnanswered)
 
         /** Form-scoped (M42 D6), held by the ViewModel so a rotation mid-upload keeps the upload. */
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
@@ -332,11 +329,7 @@ class CaptureFlowViewModel
                     lastSnapId = id
                     // Only a photo already in Storage is worth keeping across a kill (iOS `savedSnap`):
                     // a pick still uploading is picked again after a restore.
-                    if (persistsDraft &&
-                        !isCommitting
-                    ) {
-                        savedState[KEY_SNAP_ID] = ((snap as? FormSnap.Pending)?.snap?.takeIf { it.state == UPLOADED })?.id
-                    }
+                    if (persistsDraft) keepSnap(snap)
                     _uiState.update { it.copy(snap = snap, snapBlockedMessageRes = blockedBySnap()) }
                 }
             }
@@ -346,19 +339,22 @@ class CaptureFlowViewModel
                     // As for the photo: the screen keeps what it showed through the exit animation.
                     if (model.state.value.isSaved) return@collect
                     model.hasVoice = voice != null
-                    if (persistsDraft && !isCommitting) keepVoice(voice)
+                    if (persistsDraft) keepVoice(voice)
                     _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
                 }
             }
         }
 
-        private fun keepUnanswered() {
-            val save = unanswered
+        private fun keepUnanswered(save: UnansweredSave?) {
             if (persistsDraft && save != null) {
                 savedState[KEY_UNANSWERED] = Json.encodeToString(save)
             } else {
                 savedState.remove<String>(KEY_UNANSWERED)
             }
+        }
+
+        private fun keepSnap(snap: FormSnap?) {
+            savedState[KEY_SNAP_ID] = (snap as? FormSnap.Pending)?.snap?.takeIf { it.state == UPLOADED }?.id
         }
 
         /** Like the photo, only a voice already in Storage outlives the process: an upload it cuts is recorded again. */
@@ -613,16 +609,13 @@ class CaptureFlowViewModel
             val snap = snaps.pendingSnapForPayload()?.let { PebbleSnapPayload(it.id, it.storagePrefix(id), 0) }
             val voice = voiceForm.payload
             model.beginSave(thenComplete)
-            // Before the write: a kill after the server accepted it must not restore the saved moment's photo or voice
-            // as a pending upload. The unanswered save goes with them: a draft restored without its photo would find the
-            // moment by it, and take the photo off. With neither to lose, it stays and still finds the moment.
             snaps.beginCommit()
             voiceForm.beginCommit()
-            isCommitting = true
-            val keptSnapId = savedState.get<String>(KEY_SNAP_ID)
-            savedState.remove<String>(KEY_SNAP_ID)
-            keepVoice(null)
-            if (snap != null || voice != null) savedState.remove<String>(KEY_UNANSWERED)
+            // The photo and the voice stay in saved state until the answer, under the ids the save sends: a draft
+            // restored without them would find the moment by [keep]'s memory and take them off. Written here because
+            // the collectors above may still be a beat behind an upload that just landed.
+            keepSnap(snaps.formSnap)
+            keepVoice(voiceForm.voice.value)
             // ATOMIC: a screen gone before this starts must not leave the photo and the voice locked in a save.
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {
                 // Popping the entry must not abort a write the server may have accepted (#852).
@@ -658,10 +651,6 @@ class CaptureFlowViewModel
                             Log.e(TAG, "save_moment failed", it)
                             // Files stay for the retry; discarding is the cleanup (A-3). The form is open again.
                             snaps.abortCommit()
-                            isCommitting = false
-                            if (persistsDraft && keptSnapId != null) savedState[KEY_SNAP_ID] = keptSnapId
-                            if (persistsDraft) keepVoice(voiceForm.voice.value)
-                            keepUnanswered()
                             voiceForm.abortCommit(error)
                             model.fail(momentKeepErrorRes(it))
                         },

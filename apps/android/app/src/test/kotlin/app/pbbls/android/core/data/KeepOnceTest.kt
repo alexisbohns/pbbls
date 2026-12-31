@@ -290,9 +290,10 @@ class KeepOnceTest {
         runTest {
             server.faults += Fault.Refused("media_quota_exceeded")
             assertTrue(failure(payload(snap = "p-1")).isRefusal())
+            assertNull("announced, then refused", remembered.last())
             keep.save(payload(snap = "p-1"))
             assertTrue(server.lookups.isEmpty())
-            assertTrue(remembered.filterNotNull().isEmpty())
+            assertNull(remembered.last())
         }
 
     // ---- The id is taken ----
@@ -453,6 +454,72 @@ class KeepOnceTest {
             val again = keeper(unanswered = remembered.last())
             assertEquals("moment-1", again.save(payload("Swim at dawn", snap = "p-1")))
             assertEquals(1, server.moments.size)
+        }
+
+    /** A kill before the answer must leave the memory behind; a name alone is left out on purpose (see [KeepOnce]). */
+    @Test
+    fun aSaveWithAPhotoOrAVoiceIsRememberedBeforeItIsSent() =
+        runTest {
+            for ((payload, told) in listOf(payload(snap = "p-1") to true, payload(voice = "v-1") to true, payload("Bare") to false)) {
+                remembered.clear()
+                val gate = CompletableDeferred<Unit>()
+                server.gate = gate
+                val save = async { keep.save(payload) }
+                runCurrent()
+                assertEquals("$payload", told, remembered.singleOrNull() != null)
+                gate.complete(Unit)
+                save.await()
+                assertNull(remembered.lastOrNull())
+            }
+        }
+
+    /** A retry never forgets the first save before its own outcome is known. */
+    @Test
+    fun aRetryUnderWayKeepsTheMemory() =
+        runTest {
+            for (landed in listOf(true, false)) {
+                server.faults += if (landed) Fault.LostAnswer else Fault.NeverArrived
+                failure(payload("Bare $landed"))
+                val gate = CompletableDeferred<Unit>()
+                server.gate = gate
+                val retry = async { keep.save(payload("Bare $landed")) }
+                runCurrent()
+                assertEquals("Bare $landed", remembered.last()?.name)
+                gate.complete(Unit)
+                retry.await()
+                server.gate = null
+                assertNull(remembered.last())
+            }
+        }
+
+    /** The second save took the photo off or renamed the moment: once found, only its id leads there. */
+    @Test
+    fun aMomentFoundIsKnownByItsIdAfterAProcessDeath() =
+        runTest {
+            for (first in listOf(payload(snap = "p-1"), payload(voice = "v-1"), payload("Bare"))) {
+                server.moments.clear()
+                val keep = keeper()
+                server.faults += listOf(Fault.LostAnswer, Fault.LostAnswer)
+                failure(first, keep)
+                failure(payload("Swim at noon"), keep)
+                val again = keeper(unanswered = remembered.last())
+                server.lookups.clear()
+                again.save(payload("Swim at dawn"))
+                assertEquals("Swim at dawn", server.moments.single().name)
+                assertTrue(server.lookups.isEmpty())
+            }
+        }
+
+    /** What it holds is unknown to the new process, so the form says all of it. */
+    @Test
+    fun aMomentKnownByItsIdAloneIsToldItsPhotoAndVoice() =
+        runTest {
+            lose(payload(snap = "p-1", voice = "v-1"))
+            lose(payload(snap = "p-1", voice = "v-1"))
+            keeper(unanswered = remembered.last()).save(payload())
+            val kept = server.moments.single()
+            assertTrue(kept.snaps.isEmpty())
+            assertNull(kept.voice)
         }
 
     /** A payload that carries an id is the same moment however often it is sent. */
