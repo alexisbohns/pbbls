@@ -178,7 +178,7 @@ class SupabaseService
                     this.password = password
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "signIn failed", e)
+                logFailure(TAG, "signIn failed", e)
                 throw e
             }
         }
@@ -201,7 +201,7 @@ class SupabaseService
                     this.data = consentMetadata(signupInstant(Instant.now()))
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "signUp failed", e)
+                logFailure(TAG, "signUp failed", e)
                 throw e
             }
         }
@@ -218,7 +218,7 @@ class SupabaseService
             try {
                 client.auth.signInWith(Google)
             } catch (e: Exception) {
-                Log.e(TAG, "signInWithGoogle failed", e)
+                logFailure(TAG, "signInWithGoogle failed", e)
                 throw e
             }
         }
@@ -248,7 +248,7 @@ class SupabaseService
                     queryParams["prompt"] = "select_account"
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "reauthenticateWithGoogle failed", e)
+                logFailure(TAG, "reauthenticateWithGoogle failed", e)
                 throw e
             }
             val returned =
@@ -273,7 +273,7 @@ class SupabaseService
             try {
                 client.auth.signOut(if (everywhere) SignOutScope.GLOBAL else SignOutScope.LOCAL)
             } catch (e: Exception) {
-                Log.e(TAG, "signOut failed (everywhere=$everywhere)", e)
+                logFailure(TAG, "signOut failed (everywhere=$everywhere)", e)
                 if (everywhere) throw e
             }
         }
@@ -311,7 +311,7 @@ class SupabaseService
                         filter { eq("user_id", userId) }
                     }
             } catch (e: Exception) {
-                Log.e(TAG, "patchDisplayName failed", e)
+                logFailure(TAG, "patchDisplayName failed", e)
             }
         }
 

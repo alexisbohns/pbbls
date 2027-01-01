@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.pbbls.android.core.common.UuidHash
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.objects.ObjectMaterials
 import app.pbbls.android.core.designsystem.objects.WaxPalette
 import app.pbbls.android.core.model.GlyphStroke
@@ -149,7 +150,7 @@ private fun pressedLines(
     val lines =
         strokes.orEmpty().mapNotNull { stroke ->
             runCatchingCancellable { PathParser().parsePathString(stroke.d).toPath() }
-                .onFailure { Log.w(TAG, "A domain glyph stroke would not parse; its seal skips it", it) }
+                .onFailure { logFailure(TAG, "A domain glyph stroke would not parse; its seal skips it", it, Log.WARN) }
                 .getOrNull()
                 ?.let { PressedLine(it, stroke.width.toFloat()) }
         }

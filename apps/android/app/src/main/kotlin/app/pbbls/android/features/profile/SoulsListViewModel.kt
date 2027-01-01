@@ -13,6 +13,7 @@ import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.SoulWithGlyph
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -148,7 +149,7 @@ class SoulsListViewModel
                         isLoaded = true
                     },
                     onFailure = {
-                        Log.e(TAG, "souls fetch failed", it)
+                        logFailure(TAG, "souls fetch failed", it)
                         // A failed refresh keeps the grid that is already up.
                         if (!isLoaded) hasFailed = true
                     },
@@ -239,7 +240,7 @@ class SoulsListViewModel
                     }.fold(
                         onSuccess = { reload() },
                         onFailure = {
-                            Log.e(TAG, "delete soul failed", it)
+                            logFailure(TAG, "delete soul failed", it)
                             _covers.update { covers -> covers.copy(didDeleteFail = true) }
                         },
                     )

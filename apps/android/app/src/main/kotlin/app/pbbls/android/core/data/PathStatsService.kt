@@ -1,6 +1,5 @@
 package app.pbbls.android.core.data
 
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -163,11 +162,11 @@ class PathStatsService
                             karma = it.totalKarma
                             pebbles = it.pebblesCount
                         },
-                        onFailure = { Log.e(TAG, "karma fetch failed", it) },
+                        onFailure = { logFailure(TAG, "karma fetch failed", it) },
                     )
                     rippleDeferred.await().fold(
                         onSuccess = { ripple = it },
-                        onFailure = { Log.e(TAG, "ripple fetch failed", it) },
+                        onFailure = { logFailure(TAG, "ripple fetch failed", it) },
                     )
                     engagementDeferred.await().fold(
                         onSuccess = { rows ->
@@ -178,7 +177,7 @@ class PathStatsService
                                 glyphsOwned = it.glyphsOwned
                             }
                         },
-                        onFailure = { Log.e(TAG, "engagement fetch failed", it) },
+                        onFailure = { logFailure(TAG, "engagement fetch failed", it) },
                     )
                 }
             } finally {

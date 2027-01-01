@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -11,6 +10,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SoulsServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.SystemGlyph
@@ -184,7 +184,7 @@ class SoulFormViewModel
                                 )
                         },
                         onFailure = {
-                            Log.e(TAG, "soul load failed", it)
+                            logFailure(TAG, "soul load failed", it)
                             if (startedFor != id) return@fold
                             _uiState.value =
                                 SoulFormUiState(soulId = id, loadErrorRes = R.string.soul_form_load_error)
@@ -220,7 +220,7 @@ class SoulFormViewModel
                             }
                         },
                         // The dashed placeholder still works as a tap target.
-                        onFailure = { Log.e(TAG, "default glyph fetch failed", it) },
+                        onFailure = { logFailure(TAG, "default glyph fetch failed", it) },
                     )
             }
         }
@@ -281,7 +281,7 @@ class SoulFormViewModel
                     effectsOut.emit(SoulFormEffect.Saved)
                 },
                 onFailure = {
-                    Log.e(TAG, "soul save failed", it)
+                    logFailure(TAG, "soul save failed", it)
                     _uiState.update { current -> current.copy(isSaving = false, didSaveFail = true) }
                 },
             )

@@ -120,10 +120,10 @@ class PathWrapService
             return try {
                 map(body)
             } catch (e: SerializationException) {
-                Log.w(TAG, "kept wrap $page no longer decodes, read as a miss", e)
+                logFailure(TAG, "kept wrap $page no longer decodes, read as a miss", e, Log.WARN)
                 null
             } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "kept wrap $page no longer decodes, read as a miss", e)
+                logFailure(TAG, "kept wrap $page no longer decodes, read as a miss", e, Log.WARN)
                 null
             }
         }

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.SnapAspectCache
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.SpineLayoutTokens
 import coil3.compose.AsyncImage
@@ -100,7 +101,7 @@ internal fun MilestoneSnap(
         if (url == null && urls != null) {
             url =
                 runCatchingCancellable { urls.signedUrls(prefix).thumb }
-                    .onFailure { Log.e(TAG, "snap sign failed for $prefix", it) }
+                    .onFailure { logFailure(TAG, "snap sign failed", it) }
                     .getOrNull()
         }
     }
@@ -135,7 +136,7 @@ internal fun MilestoneSnap(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(box.windowWidth.dp, box.windowHeight.dp),
-                        onError = { Log.w(TAG, "milestone photo failed for $prefix", it.result.throwable) },
+                        onError = { logFailure(TAG, "milestone photo failed", it.result.throwable, Log.WARN) },
                     )
                 }
             }

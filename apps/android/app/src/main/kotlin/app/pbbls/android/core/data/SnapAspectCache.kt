@@ -84,10 +84,10 @@ class SnapAspectCache
                             if (width > 0 && height > 0) width.toFloat() / height else null
                         }
                     }
-                }.onFailure { Log.w(TAG, "snap ratio probe failed for $storagePrefix", it) }
+                }.onFailure { logFailure(TAG, "snap ratio probe failed", it, Log.WARN) }
                     .getOrNull()
             if (ratio == null) {
-                Log.w(TAG, "snap ratio unknown for $storagePrefix; card stays square this session")
+                Log.w(TAG, "snap ratio unknown; card stays square this session")
                 failed += storagePrefix
             } else {
                 ratios[storagePrefix] = ratio

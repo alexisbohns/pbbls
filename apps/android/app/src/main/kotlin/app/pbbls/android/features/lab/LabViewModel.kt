@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LogsServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Log
 import app.pbbls.android.core.model.ReactionToggle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import android.util.Log as AndroidLog
 
 private const val TAG = "lab"
 
@@ -166,7 +166,7 @@ class LabViewModel
             block: suspend () -> T,
         ): T? =
             runCatchingCancellable { block() }
-                .onFailure { AndroidLog.e(TAG, "$label feed failed", it) }
+                .onFailure { logFailure(TAG, "$label feed failed", it) }
                 .getOrNull()
 
         private fun publish() {
@@ -195,7 +195,7 @@ class LabViewModel
                     runCatchingCancellable {
                         if (wasReacted) logsService.unreact(log.id) else logsService.react(log.id)
                     }.onFailure {
-                        AndroidLog.e(TAG, "reaction toggle failed", it)
+                        logFailure(TAG, "reaction toggle failed", it)
                         // A reload replaced the data this optimised over, so the
                         // +1 it would undo is not in there any more.
                         if (generation != optimisedOver) return@onFailure

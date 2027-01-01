@@ -12,6 +12,7 @@ import app.pbbls.android.core.data.AchievementMomentCard
 import app.pbbls.android.core.data.AchievementNotificationService
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.DataError
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.achievements.AchievementsPage
 import app.pbbls.android.core.model.achievements.CeremonyPull
@@ -245,10 +246,10 @@ class AchievementsViewModel
                         },
                         onFailure = { e ->
                             if (e.toDataError() == DataError.Conflict(NOT_READY)) {
-                                Log.w(TAG, "pull_ceremony($name) is not ready", e)
+                                logFailure(TAG, "pull_ceremony($name) is not ready", e, Log.WARN)
                                 PullOutcome.NotReady
                             } else {
-                                Log.e(TAG, "pull_ceremony($name) failed", e)
+                                logFailure(TAG, "pull_ceremony($name) failed", e)
                                 PullOutcome.Failed
                             }
                         },
@@ -301,7 +302,7 @@ class AchievementsViewModel
                     val zone = zone()
                     if (shown() == null && readShown == 0) {
                         runCatchingCancellable { achievements.cachedPage(zone) }
-                            .onFailure { Log.w(TAG, "the device's copy could not be read", it) }
+                            .onFailure { logFailure(TAG, "the device's copy could not be read", it, Log.WARN) }
                             .getOrNull()
                             ?.let { kept -> if (shown() == null && readShown == 0) show(kept) }
                     }
@@ -330,7 +331,7 @@ class AchievementsViewModel
                     true
                 },
                 onFailure = {
-                    Log.e(TAG, "get_achievements failed; keeping what is shown", it)
+                    logFailure(TAG, "get_achievements failed; keeping what is shown", it)
                     if (shown() == null) _uiState.value = AchievementsUiState.Error(R.string.achievements_error_body)
                     false
                 },

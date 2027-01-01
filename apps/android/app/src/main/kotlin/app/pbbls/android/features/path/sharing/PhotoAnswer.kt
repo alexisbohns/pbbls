@@ -1,9 +1,9 @@
 package app.pbbls.android.features.path.sharing
 
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.ProfileServicing
+import app.pbbls.android.core.data.logFailure
 
 private const val TAG = "sharing-photo"
 
@@ -48,12 +48,12 @@ data class PhotoAnswer(
 /** Never throws: a failed read is [PhotoAnswer.Usual.Failed]. */
 internal suspend fun ProfileServicing.readUsualPhotoAnswer(): PhotoAnswer.Usual =
     runCatchingCancellable { usualPhotoAnswer() }
-        .onFailure { Log.e(TAG, "usual photo answer read failed", it) }
+        .onFailure { logFailure(TAG, "usual photo answer read failed", it) }
         .fold({ PhotoAnswer.Usual.Known(it) }, { PhotoAnswer.Usual.Failed })
 
 /** Best effort: when it fails, the question is simply asked again next time. */
 internal suspend fun ProfileServicing.remember(answer: PhotoAnswer) {
     val first = answer.toRemember ?: return
     runCatchingCancellable { setUsualPhotoAnswer(first) }
-        .onFailure { Log.e(TAG, "usual photo answer write failed", it) }
+        .onFailure { logFailure(TAG, "usual photo answer write failed", it) }
 }

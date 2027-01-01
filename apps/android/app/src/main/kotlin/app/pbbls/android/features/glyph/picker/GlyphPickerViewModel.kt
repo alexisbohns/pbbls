@@ -1,6 +1,5 @@
 package app.pbbls.android.features.glyph.picker
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -11,6 +10,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.GlyphMarketServicing
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.PathStatsServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.BuyGlyphResult
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphGridItem
@@ -165,7 +165,7 @@ class GlyphPickerViewModel
                     }.fold(
                         onSuccess = { itemsByTab[target] = it },
                         onFailure = {
-                            Log.e(TAG, "glyph picker tab load failed: $target", it)
+                            logFailure(TAG, "glyph picker tab load failed: $target", it)
                             // A stale cache keeps rendering; only an empty tab
                             // becomes the error state.
                             if (itemsByTab[target].isNullOrEmpty()) hasFailed = true

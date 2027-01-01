@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LogsServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Log
 import app.pbbls.android.core.model.ReactionToggle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -127,7 +128,7 @@ class LogListViewModel
                             _uiState.value = LogListUiState.Content(mode = mode, logs = logs, reactedIds = reactions)
                         },
                         onFailure = {
-                            AndroidLog.e(TAG, "list fetch failed", it)
+                            logFailure(TAG, "list fetch failed", it)
                             _uiState.value = LogListUiState.Error(R.string.lab_list_load_error)
                         },
                     )
@@ -146,7 +147,7 @@ class LogListViewModel
                     runCatchingCancellable {
                         if (wasReacted) logsService.unreact(log.id) else logsService.react(log.id)
                     }.onFailure {
-                        AndroidLog.e(TAG, "reaction toggle failed", it)
+                        logFailure(TAG, "reaction toggle failed", it)
                         val shown = _uiState.value as? LogListUiState.Content ?: return@onFailure
                         val reverted =
                             ReactionToggle.revert(

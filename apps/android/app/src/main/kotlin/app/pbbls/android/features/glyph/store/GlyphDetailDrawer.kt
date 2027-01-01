@@ -1,6 +1,5 @@
 package app.pbbls.android.features.glyph.store
 
-import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
 import app.pbbls.android.core.data.GlyphMarketServicing
 import app.pbbls.android.core.data.glyphMarketErrorMessage
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
@@ -177,7 +177,7 @@ internal fun GlyphSwapPanel(
                         onRecorded(result)
                     },
                     onError = { e ->
-                        Log.e(TAG, "glyph swap failed", e)
+                        logFailure(TAG, "glyph swap failed", e)
                         errorRes = glyphMarketErrorMessage(e.toDataError())
                     },
                 )

@@ -1,7 +1,6 @@
 package app.pbbls.android.core.data
 
 import android.content.Context
-import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -63,12 +62,12 @@ class SettingsLinksService internal constructor(
     override suspend fun current(): List<SettingsLink> {
         val kept =
             runCatchingCancellable { store.data.first()[PAYLOAD] }
-                .onFailure { Log.e(TAG, "kept settings links unreadable", it) }
+                .onFailure { logFailure(TAG, "kept settings links unreadable", it) }
                 .getOrNull()
         val links =
             kept?.let { payload ->
                 runCatchingCancellable { decodeSettingsLinks(payload) }
-                    .onFailure { Log.e(TAG, "kept settings links undecodable", it) }
+                    .onFailure { logFailure(TAG, "kept settings links undecodable", it) }
                     .getOrNull()
             }
         return links ?: builtInLinks()
@@ -87,14 +86,14 @@ class SettingsLinksService internal constructor(
             // Kept only if this build can read it, so a bad payload never replaces a good one.
             decodeSettingsLinks(body)
             store.edit { it[PAYLOAD] = body }
-        }.onFailure { Log.e(TAG, "settings links refresh failed", it) }
+        }.onFailure { logFailure(TAG, "settings links refresh failed", it) }
         return current()
     }
 
     private suspend fun builtInLinks(): List<SettingsLink> =
         withContext(io) {
             runCatchingCancellable { decodeSettingsLinks(builtIn()) }
-                .onFailure { Log.e(TAG, "built-in settings links missing or unreadable", it) }
+                .onFailure { logFailure(TAG, "built-in settings links missing or unreadable", it) }
                 .getOrDefault(emptyList())
         }
 

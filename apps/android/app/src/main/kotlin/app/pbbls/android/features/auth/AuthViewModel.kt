@@ -1,12 +1,12 @@
 package app.pbbls.android.features.auth
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.AuthMode
 import app.pbbls.android.core.ui.authErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -201,7 +201,7 @@ class AuthViewModel
         ) {
             runCatchingCancellable { block() }
                 .onFailure {
-                    Log.e(TAG, "$label failed", it)
+                    logFailure(TAG, "$label failed", it)
                     _uiState.update { state -> state.copy(authErrorRes = authErrorMessage(it)) }
                 }
             // On success the session lands through the auth-status collector and

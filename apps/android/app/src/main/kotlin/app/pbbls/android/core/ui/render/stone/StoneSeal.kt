@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.PebbleGlyph
@@ -483,7 +484,7 @@ internal fun sealBoxGlyphLines(
             try {
                 PathParser().parsePathString(stroke.d).toPath()
             } catch (e: IllegalArgumentException) {
-                Log.w("objects", "A glyph stroke would not parse; the ink stamp skips it", e)
+                logFailure("objects", "A glyph stroke would not parse; the ink stamp skips it", e, Log.WARN)
                 return@mapNotNull null
             }
         SealGlyphLine(parsed.transformed(place), weightScale = 1f)

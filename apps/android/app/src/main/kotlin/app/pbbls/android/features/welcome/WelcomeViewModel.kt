@@ -1,11 +1,11 @@
 package app.pbbls.android.features.welcome
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.ui.authErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +63,7 @@ class WelcomeViewModel
             viewModelScope.launch {
                 runCatchingCancellable { supabase.signInWithGoogle() }
                     .onFailure {
-                        Log.e(TAG, "google sign-in failed", it)
+                        logFailure(TAG, "google sign-in failed", it)
                         _uiState.update { state -> state.copy(authErrorRes = authErrorMessage(it)) }
                     }
                 // A success unmounts this screen through the auth gate, so this

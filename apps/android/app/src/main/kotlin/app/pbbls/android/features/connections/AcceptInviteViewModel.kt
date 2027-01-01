@@ -1,6 +1,5 @@
 package app.pbbls.android.features.connections
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +8,7 @@ import app.pbbls.android.core.data.AcceptInviteResult
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.InvitePreview
 import app.pbbls.android.core.data.connectionsErrorMessage
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -104,7 +104,7 @@ class AcceptInviteViewModel
                             // layer renders the dark copy.
                             onSuccess = { _uiState.value = AcceptInviteUiState.Ready(it) },
                             onFailure = {
-                                Log.e(TAG, "invite preview failed", it)
+                                logFailure(TAG, "invite preview failed", it)
                                 _uiState.value =
                                     AcceptInviteUiState.Error(connectionsErrorMessage(it.toDataError()))
                             },
@@ -134,7 +134,7 @@ class AcceptInviteViewModel
                         .fold(
                             onSuccess = { _uiState.value = AcceptInviteUiState.Accepted(it) },
                             onFailure = {
-                                Log.e(TAG, "invite accept failed", it)
+                                logFailure(TAG, "invite accept failed", it)
                                 val res = connectionsErrorMessage(it.toDataError())
                                 _uiState.value = current.copy(isAccepting = false, acceptErrorRes = res)
                             },

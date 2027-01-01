@@ -81,7 +81,7 @@ class WrapDiskCache(
             try {
                 if (file.isFile) file.readText() else null
             } catch (e: IOException) {
-                Log.w(TAG, "unreadable wrap $page, read as a miss", e)
+                logFailure(TAG, "unreadable wrap $page, read as a miss", e, Log.WARN)
                 null
             }
         }
@@ -108,7 +108,7 @@ class WrapDiskCache(
                         if (!partial.renameTo(file)) Log.w(TAG, "could not keep wrap $page")
                     }
                 } catch (e: IOException) {
-                    Log.w(TAG, "could not keep wrap $page", e)
+                    logFailure(TAG, "could not keep wrap $page", e, Log.WARN)
                 } finally {
                     partial?.takeIf { it.exists() }?.delete()
                 }
