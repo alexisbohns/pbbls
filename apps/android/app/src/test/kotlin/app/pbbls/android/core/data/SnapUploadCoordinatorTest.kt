@@ -112,6 +112,20 @@ class SnapUploadCoordinatorTest {
             assertEquals(3, repo.uploadCount)
         }
 
+    /** Its files are in the folder of who took it (contract 5). */
+    @Test
+    fun `a photo that failed is sent again only by the account that took it`() =
+        runTest {
+            val repo = FakeRepo(failuresBeforeSuccess = 2)
+            val coordinator = coordinator(repo)
+            coordinator.attach(processed, userId)
+            assertFalse(coordinator.retryCurrent("22222222-2222-2222-2222-222222222222"))
+            assertEquals(AttachedSnap.UploadState.FAILED, coordinator.pendingState())
+            assertEquals(2, repo.uploadCount)
+            assertTrue("still there for its own", coordinator.retryCurrent(userId))
+            assertEquals(AttachedSnap.UploadState.UPLOADED, coordinator.pendingState())
+        }
+
     @Test
     fun `removePending clears state and fires the compensating delete`() =
         runTest {

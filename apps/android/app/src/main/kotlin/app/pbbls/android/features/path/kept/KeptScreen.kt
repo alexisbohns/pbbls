@@ -118,6 +118,8 @@ fun KeptScreen(
     }
     var picksPeople by rememberSaveable { mutableStateOf(false) }
     var sharingUnavailable by rememberSaveable { mutableStateOf(false) }
+    var saidBySheet by remember { mutableStateOf<Int?>(null) }
+    val sharingSheet by sharing.sheet.collectAsStateWithLifecycle()
     val content = uiState as? KeptUiState.Content
 
     val souls = LocalReferenceDataService.current.souls
@@ -172,11 +174,12 @@ fun KeptScreen(
                 hapticsOn = { viewModel.hapticsOn },
             )
         },
+        saidBySheet = saidBySheet ?: sharingSheet?.errorRes,
         voiceBand = { note -> MomentVoiceBand(note, viewModel.player, onFirstPlay = viewModel::playVoice) },
         modifier = modifier,
     )
 
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onSays = { saidBySheet = it })
     if (picksPeople && content?.showsBar == true) {
         PeopleFacesSheet(
             choice = content.choice,

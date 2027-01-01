@@ -74,6 +74,8 @@ sealed interface EditPebbleUiState {
         /** The question it was opened at: back from there is the page. */
         val openedAt: SentenceQuestion = SentenceQuestion.DURATION,
         @StringRes val saveErrorRes: Int? = null,
+        /** How many saves failed: one that fails like the last is said again. */
+        val saveFailures: Int = 0,
         /** Leaving would lose a change: the question is up. */
         val asksToLeave: Boolean = false,
         /** Deleted on another device, or replaced: nothing here can be saved any more. */
@@ -334,7 +336,13 @@ class EditPebbleViewModel
                     else -> null
                 }
             if (error == DataError.Conflict("collection_not_owned")) dropCollectionsIfGone()
-            updateContent { it.copy(saveErrorRes = gone ?: momentWriteErrorRes(error), isGone = gone != null) }
+            updateContent {
+                it.copy(
+                    saveErrorRes = gone ?: momentWriteErrorRes(error),
+                    saveFailures = it.saveFailures + 1,
+                    isGone = gone != null,
+                )
+            }
             model.sendingFailed()
         }
 

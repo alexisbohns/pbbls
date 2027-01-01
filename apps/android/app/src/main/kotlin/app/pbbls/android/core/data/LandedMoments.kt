@@ -8,8 +8,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Moments that landed with no page of theirs on screen any more: photos of a batch left on their way (F6). A page already
- * in front would show them only at its next resume. Nothing is remembered: a page that was not there reads them as it comes.
+ * Moments that landed, or may have, with no page of theirs on screen any more: photos of a batch left on their way (F6), a
+ * shot of Home's camera given up after a save that got no answer. A page already in front would show them only at its next
+ * resume. Nothing is remembered: a page that was not there reads them as it comes.
  */
 @Singleton
 class LandedMoments

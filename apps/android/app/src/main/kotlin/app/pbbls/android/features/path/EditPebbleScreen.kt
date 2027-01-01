@@ -45,6 +45,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
+import app.pbbls.android.core.data.loadMissingLists
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
@@ -52,6 +53,8 @@ import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValenceSizeGroup
 import app.pbbls.android.core.model.renderHeightDp
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.stones.MomentStone
 import app.pbbls.android.core.ui.stones.familiesOf
@@ -100,10 +103,12 @@ fun EditPebbleScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palettes = LocalEmotionPaletteService.current
+    val refs = LocalReferenceDataService.current
     // Each buzz asks Pebbles' haptics switch (#1242 D23).
     val haptic = rememberTapHaptics { viewModel.hapticsOn }
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
+    LaunchedEffect(Unit) { loadMissingLists(palettes, refs) }
 
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -178,8 +183,9 @@ fun EditPebbleContent(
                 }
             }
         }
+        AnnouncedFailures(failure(content?.saveErrorRes, content?.saveFailures ?: 0))
     }
-    if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions)
+    if (content?.asksToLeave == true) DiscardDialog(content.isUnsure, actions.onKeepEditing, actions.onDiscard)
 }
 
 @Composable
@@ -294,14 +300,15 @@ private fun PebbleFields(
 
 /** A change would be lost: said before leaving, by the bar or by back. What an unanswered save sent may be saved all the same. */
 @Composable
-private fun DiscardDialog(
+internal fun DiscardDialog(
     isUnsure: Boolean,
-    actions: EditPebbleActions,
+    onKeepEditing: () -> Unit,
+    onDiscard: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         // A tap outside keeps the changes.
-        onDismissRequest = actions.onKeepEditing,
+        onDismissRequest = onKeepEditing,
         containerColor = colors.surfaceContainerHigh,
         title = {
             Text(
@@ -323,12 +330,12 @@ private fun DiscardDialog(
                 }
             },
         confirmButton = {
-            TextButton(onClick = actions.onDiscard) {
+            TextButton(onClick = onDiscard) {
                 Text(stringResource(R.string.edit_pebble_discard), style = MaterialTheme.typography.bodyLarge, color = colors.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = actions.onKeepEditing) {
+            TextButton(onClick = onKeepEditing) {
                 Text(
                     stringResource(R.string.edit_pebble_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,

@@ -3,6 +3,7 @@ package app.pbbls.android.features.path
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,7 +37,13 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
+import app.pbbls.android.core.model.AttachedSnap
+import app.pbbls.android.core.model.AttachedVoice
+import app.pbbls.android.core.model.FormSnap
+import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.PebbleDraft
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.create.PebbleForm
 import app.pbbls.android.features.path.crop.PhotoCropEditor
 import app.pbbls.android.features.path.sharing.PhotoAnswer
@@ -48,8 +58,8 @@ import app.pbbls.android.features.path.voice.VoiceFormSheets
  * voice" in the same write (R6), so Save stays disabled, with the hint shown,
  * while the trimmed name is empty and neither is attached.
  *
- * Keeps a `NavigationBackHandler` like Edit pebble: `viewModel.dismiss()`
- * runs the pending-upload cleanup a bare `Navigator.goBack()` would skip.
+ * Cancel and back ask before losing a change, like Edit pebble; leaving runs the pending-upload cleanup a bare
+ * `Navigator.goBack()` would skip.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -61,6 +71,8 @@ fun EditMomentScreen(
     viewModel: EditMomentViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var saidBySheet by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(momentId) { viewModel.start(momentId) }
 
@@ -83,7 +95,7 @@ fun EditMomentScreen(
         EditMomentContent(
             uiState = uiState,
             onDraftChange = viewModel::onDraftChange,
-            onCancel = viewModel::dismiss,
+            onCancel = viewModel::cancel,
             onSave = viewModel::save,
             onRetry = viewModel::retry,
             onAddPhoto = {
@@ -95,6 +107,7 @@ fun EditMomentScreen(
             onAddVoice = viewModel.voiceForm::openRecorder,
             onOpenVoice = viewModel.voiceForm::openListening,
             onPhotoAnswer = viewModel::onPhotoAnswer,
+            saidBySheet = saidBySheet,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -117,7 +130,10 @@ fun EditMomentScreen(
             onAnswer = viewModel::answerPhotoAgain,
         )
     }
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    (uiState as? EditMomentUiState.Content)?.takeIf { it.asksToLeave }?.let { content ->
+        DiscardDialog(isUnsure = content.isUnsure, onKeepEditing = viewModel::keepEditing, onDiscard = viewModel::dismiss)
+    }
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onSays = { saidBySheet = it })
 }
 
 /**
@@ -139,6 +155,8 @@ fun EditMomentContent(
     onAddVoice: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
     onPhotoAnswer: (Boolean) -> Unit = {},
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val content = uiState as? EditMomentUiState.Content
@@ -150,6 +168,14 @@ fun EditMomentContent(
             .safeDrawingPadding()
             .readableWidth(),
     ) {
+        // Its save says why it waits for the photo or the voice, in the same words or nearly.
+        val photo = (content?.snap as? FormSnap.Pending)?.snap?.state
+        val voice = (content?.voice as? FormVoice.Pending)?.voice?.state
+        AnnouncedFailures(
+            failure(content?.saveErrorRes, content?.saveFailures ?: 0),
+            failure(R.string.pebble_save_error_photo_failed.takeIf { photo == AttachedSnap.UploadState.FAILED }),
+            failure(R.string.voice_save_error_failed.takeIf { voice == AttachedVoice.UploadState.FAILED }, saidOver = saidBySheet),
+        )
         EditTopBar(
             title = stringResource(R.string.edit_moment),
             isSaving = content?.isSaving == true,

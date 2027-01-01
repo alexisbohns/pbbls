@@ -82,8 +82,11 @@ class CaptureFlowModel(
     /** A save can start from the close dialog on any step, and its error shows on the page, so a failure lands there to be seen. */
     fun fail(messageRes: Int) {
         haptic(TapHaptic.WARNING)
-        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, errorRes = messageRes) }
+        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, errorRes = messageRes, failures = it.failures + 1) }
     }
+
+    /** The line of a wait goes with the wait; a save's own answer stays. */
+    fun waitIsOver(messageRes: Int) = _state.update { if (it.errorRes == messageRes) it.copy(errorRes = null) else it }
 
     companion object {
         const val NAME_LIMIT = 40

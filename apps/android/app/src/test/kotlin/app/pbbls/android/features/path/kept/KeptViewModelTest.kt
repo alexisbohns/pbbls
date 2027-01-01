@@ -40,7 +40,9 @@ import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -92,6 +94,7 @@ class KeptViewModelTest {
         val id = server.moments.firstOrNull()?.id ?: server.add(moment)
         val voices = FakeVoiceForms(mainDispatcherRule.dispatcher)
         val achievements = FakeAchievementsService()
+        val supabase = FakeSupabaseService(session = testSession("user-1"))
         val peopleWrites = PeopleWrites()
         val snapshots = FakeCompleteSnapshotStore()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
@@ -100,7 +103,7 @@ class KeptViewModelTest {
                 savedState = handle,
                 moments = server,
                 writes = server,
-                supabase = FakeSupabaseService(session = testSession("user-1")),
+                supabase = supabase,
                 audiences = audiences,
                 pendingShares = pendings,
                 peopleWrites = peopleWrites,
@@ -366,7 +369,7 @@ class KeptViewModelTest {
             page.vm.onNameChange("La Seine")
             page.vm.onFieldLeft()
             advanceUntilIdle()
-            assertNotNull(page.ui.fieldsErrorRes)
+            assertEquals("the moment is kept: only its text is in question", R.string.moment_save_error_generic, page.ui.fieldsErrorRes)
             page.vm.onNameChange("Le canal")
             page.vm.onFieldLeft()
             advanceUntilIdle()
@@ -899,6 +902,79 @@ class KeptViewModelTest {
             assertFalse(page.ui.canRetryShare)
         }
 
+    /** Offline a retry can fail before the page draws again: only the count tells that it did (contract 4). */
+    @Test
+    fun `each failure is counted, a text, a voice and a share alike`() =
+        runTest {
+            val page = Page()
+            page.pendings.set(page.id, failed("c-1"))
+            open(page)
+            assertEquals(KeptFailures(), page.ui.failures)
+            page.server.audienceFaults += listOf(refused, refused)
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2), page.ui.failures)
+
+            page.server.faults += List(2) { Fault.NeverArrived }
+            page.vm.onNameChange("La Seine")
+            page.vm.onFieldLeft()
+            advanceUntilIdle()
+            page.vm.onRetryFields()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2, fields = 2), page.ui.failures)
+
+            page.vm.onRetryFields()
+            advanceUntilIdle()
+            page.server.faults += List(2) { Fault.NeverArrived }
+            record(page)
+            advanceUntilIdle()
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertEquals(KeptFailures(share = 2, fields = 2, take = 2), page.ui.failures)
+        }
+
+    @Test
+    fun `a check that cannot read the moment is counted`() =
+        runTest {
+            val page = lost(landed = false)
+            page.server.readsFail = true
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertEquals(KeptFailures(share = 1, reads = 2), page.ui.failures)
+        }
+
+    @Test
+    fun `a refused share waits for the moment to be read, which may be gone`() =
+        runTest {
+            val page = Page()
+            page.pendings.set(page.id, failed("c-1"))
+            open(page)
+            val seen = mutableListOf<Pair<Int, Boolean>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                page.vm.uiState.collect { now ->
+                    if (now is KeptUiState.Content) seen += now.failures.share to now.isNoticeSettled
+                }
+            }
+
+            fun settled(share: Int) = seen.filter { it.first == share }.map { it.second }.distinct()
+            page.server.audienceFaults += refused
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals("read first", listOf(false, true), settled(share = 1))
+            assertTrue(page.ui.isNoticeSettled)
+
+            page.server.audienceFaults += refused
+            page.server.moments.clear()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals("gone: never said", listOf(false), settled(share = 2))
+        }
+
     @Test
     fun `refused again, it can be tried again`() =
         runTest {
@@ -1428,6 +1504,47 @@ class KeptViewModelTest {
             assertNotNull(page.stored.voice)
         }
 
+    /** The pebble's end closes this page too, and an unsent take goes with it. */
+    @Test
+    fun `the pebble's door waits for the voice, and one that failed keeps the page`() =
+        runTest {
+            for (keptAtOnce in listOf(true, false)) {
+                val page = open(keptAtOnce = keptAtOnce)
+                record(page)
+                val effects = recordEffects(page.vm.effects)
+                page.vm.onDoor(KeptDoor.PEBBLE)
+                runCurrent()
+                assertTrue("not before the voice is on the moment", effects.values.isEmpty() || page.stored.voice != null)
+                advanceUntilIdle()
+                effects.stop()
+                assertEquals(listOf<KeptEffect>(KeptEffect.MakePebble), effects.values)
+                assertNotNull(page.stored.voice)
+            }
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            assertTrue("it failed meanwhile", page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) }.isEmpty())
+            assertNotNull(page.ui.takeErrorRes)
+            assertEquals("and its line comes into view", 1, page.ui.holds)
+            assertTrue("it had failed", page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) }.isEmpty())
+            assertEquals(2, page.ui.holds)
+            page.vm.onRetryTake()
+            runCurrent()
+            assertEquals(listOf<KeptEffect>(KeptEffect.MakePebble), page.ends(this) { page.vm.onDoor(KeptDoor.PEBBLE) })
+            assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `the doors that come back to the page do not wait for the voice`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            assertTrue(page.ends(this) { page.vm.onDoor(KeptDoor.PEOPLE) }.single() is KeptEffect.AskPeople)
+            assertTrue(page.ends(this) { page.vm.onSharingRow() }.single() is KeptEffect.ChangeSharing)
+        }
+
     @Test
     fun `offline, a failed voice whose page loses its people still says why, and removing it leaves`() =
         runTest {
@@ -1524,6 +1641,43 @@ class KeptViewModelTest {
             advanceUntilIdle()
             assertNull(page.ui.takeErrorRes)
             assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `a voice that failed is sent again only by the account that recorded it`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            val sent = page.voices.repo.uploads.size
+            page.supabase.session = testSession("user-2")
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertEquals(R.string.record_signed_out_error, page.ui.takeErrorRes)
+            assertEquals(sent, page.voices.repo.uploads.size)
+            assertTrue("the page stays with it", page.ends(this) { page.vm.onDone() }.isEmpty())
+            page.supabase.session = testSession("user-1")
+            page.vm.onRetryTake()
+            advanceUntilIdle()
+            assertNotNull(page.stored.voice)
+        }
+
+    @Test
+    fun `another account's Retry in the voice's sheet is said by the page`() =
+        runTest {
+            val page = open(keptAtOnce = false)
+            page.voices.repo.uploadResults += List(2) { IOException("offline") }
+            record(page)
+            advanceUntilIdle()
+            val times = page.ui.failures.take
+            page.supabase.session = testSession("user-2")
+            page.vm.voiceForm.openListening()
+            page.vm.voiceForm.retryFromSheet()
+            advanceUntilIdle()
+            assertFalse(page.vm.voiceForm.isSheetOpen)
+            assertEquals(R.string.record_signed_out_error, page.ui.takeErrorRes)
+            assertEquals("said, as any failure", times + 1, page.ui.failures.take)
         }
 
     @Test

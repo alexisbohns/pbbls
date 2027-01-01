@@ -231,14 +231,14 @@ class SoulChooserStateTest {
 
     @Test fun `clearing the query also clears the failed create line`() {
         val chooser = state(SoulChooserMode.Pick(allowsSkip = true), emptyList())
-        chooser.createErrorRes = 1
+        chooser.failedToCreate(1)
         chooser.clearQuery()
         assertNull(chooser.createErrorRes)
     }
 
     @Test fun `opening the search drops a stale failed create line`() {
         val chooser = state(SoulChooserMode.Pick(allowsSkip = true), emptyList())
-        chooser.createErrorRes = 1
+        chooser.failedToCreate(1)
         chooser.openSearch()
         assertNull(chooser.createErrorRes)
     }

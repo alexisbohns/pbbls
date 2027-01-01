@@ -34,6 +34,7 @@ class CameraMomentTest {
     private val snapRepo = FakeSnapWriteRepository()
     private val writes = FakeMomentWriteService()
     private val landed = mutableListOf<String>()
+    private var maybeLanded = 0
     private val sent = mutableListOf<String?>()
     private val pendingWrites = mutableListOf<String?>()
     private var user: String? = "user-1"
@@ -53,6 +54,7 @@ class CameraMomentTest {
         userId = { user },
         makeSnaps = { SnapUploadCoordinator(repo = snapRepo, retryDelayMillis = 10, onLog = { _, _ -> }) },
         onKept = { landed += it },
+        onMaybeKept = { maybeLanded++ },
         initialPendingShot = initialPendingShot,
         onPendingShot = { pendingWrites += it },
         initialSent = initialSent,
@@ -205,6 +207,77 @@ class CameraMomentTest {
         }
 
     @Test
+    fun `a photo that fails like the last time is another failure`() =
+        runTest {
+            val camera = camera()
+            writes.failNext = postgrestException("boom")
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertEquals(1, camera.failures.value)
+            writes.failNext = postgrestException("boom")
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(2, camera.failures.value)
+        }
+
+    @Test
+    fun `a photo that failed is sent again only by the account that took it`() =
+        runTest {
+            val refused = CameraMomentUiState(errorRes = R.string.record_signed_out_error, canRetry = true)
+            val camera = camera()
+            snapRepo.failUploads = IOException("offline")
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            snapRepo.failUploads = null
+            val sent = snapRepo.uploaded.size
+            for (other in listOf("user-2", null)) {
+                user = other
+                camera.retry()
+                advanceUntilIdle()
+                assertEquals("$other", refused, camera.state.value)
+                assertEquals("$other", sent, snapRepo.uploaded.size)
+            }
+            user = "user-1"
+            camera.retry()
+            advanceUntilIdle()
+            assertEquals(1, writes.saved.size)
+            assertEquals(CameraMomentUiState(), camera.state.value)
+        }
+
+    @Test
+    fun `an account that changed during the upload, or while a lost save was looked for, saves nothing`() =
+        runTest {
+            val refused = CameraMomentUiState(errorRes = R.string.record_signed_out_error, canRetry = true)
+            val uploading = camera()
+            snapRepo.uploadGate = CompletableDeferred()
+            uploading.start()
+            uploading.onResult(taken = true)
+            runCurrent()
+            user = "user-2"
+            snapRepo.uploadGate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(refused, uploading.state.value)
+            assertTrue(writes.saved.isEmpty())
+
+            user = "user-1"
+            snapRepo.uploadGate = null
+            val looking = camera(server = server)
+            server.faults += Fault.NeverArrived
+            looking.start()
+            looking.onResult(taken = true)
+            advanceUntilIdle()
+            val sent = server.saves.size
+            server.onLookup = { user = "user-2" }
+            looking.retry()
+            advanceUntilIdle()
+            assertEquals(refused, looking.state.value)
+            assertEquals(sent, server.saves.size)
+            assertTrue(server.moments.isEmpty())
+        }
+
+    @Test
     fun aLostSaveDeletesNothing() =
         runTest {
             snapRepo.momentOf = server::momentIdOfSnap
@@ -245,6 +318,42 @@ class CameraMomentTest {
                 advanceUntilIdle()
                 assertTrue(landed.isEmpty())
             }
+        }
+
+    /** Its moment may be there, and Home is in front: nothing else would make it read again. */
+    @Test
+    fun `a photo given up after a lost answer may have landed, and one that surely did not says nothing`() =
+        runTest {
+            val gaveUp =
+                mapOf<String, CameraMoment.() -> Unit>(
+                    "discarded" to { discard() },
+                    "replaced" to {
+                        start()
+                        onResult(taken = true)
+                    },
+                )
+            for ((way, giveUp) in gaveUp) {
+                for ((fault, tells) in listOf(Fault.LostAnswer to 1, Fault.Refused("boom") to 0)) {
+                    maybeLanded = 0
+                    val camera = camera(server = server)
+                    server.faults += fault
+                    camera.start()
+                    camera.onResult(taken = true)
+                    advanceUntilIdle()
+                    assertEquals("still held", 0, maybeLanded)
+                    camera.giveUp()
+                    advanceUntilIdle()
+                    assertEquals("$way, $fault", tells, maybeLanded)
+                }
+            }
+            maybeLanded = 0
+            snapRepo.failUploads = IOException("offline")
+            val camera = camera(server = server)
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            camera.discard()
+            assertEquals("it never left for a moment", 0, maybeLanded)
         }
 
     @Test

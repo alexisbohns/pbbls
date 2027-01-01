@@ -20,6 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +43,8 @@ import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesPrimaryButton
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.model.AttachedVoice
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.voice.machine.MINIMUM_SCALE
 import app.pbbls.android.features.path.voice.machine.magneto.MAGNETO_WIDTH
 
@@ -128,13 +135,21 @@ fun VoiceListeningSheetContent(
     machine: @Composable (Modifier) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val hasFailed = upload == AttachedVoice.UploadState.FAILED
+    // One that was there as the sheet opened was said by the page.
+    var isNews by rememberSaveable { mutableStateOf(!hasFailed) }
+    LaunchedEffect(hasFailed) { if (!hasFailed) isNews = true }
     VoiceSheetColumn(modifier) {
-        VoiceSheetBar(end = { VoiceBarButton(stringResource(R.string.voice_done), onDone) })
+        VoiceSheetBar(
+            // A question over the sheet hides it too: said once the question is gone.
+            start = { AnnouncedFailures(failure(R.string.voice_upload_failed.takeIf { hasFailed && isNews })) },
+            end = { VoiceBarButton(stringResource(R.string.voice_done), onDone) },
+        )
         VoiceMachineRow(machine)
         when (upload) {
             AttachedVoice.UploadState.UPLOADING -> VoiceSheetMessage(stringResource(R.string.voice_uploading))
             AttachedVoice.UploadState.FAILED -> {
-                VoiceSheetMessage(stringResource(R.string.voice_upload_failed), color = colors.error)
+                VoiceSheetMessage(stringResource(R.string.voice_upload_failed), color = colors.error, isLive = false)
                 FilledTonalButton(
                     onClick = onRetry,
                     colors =
@@ -227,12 +242,13 @@ internal fun VoiceSheetMessage(
     text: String,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    isLive: Boolean = true,
 ) {
     Text(
         text = text,
         style = style,
         color = color,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = Spacing.lg).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(horizontal = Spacing.lg).semantics { if (isLive) liveRegion = LiveRegionMode.Polite },
     )
 }

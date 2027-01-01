@@ -35,6 +35,8 @@ data class SharingState(
     val people: PeoplePhase = PeoplePhase.LOADING,
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    /** How many saves failed: one that fails like the last is said again. */
+    val failures: Int = 0,
     /** A save's answer was lost: the server may hold another choice than [saved], so any choice can be saved again. */
     val isUnchecked: Boolean = false,
 ) {

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.data.CameraPhotos
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.OnboardingHandoff
@@ -70,6 +71,7 @@ class HomeMomentsViewModel
         private val photos: CameraPhotos,
         private val handoff: OnboardingHandoff,
         private val reference: ReferenceDataServicing,
+        landed: LandedMoments,
     ) : ViewModel() {
         private val effectsOut = UiEffects<HomeMomentEffect>(viewModelScope)
         val effects: Flow<HomeMomentEffect> = effectsOut.flow
@@ -84,6 +86,7 @@ class HomeMomentsViewModel
                 // A fresh coordinator per shot (iOS `makeSnaps`), so one capture never leaks into the next.
                 makeSnaps = { SnapUploadCoordinator(repo = snapRepo) },
                 onKept = { effectsOut.emit(HomeMomentEffect.CameraKept(it)) },
+                onMaybeKept = landed::tell,
                 initialPendingShot = savedState[KEY_CAMERA_SHOT],
                 onPendingShot = { savedState[KEY_CAMERA_SHOT] = it },
                 initialSent = savedState[KEY_CAMERA_SENT],

@@ -57,6 +57,8 @@ data class WhoWasThereState(
     val isSaving: Boolean = false,
     /** The last Done failed: the choice stands, and the button retries. */
     @StringRes val errorRes: Int? = null,
+    /** How many failed: one that fails like the last is said again. */
+    val failures: Int = 0,
 ) {
     /** Every write was answered: the same people have nothing to send. */
     val isSure: Boolean get() = unsure.isEmpty() && inherited.isEmpty()
@@ -184,7 +186,7 @@ class WhoWasThereViewModel
                     if (it is NoSuchElementException) {
                         gone(opened.momentId)
                     } else {
-                        _sheet.value = opened.copy(errorRes = momentWriteErrorRes(it.toDataError()))
+                        _sheet.value = opened.copy(errorRes = momentWriteErrorRes(it.toDataError()), failures = opened.failures + 1)
                     }
                     return
                 }
@@ -293,7 +295,13 @@ class WhoWasThereViewModel
                     } else {
                         emptyList()
                     }
-                _sheet.value = state.copy(isSaving = false, errorRes = momentWriteErrorRes(error), gone = state.gone + gone)
+                _sheet.value =
+                    state.copy(
+                        isSaving = false,
+                        errorRes = momentWriteErrorRes(error),
+                        failures = state.failures + 1,
+                        gone = state.gone + gone,
+                    )
                 return
             }
             // No answer: the write may have landed, or may yet. The moment itself can say the first.
@@ -308,7 +316,13 @@ class WhoWasThereViewModel
                 return
             }
             if (now != null) effectsOut.emit(WhoWasThereEffect.Reread(state.momentId, now))
-            _sheet.value = (settled ?: unsure).copy(isUnread = now == null, isSaving = false, errorRes = momentWriteErrorRes(error))
+            _sheet.value =
+                (settled ?: unsure).copy(
+                    isUnread = now == null,
+                    isSaving = false,
+                    errorRes = momentWriteErrorRes(error),
+                    failures = state.failures + 1,
+                )
         }
 
         private companion object {

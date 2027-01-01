@@ -77,15 +77,17 @@ class VoiceFormControllerFactory
         /**
          * [scope] is the ViewModel's. [isFrozen] is true while the form saves or has saved: nothing about the voice
          * changes then. [keepsAtOnce] is whether a take would be a moment by itself: it is then kept as it ends, without
-         * the review. [onKept] follows a take given to the form, and says which of the two it was.
+         * the review. [onRetryRefused] is a Retry in the sheet that only the account that recorded the voice may press.
+         * [onKept] follows a take given to the form, and says which of the two it was.
          */
         fun create(
             scope: CoroutineScope,
             userId: () -> String?,
             isFrozen: () -> Boolean,
             keepsAtOnce: () -> Boolean = { false },
+            onRetryRefused: () -> Unit = {},
             onKept: (atOnce: Boolean) -> Unit = {},
-        ) = VoiceFormController(machines, microphone, repo, scope, cleanupScope, userId, isFrozen, keepsAtOnce, onKept)
+        ) = VoiceFormController(machines, microphone, repo, scope, cleanupScope, userId, isFrozen, keepsAtOnce, onRetryRefused, onKept)
     }
 
 /**
@@ -115,6 +117,7 @@ class VoiceFormController internal constructor(
     private val userId: () -> String?,
     private val isFrozen: () -> Boolean,
     private val keepsAtOnce: () -> Boolean,
+    private val onRetryRefused: () -> Unit,
     private val onKept: (atOnce: Boolean) -> Unit,
 ) {
     val recorder: VoiceRecorder = machines.recorder(scope)
@@ -163,6 +166,9 @@ class VoiceFormController internal constructor(
 
     /** False on a device without a microphone: nothing there offers to record. */
     val canRecord: Boolean get() = microphone.exists
+
+    /** A take is being made, or waits to be kept: the form does not hold it yet. */
+    val isTaking: Boolean get() = recorder.state.value.let { it is VoiceRecorderState.Recording || it is VoiceRecorderState.Finished }
 
     /** A save waits for the sheet to close: what it holds is not settled. */
     val isSheetOpen: Boolean get() = state.value.sheet != null
@@ -359,9 +365,14 @@ class VoiceFormController internal constructor(
         mutableState.update { if (it.sheet == null) it.copy(question = VoiceQuestion.REMOVE) else it }
     }
 
-    fun retryUpload() {
-        if (isLocked) return
-        userId()?.let(uploads::retry)
+    /** False when nobody, or another account than the one that recorded it, is signed in: the voice stays failed. */
+    fun retryUpload(): Boolean = isLocked || userId()?.let(uploads::retry) ?: false
+
+    /** The sheet's Retry. It has no line for another account's voice: it goes, and the page says why. */
+    fun retryFromSheet() {
+        if (retryUpload()) return
+        closeListening()
+        onRetryRefused()
     }
 
     /** From the recording when this form made it, else signed and downloaded now, never before. */

@@ -3,9 +3,6 @@ package app.pbbls.android.features.path.batch
 import android.app.Application
 import android.net.Uri
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.testing.PIXEL_TEST_SDK
+import app.pbbls.android.testing.announced
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,16 +47,6 @@ class BatchSpokenTest {
         compose.waitForIdle()
     }
 
-    /** All that is said by itself, on the page as it is. */
-    private fun announced(): List<String> =
-        compose
-            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-            .fetchSemanticsNodes()
-            .mapNotNull { node ->
-                node.config.getOrNull(SemanticsProperties.ContentDescription)?.single()
-                    ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
-            }
-
     private fun tiles(state: String) =
         compose
             .onAllNodes(hasContentDescription(str(R.string.photo_label), substring = true) and hasStateDescription(state))
@@ -90,13 +78,13 @@ class BatchSpokenTest {
     @Test
     fun `what failed is announced as the summary comes`() {
         show(summary(hasRetried = false))
-        assertEquals(1, announced().size)
+        assertEquals(1, compose.announced().size)
     }
 
     @Test
     fun `a retry that still fails is said once`() {
         show(summary(hasRetried = true))
-        assertEquals(listOf(str(R.string.batch_retry_failed)), announced())
+        assertEquals(listOf(str(R.string.batch_retry_failed)), compose.announced())
     }
 
     @Test

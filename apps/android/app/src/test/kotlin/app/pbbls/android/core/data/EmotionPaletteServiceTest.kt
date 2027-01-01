@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -99,15 +98,33 @@ class EmotionPaletteServiceTest {
         }
 
     @Test
-    fun `cancellation travels instead of reading as a failure`() =
+    fun `its own cancellation travels instead of reading as a failure`() =
         runTest {
-            val service = service { throw CancellationException("cancelled") }
-            try {
-                service.load()
-                fail("cancellation was swallowed")
-            } catch (e: CancellationException) {
-                assertFalse(service.loadFailed)
-            }
+            val service = service { HttpStatusCode.OK to row }
+            gate = CompletableDeferred()
+            var after = false
+            val load =
+                launch {
+                    service.load()
+                    after = true
+                }
+            arrived.await()
+            load.cancel()
+            load.join()
+            assertFalse("cancellation was swallowed", after)
+            assertFalse(service.loadFailed)
+        }
+
+    /** Rethrown, it would end the launch's effect with nothing said, and nobody would load again. */
+    @Test
+    fun `a request the client cancelled by itself is a failure`() =
+        runTest {
+            val service = service { n -> if (n == 1) throw CancellationException("dropped") else HttpStatusCode.OK to row }
+            service.load()
+            assertTrue(service.loadFailed)
+            service.loadIfMissing()
+            assertTrue(service.hasLoaded)
+            assertFalse(service.loadFailed)
         }
 
     @Test

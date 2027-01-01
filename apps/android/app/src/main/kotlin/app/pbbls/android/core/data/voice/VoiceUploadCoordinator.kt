@@ -60,6 +60,9 @@ class VoiceUploadCoordinator(
 
     private var lifecycle = Lifecycle.OPEN
 
+    /** The account the pending voice was attached for: its file is in that folder, and nobody else sends it. */
+    private var owner: String? = null
+
     /** The uploaded voice a save sent: no cleanup ever deletes it. Null when the save began with none uploaded. */
     private var committedVoiceId: String? = null
 
@@ -160,18 +163,21 @@ class VoiceUploadCoordinator(
                 state = AttachedVoice.UploadState.UPLOADING,
             )
         state.value = FormVoice.Pending(voice)
+        owner = userId
         startUpload(voice, userId)
     }
 
     /**
      * Re-run the upload after the user tapped retry. Only valid for a pending voice that failed and still has its
-     * recording; a no-op otherwise.
+     * recording; a no-op otherwise. False when the voice is another account's: it stays failed.
      */
-    fun retry(userId: String) {
-        val voice = (state.value as? FormVoice.Pending)?.voice ?: return
-        if (voice.state != AttachedVoice.UploadState.FAILED || voice.localFile == null) return
+    fun retry(userId: String): Boolean {
+        val voice = (state.value as? FormVoice.Pending)?.voice ?: return true
+        if (voice.state != AttachedVoice.UploadState.FAILED || voice.localFile == null) return true
+        if (owner != userId) return false
         applyState(voice.id, AttachedVoice.UploadState.UPLOADING)
         startUpload(voice, userId)
+        return true
     }
 
     /**

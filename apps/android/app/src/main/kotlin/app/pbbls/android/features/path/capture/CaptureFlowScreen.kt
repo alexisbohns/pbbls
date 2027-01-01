@@ -60,10 +60,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,6 +81,8 @@ import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.Spacing
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.designsystem.rememberReduceMotion
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.core.ui.onboardingPromptForSlug
 import app.pbbls.android.features.path.batch.BATCH_MAX
 import app.pbbls.android.features.path.crop.PhotoCropEditor
@@ -100,6 +100,7 @@ import app.pbbls.android.features.path.sharing.PeopleFacesSheet
 import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
 import app.pbbls.android.features.path.sharing.WhoSeesIt
+import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceFormSheets
@@ -177,6 +178,7 @@ fun CaptureFlowScreen(
         change()
     }
     var picksPeople by rememberSaveable { mutableStateOf(false) }
+    var saidBySheet by remember { mutableStateOf<Int?>(null) }
 
     Box(modifier.fillMaxSize()) {
         CaptureFlowContent(
@@ -222,6 +224,7 @@ fun CaptureFlowScreen(
             onKeepGoing = viewModel::onKeepGoing,
             onDiscard = viewModel::onDiscard,
             onRetryAtOnce = viewModel::onRetryAtOnce,
+            saidBySheet = saidBySheet,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -235,7 +238,7 @@ fun CaptureFlowScreen(
             )
         }
     }
-    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
+    VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn }, onSays = { saidBySheet = it })
     if (picksPeople) {
         PeopleFacesSheet(
             choice = uiState.choice,
@@ -266,6 +269,8 @@ fun CaptureFlowContent(
     isKeyboardUp: Boolean = WindowInsets.isImeVisible,
     /** The field focused before any is, for the previews. */
     initialField: MomentField? = null,
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
 ) {
     val flow = uiState.flow
     Column(
@@ -278,6 +283,7 @@ fun CaptureFlowContent(
     ) {
         // The moment of this form is kept: the screen is only on its way out, and must not look like a new one.
         if (uiState.isAlreadyKept) return@Column
+        CaptureAnnounced(uiState, saidBySheet)
         uiState.atOnce?.let {
             AtOncePage(uiState, it, onRetry = onRetryAtOnce, onDiscard = onDiscard, onClose = onClose)
             return@Column
@@ -328,17 +334,55 @@ fun CaptureFlowContent(
     }
 
     if (uiState.isCloseConfirmPresented) {
-        CaptureCloseDialog(
-            keepText =
-                uiState.choice
-                    .words()
-                    .text(LocalResources.current, SaveVerb.KEEP)
-                    .takeIf { uiState.closeOffersSave },
-            onSave = onSaveFromClose,
-            onDiscard = onDiscard,
-            onKeepGoing = onKeepGoing,
-        )
+        CaptureCloseQuestion(uiState, onSave = onSaveFromClose, onDiscard = onDiscard, onKeepGoing = onKeepGoing)
     }
+}
+
+/** [CaptureCloseDialog] for the page as it stands: it keeps the moment, or says what stops that. */
+@Composable
+internal fun CaptureCloseQuestion(
+    uiState: CaptureFlowUiState,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepGoing: () -> Unit,
+) {
+    CaptureCloseDialog(
+        keepText =
+            uiState.choice
+                .words()
+                .text(LocalResources.current, SaveVerb.KEEP)
+                .takeIf { uiState.closeOffersSave },
+        reason = if (uiState.closeOffersSave) null else reasonNotToKeep(uiState),
+        onSave = onSave,
+        onDiscard = onDiscard,
+        onKeepGoing = onKeepGoing,
+    )
+}
+
+/** What failed on the page on screen. A photo or a voice still on its way is a wait, said only to who asked for "Several". */
+@Composable
+private fun CaptureAnnounced(
+    uiState: CaptureFlowUiState,
+    @StringRes saidBySheet: Int?,
+) {
+    val flow = uiState.flow
+    val isStart = flow.step == CaptureStep.PHOTO
+    if (uiState.atOnce != null) {
+        AnnouncedFailures(failure(uiState.atOnceFailureRes, flow.failures))
+        return
+    }
+    // What stays in the way is said as it comes. A save refused for the same reason adds nothing.
+    val photo = uiState.snapBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) }
+    val voice = uiState.voiceBlockedMessageRes?.takeUnless { isStart || isOnItsWay(it) }
+    val empty = R.string.moment_error_empty.takeIf { !isStart && uiState.hasOnlyWords }
+    AnnouncedFailures(
+        failure(uiState.photoErrorRes, uiState.photoFailures),
+        failure(uiState.severalRefusedRes.takeIf { isStart }, uiState.severalRefusals),
+        failure(flow.errorRes?.takeUnless { isStart || it == photo || it == voice || it == empty }, flow.failures),
+        failure(photo),
+        failure(voice, saidOver = saidBySheet),
+        failure(empty),
+    )
 }
 
 /** "Start with a picture" (F3): the library, the camera, the voice, or straight to the words. */
@@ -376,7 +420,6 @@ private fun StartPage(
                     text = stringResource(it),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isOnItsWay(it)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -542,23 +585,39 @@ private fun isOnItsWay(
     @StringRes line: Int,
 ) = line == R.string.pebble_save_error_photo_uploading || line == R.string.voice_save_error_uploading
 
+/** What the photo or the voice still needs, in the page's own words. */
+@get:StringRes
+private val CaptureFlowUiState.waitRes: Int? get() = snapBlockedMessageRes ?: voiceBlockedMessageRes
+
+/** Why closing offers no way to keep the moment: the page's own line, or what its bar waits for. */
+@Composable
+private fun reasonNotToKeep(uiState: CaptureFlowUiState): String? {
+    val choice = uiState.choice
+    val waitRes = uiState.waitRes
+    return when {
+        waitRes != null -> stringResource(waitRes)
+        !uiState.flow.canSave -> stringResource(R.string.moment_error_empty)
+        choice.asksPhoto && choice.photo.value == null -> stringResource(R.string.sharing_photo_too)
+        else -> nothingWords(choice, choice.words())?.text(LocalResources.current)
+    }
+}
+
 /** What the page itself has to say over the button, the last save's answer first. */
 @Composable
 private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
     val flow = uiState.flow
-    val blocked = uiState.snapBlockedMessageRes ?: uiState.voiceBlockedMessageRes
-    val onlyWords = !flow.isFrozen && !flow.canSave && flow.hasInput
+    val blocked = uiState.waitRes
     return when {
         flow.errorRes != null -> KeepNote(stringResource(flow.errorRes))
         blocked != null -> KeepNote(stringResource(blocked), isProblem = !isOnItsWay(blocked))
-        onlyWords -> KeepNote(stringResource(R.string.moment_error_empty))
+        uiState.hasOnlyWords -> KeepNote(stringResource(R.string.moment_error_empty))
         else -> null
     }
 }
 
 /**
  * "Keep this moment?" (R2). [keepText] is the bar's button, who will see the moment included: it keeps and shows in the
- * same tap, over a page where no face may be drawn. Null when that button cannot be pressed now;
+ * same tap, over a page where no face may be drawn. Null when that button cannot be pressed now, which [reason] explains;
  * Discard deletes the uploaded photo; Keep going stays. Material lays out two
  * action slots and the dialog needs three, so the two exits share the confirm
  * slot, stacked, and the stay-put option keeps the dismiss slot.
@@ -567,6 +626,7 @@ private fun pageNote(uiState: CaptureFlowUiState): KeepNote? {
 @Composable
 internal fun CaptureCloseDialog(
     keepText: String?,
+    reason: String?,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepGoing: () -> Unit,
@@ -583,6 +643,7 @@ internal fun CaptureCloseDialog(
                 color = colors.onSurface,
             )
         },
+        text = reason?.let { why -> { Text(why, style = MaterialTheme.typography.bodyLarge) } },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 if (keepText != null) {

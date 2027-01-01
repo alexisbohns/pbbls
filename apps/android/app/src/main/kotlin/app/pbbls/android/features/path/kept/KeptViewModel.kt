@@ -163,6 +163,7 @@ class KeptViewModel
                         ?.id
                 },
                 isFrozen = { isSavingTake || isOver },
+                onRetryRefused = ::refuseTakeRetry,
                 // Now, and not when its state is heard of: a Done pressed at once must find it.
                 onKept = { _ ->
                     take.value = Take.GOING
@@ -182,6 +183,10 @@ class KeptViewModel
         private var checkJob: Job? = null
         private var leaving: Job? = null
         private var holds = 0
+        private var failures = KeptFailures()
+
+        /** The read that follows a share that failed is on its way. */
+        private var isReadingShare = false
 
         init {
             viewModelScope.launch { merge(audiences.named, audiences.unsure).collect { publish() } }
@@ -340,6 +345,8 @@ class KeptViewModel
                 isChecking = checkJob?.isActive == true,
                 isLeaving = leaving?.isActive == true,
                 holds = holds,
+                failures = failures,
+                isNoticeSettled = !isOver && !isReadingShare,
                 hasStartedPebble = hasStartedPebble,
             )
 
@@ -404,6 +411,7 @@ class KeptViewModel
                 if (failure.toDataError() == DataError.NotFound) {
                     onGone()
                 } else {
+                    failures = failures.copy(fields = failures.fields + 1)
                     fieldsErrorRes =
                         if (failure is EmptyMomentException) {
                             R.string.moment_error_empty
@@ -507,12 +515,7 @@ class KeptViewModel
             }
             whenFree {
                 val isShareRead = awaitShare()
-                var isSaved = flush()
-                if (take.value == Take.GOING) {
-                    take.first { it != Take.GOING }
-                    // What was typed while the voice was on its way too.
-                    isSaved = flush()
-                }
+                val isSaved = flushWithTake()
                 when {
                     isOver -> Unit
                     take.value != Take.NONE -> holds += 1
@@ -521,6 +524,14 @@ class KeptViewModel
                     else -> stayWithText()
                 }
             }
+        }
+
+        /** [flush], once a voice on its way has landed or failed: what was typed meanwhile too. */
+        private suspend fun flushWithTake(): Boolean {
+            val isSaved = flush()
+            if (take.value != Take.GOING) return isSaved
+            take.first { it != Take.GOING }
+            return flush()
         }
 
         /**
@@ -570,7 +581,8 @@ class KeptViewModel
                         // Never on people nobody can say.
                         detail?.takeIf { people == People.KNOWN }?.let { effectsOut.emit(KeptEffect.AskPeople(it)) }
                     }
-                KeptDoor.PEBBLE -> afterSaving { effectsOut.emit(KeptEffect.MakePebble) }
+                // The pebble's end closes this page too, whichever way it goes on: a voice not on the moment would go with it.
+                KeptDoor.PEBBLE -> afterSaving(withTake = true) { effectsOut.emit(KeptEffect.MakePebble) }
                 // The recorder opens over the page, which stays: the text has not to be waited for.
                 KeptDoor.VOICE -> {
                     startFlush()
@@ -596,17 +608,19 @@ class KeptViewModel
             }
         }
 
-        /** Goes on once a share on its way was answered and everything typed is saved. */
-        private fun afterSaving(then: suspend () -> Unit) =
-            whenFree {
-                val isShareRead = awaitShare()
-                val isSaved = flush()
-                when {
-                    isOver -> Unit
-                    isSaved && isShareRead -> then()
-                    else -> holds += 1
-                }
+        /** Goes on once a share on its way was answered and everything typed is saved; [withTake], the voice too. */
+        private fun afterSaving(
+            withTake: Boolean = false,
+            then: suspend () -> Unit,
+        ) = whenFree {
+            val isShareRead = awaitShare()
+            val isSaved = if (withTake) flushWithTake() else flush()
+            when {
+                isOver -> Unit
+                isSaved && isShareRead && (!withTake || take.value == Take.NONE) -> then()
+                else -> holds += 1
             }
+        }
 
         /** A second press meanwhile is the same press. */
         private fun whenFree(press: suspend () -> Unit) {
@@ -639,7 +653,16 @@ class KeptViewModel
 
         fun onRetryTake() {
             if (take.value != Take.FAILED) return
-            if (voiceForm.payload != null) saveTake() else voiceForm.retryUpload()
+            when {
+                voiceForm.payload != null -> saveTake()
+                !voiceForm.retryUpload() -> refuseTakeRetry()
+            }
+        }
+
+        /** Only the account that recorded it sends it. */
+        private fun refuseTakeRetry() {
+            failTake(R.string.record_signed_out_error)
+            publish()
         }
 
         private fun endTake() {
@@ -651,6 +674,7 @@ class KeptViewModel
             @StringRes messageRes: Int,
         ) {
             takeErrorRes = messageRes
+            failures = failures.copy(take = failures.take + 1)
             take.value = Take.FAILED
         }
 
@@ -731,11 +755,16 @@ class KeptViewModel
             pending = null
             pendingShares.clear(momentId)
             this.lastWord = lastWord
+            if (lastWord != null) countShareFailure()
         }
 
         private fun holdShare(share: PendingShare) {
             pending = share
             pendingShares.set(momentId, share)
+        }
+
+        private fun countShareFailure() {
+            failures = failures.copy(share = failures.share + 1)
         }
 
         private fun noticeNow(): ShareNotice? {
@@ -770,7 +799,7 @@ class KeptViewModel
             runShare {
                 when {
                     // The moment first: the share may have landed since, or been made elsewhere.
-                    now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople()
+                    now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople() else countShareFailure()
                     adds != null -> if (flushOrHold() && takeUpAdding(adds)) share(adds)
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
                     flushOrHold() -> share(adds = null)
@@ -787,7 +816,10 @@ class KeptViewModel
 
         /** Who sees the moment is read first: the person is added to them, and nobody leaves. False when there is nothing to send. */
         private suspend fun takeUpAdding(adds: AddedPerson): Boolean {
-            if (!fetch()) return false
+            if (!fetch()) {
+                countShareFailure()
+                return false
+            }
             val known = audiences.of(momentId)
             if (known == null || pending == null) return false
             choice.resumeAdding(adds.connectionId, seenBy = known)
@@ -802,6 +834,9 @@ class KeptViewModel
                     Log.i(TAG, "the page went before its share was answered", e)
                     return
                 }
+            // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.
+            isReadingShare = outcome != ShareOutcome.Unchecked
+            if (outcome == ShareOutcome.Refused || outcome == ShareOutcome.Unchecked) countShareFailure()
             when (outcome) {
                 ShareOutcome.Shared -> {
                     forgetShare()
@@ -817,17 +852,29 @@ class KeptViewModel
                     when {
                         choice.state.value.pick.isMe -> forgetShare(ShareNotice.StaysWithYou)
                         adds != null -> forgetShare(ShareNotice.SomeoneGone)
-                        else -> holdShare(PendingShare(choice.state.value))
+                        else -> {
+                            holdShare(PendingShare(choice.state.value))
+                            countShareFailure()
+                        }
                     }
             }
-            // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.
-            if (outcome != ShareOutcome.Unchecked) reload()
+            if (outcome != ShareOutcome.Unchecked) {
+                reload().invokeOnCompletion {
+                    isReadingShare = false
+                    publish()
+                }
+            }
         }
 
         /** Reads the moment and sends nothing. */
         fun onCheckAgain() {
             if (isOver || checkJob?.isActive == true) return
-            val job = reload(isAsked = true)
+            loadJob?.cancel()
+            val job =
+                viewModelScope.launch {
+                    if (!fetch(isAsked = true) && !isOver) failures = failures.copy(reads = failures.reads + 1)
+                }
+            loadJob = job
             checkJob = job
             job.invokeOnCompletion { publish() }
             publish()

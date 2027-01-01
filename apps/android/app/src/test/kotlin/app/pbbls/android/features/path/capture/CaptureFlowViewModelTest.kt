@@ -17,6 +17,7 @@ import app.pbbls.android.testing.FakeMomentServer.Fault
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -269,6 +271,64 @@ class CaptureFlowViewModelTest {
             runCurrent()
             assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.flow.errorRes)
             assertTrue(h.writes.saved.isEmpty())
+        }
+
+    /** Said to who pressed too soon: false as soon as the wait is over, whatever ended it. */
+    @Test
+    fun `a wait that was said goes away with it`() =
+        runTest {
+            val ends =
+                mapOf<String, (Harness) -> Unit>(
+                    "it is up" to { it.snapRepo.uploadGate?.complete(Unit) },
+                    "it is taken off" to { it.viewModel.onRemovePhoto() },
+                )
+            for ((name, end) in ends) {
+                val h = Harness()
+                h.snapRepo.uploadGate = CompletableDeferred()
+                pickPhoto(h.viewModel)
+                settle()
+                h.viewModel.machine().goTo(CaptureStep.MOMENT)
+                h.viewModel.machine().setName("Walk")
+                h.viewModel.save()
+                runCurrent()
+                assertEquals(name, R.string.pebble_save_error_photo_uploading, h.ui.flow.errorRes)
+                end(h)
+                advanceUntilIdle()
+                settle()
+                assertNull(name, h.ui.flow.errorRes)
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals(name, 1, h.writes.saved.size)
+            }
+        }
+
+    @Test
+    fun `a failed photo that was said goes away as it is sent again, and a refused save stays said`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.failUploads = IllegalStateException("offline")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.save()
+            runCurrent()
+            assertEquals(R.string.pebble_save_error_photo_failed, h.ui.flow.errorRes)
+            h.snapRepo.failUploads = null
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertNull(h.ui.flow.errorRes)
+
+            h.writes.failNext = IllegalStateException("boom")
+            h.viewModel.save()
+            advanceUntilIdle()
+            val said = h.ui.flow.errorRes
+            assertNotNull(said)
+            h.viewModel.onRemovePhoto()
+            advanceUntilIdle()
+            settle()
+            assertEquals("not a wait", said, h.ui.flow.errorRes)
         }
 
     @Test
@@ -1962,5 +2022,86 @@ class CaptureFlowViewModelTest {
             advanceUntilIdle()
             assertEquals(1, h.snapRepo.deletedSnapIds.size)
             effects.stop()
+        }
+
+    /** The count is what makes the second one heard. */
+    @Test
+    fun `a photo that cannot be read twice is counted twice`() =
+        runTest {
+            val h = Harness()
+            repeat(2) { place ->
+                h.media.failNextRead = IllegalStateException("not an image")
+                pickPhoto(h.viewModel)
+                advanceUntilIdle()
+                assertEquals(place + 1, h.ui.photoFailures)
+            }
+        }
+
+    @Test
+    fun `several asked for twice too soon is counted twice`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.uploadGate = CompletableDeferred()
+            pickPhoto(h.viewModel)
+            settle()
+            repeat(2) { place ->
+                assertFalse(h.viewModel.onSeveralRequested())
+                assertEquals(place + 1, h.ui.severalRefusals)
+            }
+        }
+
+    @Test
+    fun `a save that fails twice is counted twice`() =
+        runTest {
+            val h = Harness()
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Walk")
+            repeat(2) { place ->
+                h.writes.failNext = IllegalStateException("boom")
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals(place + 1, h.ui.flow.failures)
+            }
+        }
+
+    @Test
+    fun `another account's Retry of the photo is said until its own account sends it`() =
+        runTest {
+            val h = Harness()
+            h.snapRepo.failUploads = IOException("offline")
+            pickPhoto(h.viewModel)
+            advanceUntilIdle()
+            settle()
+            h.snapRepo.failUploads = null
+            h.supabase.session = testSession("user-2")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+            h.supabase.session = testSession("user-1")
+            h.viewModel.onRetryPhoto()
+            advanceUntilIdle()
+            settle()
+            assertNull(h.ui.photoErrorRes)
+        }
+
+    @Test
+    fun `another account's Retry in the voice's sheet is said by the page, until the voice goes`() =
+        runTest {
+            val h = Harness()
+            h.voices.repo.uploadResults += List(2) { IOException("offline") }
+            recordAndKeep(h)
+            advanceUntilIdle()
+            h.supabase.session = testSession("user-2")
+            h.voiceForm.openListening()
+            h.voiceForm.retryFromSheet()
+            advanceUntilIdle()
+            assertFalse(h.voiceForm.isSheetOpen)
+            assertEquals(R.string.record_signed_out_error, h.ui.photoErrorRes)
+            h.voiceForm.openListening()
+            h.voiceForm.askToRemove()
+            h.voiceForm.confirmQuestion()
+            advanceUntilIdle()
+            assertNull(h.ui.photoErrorRes)
         }
 }

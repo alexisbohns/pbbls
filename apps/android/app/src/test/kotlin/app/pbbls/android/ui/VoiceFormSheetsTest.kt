@@ -88,6 +88,9 @@ class VoiceFormSheetsTest {
     private lateinit var form: VoiceFormController
     private var keepsAtOnce = false
 
+    /** What the page was told that the sheet over it says. */
+    private val says = mutableListOf<Int?>()
+
     @Before
     fun launch() {
         // Reduced motion: the tape's frame loop would keep the test clock from ever being idle.
@@ -119,7 +122,7 @@ class VoiceFormSheetsTest {
         activity.get().setContent {
             PebblesTheme {
                 TextButton(onClick = form::openRecorder) { Text("add") }
-                VoiceFormSheets(form, hapticsOn = { false })
+                VoiceFormSheets(form, hapticsOn = { false }, onSays = { says += it })
             }
         }
         activity
@@ -298,6 +301,40 @@ class VoiceFormSheetsTest {
         compose.waitForIdle()
         text(R.string.voice_done).assertDoesNotExist()
         text(R.string.voice_recorder_title).assertExists()
+    }
+
+    /** Only then: a voice in Storage may still fail to join its moment, and the sheet has no line for that. */
+    @Test
+    fun `the page is told that the sheet says a failed upload, while it does`() {
+        repo.uploadResults += List(2) { IOException("offline") }
+        record()
+        finishTake()
+        text(R.string.voice_keep).performClick()
+        pass(3)
+        compose.runOnUiThread(form::openListening)
+        compose.waitForIdle()
+        text(R.string.voice_upload_failed).assertExists()
+        assertEquals(R.string.voice_save_error_failed, says.last())
+        text(R.string.voice_retry).performClick()
+        pass(1)
+        text(R.string.voice_upload_failed).assertDoesNotExist()
+        text(R.string.voice_done).assertExists()
+        assertEquals("it is in Storage", null, says.last())
+    }
+
+    @Test
+    fun `the sheet of a failed upload says nothing more once it is gone`() {
+        repo.uploadResults += List(2) { IOException("offline") }
+        record()
+        finishTake()
+        text(R.string.voice_keep).performClick()
+        pass(3)
+        compose.runOnUiThread(form::openListening)
+        compose.waitForIdle()
+        text(R.string.voice_done).performClick()
+        compose.waitForIdle()
+        text(R.string.voice_done).assertDoesNotExist()
+        assertEquals(listOf(R.string.voice_save_error_failed, null), says.takeLast(2))
     }
 
     @Test

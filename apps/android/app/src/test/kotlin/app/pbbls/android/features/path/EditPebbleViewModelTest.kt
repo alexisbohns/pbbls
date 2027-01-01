@@ -771,4 +771,15 @@ class EditPebbleViewModelTest {
                         ).copy(secondaryEmotion = EmotionRef(id = "emotion-fear", slug = "fear", name = "Fear")),
             )
     }
+
+    @Test
+    fun `a save that fails like the last is another failure`() =
+        runTest {
+            val h = opened()
+            repeat(2) {
+                h.writes.failOnComplete = IOException("offline")
+                if (it == 0) saveAChange(h) else tap(h) { save() }
+            }
+            assertEquals(2, h.state.saveFailures)
+        }
 }

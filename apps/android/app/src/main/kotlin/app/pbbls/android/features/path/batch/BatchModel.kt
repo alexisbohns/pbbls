@@ -191,7 +191,7 @@ class BatchModel(
     fun retry() {
         if (ui.phase != BatchPhase.SUMMARY || ui.isRetrying || ui.isLeaving || isLeft) return
         val hasPhotos = ui.failed > 0
-        _state.update { it.copy(isRetrying = true, hasRetried = true, isSending = hasPhotos) }
+        _state.update { it.copy(isRetrying = true, hasRetried = true, retries = it.retries + 1, isSending = hasPhotos) }
         scope.launch {
             coroutineScope {
                 if (hasPhotos) launch { send() }

@@ -19,15 +19,17 @@ import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.KarmaReason
+import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.PebbleSnapPayload
-import app.pbbls.android.core.ui.momentWriteErrorRes
+import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 private const val TAG = "edit-moment"
@@ -65,6 +68,8 @@ sealed interface EditMomentUiState {
         val offersVoice: Boolean = false,
         val isSaving: Boolean = false,
         @StringRes val saveErrorRes: Int? = null,
+        /** How many saves failed: one that fails like the last is said again. */
+        val saveFailures: Int = 0,
         /** The photo open in the crop editor (#1659), drawn over the form; null when the editor is closed. */
         val cropping: CropSession? = null,
         /** Who else sees this moment, for the photo's question to name; null when nobody does, or nobody can say. */
@@ -77,6 +82,10 @@ sealed interface EditMomentUiState {
         val photoShareFailed: Boolean = false,
         /** The moment is saved and is seen by more people than the question named: it is asked again, for [audience]. */
         val asksPhotoAgain: Boolean = false,
+        /** A save got no answer: the moment may hold what it sent, whatever the later ones were told. */
+        val isUnsure: Boolean = false,
+        /** Leaving would lose a change, or was not told whether one is saved. */
+        val asksToLeave: Boolean = false,
     ) : EditMomentUiState {
         val asksPhoto: Boolean get() = audience != null && snap is FormSnap.Pending
 
@@ -84,6 +93,18 @@ sealed interface EditMomentUiState {
         val hasContent: Boolean by lazy { draft.name.isNotBlank() || snap != null || voice != null }
         val canSave: Boolean by lazy { !isSaving && hasContent && (!asksPhoto || photoAnswer.value != null) }
     }
+}
+
+private fun EditMomentUiState.Content.refused(
+    @StringRes messageRes: Int,
+) = copy(saveErrorRes = messageRes, saveFailures = saveFailures + 1)
+
+/** A minute is all its picker shows, and spaces at the ends are not kept anyway. */
+private fun PebbleDraft.differsFrom(moment: MomentDetail): Boolean {
+    val saved = PebbleDraft.from(moment)
+
+    fun PebbleDraft.minute() = happenedAt.toInstant().truncatedTo(ChronoUnit.MINUTES)
+    return name.trim() != saved.name.trim() || description.trim() != saved.description.trim() || minute() != saved.minute()
 }
 
 sealed interface EditMomentEffect {
@@ -120,7 +141,13 @@ class EditMomentViewModel
         val uiState: StateFlow<EditMomentUiState> = _uiState.asStateFlow()
 
         private var loadedMomentId: String? = null
+
+        /** What the edit started from. */
+        private var loaded: MomentDetail? = null
         private var detachedSnap: FormSnap.Existing? = null
+
+        /** The error on the page is a Retry's, not a save's. */
+        private var isRetryRefused = false
 
         /**
          * The pebble whose karma a save may announce: words or a voice added later earn 1 (#1944). Null without a
@@ -146,18 +173,45 @@ class EditMomentViewModel
 
         /** The moment's voice: the saved one, or the take that replaces it at the save. */
         val voiceForm: VoiceFormController =
-            voices.create(scope = viewModelScope, userId = { userId }, isFrozen = { content?.isSaving != false })
+            voices.create(
+                scope = viewModelScope,
+                userId = { userId },
+                isFrozen = { content?.isSaving != false },
+                onRetryRefused = ::refuseRetry,
+            )
 
         init {
             viewModelScope.launch {
-                voiceForm.voice.collect { voice -> updateContent { it.copy(voice = voice) } }
+                voiceForm.voice.collect { voice ->
+                    updateContent { it.copy(voice = voice) }
+                    endRefusedRetry()
+                    endWaits()
+                }
             }
             viewModelScope.launch {
                 snapshotFlow { snaps.formSnap }.collect { snap ->
                     updateContent { it.copy(snap = snap) }
+                    endRefusedRetry()
+                    endWaits()
                     readUsualAnswer()
                 }
             }
+        }
+
+        /** What a save would wait for: a photo or a voice on its way, or one that failed. */
+        @get:StringRes
+        private val waitingFor: Int?
+            get() =
+                when {
+                    snaps.isUploading || cropGate.isActive -> R.string.pebble_save_error_photo_uploading
+                    snaps.hasFailed -> R.string.pebble_save_error_photo_failed
+                    else -> voiceForm.block?.messageRes
+                }
+
+        /** What a save was told to wait for goes with the wait; a save's own answer stays. */
+        private fun endWaits() {
+            val stillWaits = waitingFor
+            updateContent { if (it.saveErrorRes in SAVE_WAITS && it.saveErrorRes != stillWaits) it.copy(saveErrorRes = null) else it }
         }
 
         /** Guarded: a rotation re-runs the screen's `LaunchedEffect` and must not discard edits. */
@@ -178,6 +232,7 @@ class EditMomentViewModel
                         onSuccess = { detail ->
                             // At most one photo (M42 D1).
                             val existing = detail.sortedSnaps.firstOrNull()?.let { FormSnap.Existing(it.id, it.storagePath) }
+                            loaded = detail
                             snaps.seedExisting(existing)
                             voiceForm.seedExisting(detail.voice)
                             karmaPebbleId = detail.pebble?.takeUnless { it.valence.quietSuccess }?.id
@@ -256,6 +311,7 @@ class EditMomentViewModel
                         return@launch
                     }
                     if (source != null) updateContent { it.copy(cropping = CropSession(source, token)) }
+                    endWaits()
                 }
         }
 
@@ -264,6 +320,7 @@ class EditMomentViewModel
             val session = content?.cropping ?: return
             cropGate.release(session.token)
             updateContent { it.copy(cropping = null) }
+            endWaits()
         }
 
         /**
@@ -287,13 +344,29 @@ class EditMomentViewModel
                         .onFailure { Log.e(TAG, "cropped photo processing failed", it) }
                 } finally {
                     cropGate.release(session.token)
+                    endWaits()
                 }
             }
         }
 
         fun onRetryPhoto() {
-            val id = userId ?: return
-            viewModelScope.launch { snaps.retryCurrent(id) }
+            val id = userId
+            viewModelScope.launch {
+                if (id == null || !snaps.retryCurrent(id)) refuseRetry()
+            }
+        }
+
+        /** Only the account that took the photo or the voice sends it. */
+        private fun refuseRetry() {
+            isRetryRefused = true
+            updateContent { it.refused(R.string.record_signed_out_error) }
+        }
+
+        /** The photo or the voice went, or is on its way at last: the line leaves with it, and a save's own answer stays. */
+        private fun endRefusedRetry() {
+            if (!isRetryRefused) return
+            isRetryRefused = false
+            updateContent { if (it.saveErrorRes == R.string.record_signed_out_error) it.copy(saveErrorRes = null) else it }
         }
 
         fun onRemovePhoto() {
@@ -309,17 +382,41 @@ class EditMomentViewModel
             updateContent { it.copy(snap = snaps.formSnap) }
         }
 
-        /** Back: the editor's Cancel while it is open, else a dismissal. */
+        /** Back: the editor's Cancel while it is open, else the form's. */
         fun onSystemBack() {
-            if (content?.cropping != null) onCropCancelled() else dismiss()
+            if (content?.cropping != null) onCropCancelled() else cancel()
         }
+
+        /** Leaves, or asks first when a change would be lost or a save got no answer. */
+        fun cancel() {
+            val state = content
+            when {
+                state == null -> dismiss()
+                state.isSaving -> Unit
+                state.isUnsure || isChanged(state) -> updateContent { it.copy(asksToLeave = true) }
+                else -> dismiss()
+            }
+        }
+
+        /** A photo or a voice still on its way in counts: it would be lost too. */
+        private fun isChanged(state: EditMomentUiState.Content): Boolean {
+            val loaded = loaded ?: return false
+            return state.draft.differsFrom(loaded) ||
+                cropGate.isActive ||
+                (snaps.formSnap as? FormSnap.Existing)?.id != loaded.sortedSnaps.firstOrNull()?.id ||
+                snaps.formSnap is FormSnap.Pending ||
+                voiceForm.isTaking ||
+                voiceForm.voice.value != loaded.voice?.let(FormVoice::Existing)
+        }
+
+        fun keepEditing() = updateContent { it.copy(asksToLeave = false) }
 
         fun dismiss() {
             if (content?.isSaving == true) return
             // A photo still loading or open in the editor opens nothing once the form is gone.
             cropGate.clear()
             loadJob?.cancel()
-            updateContent { it.copy(cropping = null) }
+            updateContent { it.copy(cropping = null, asksToLeave = false) }
             voiceForm.cancel()
             val id = userId
             viewModelScope.launch(start = CoroutineStart.ATOMIC) {
@@ -332,16 +429,8 @@ class EditMomentViewModel
         fun save() {
             val state = content ?: return
             if (!state.canSave || voiceForm.isSheetOpen) return
-            if (snaps.isUploading || cropGate.isActive) {
-                updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_uploading) }
-                return
-            }
-            if (snaps.hasFailed) {
-                updateContent { it.copy(saveErrorRes = R.string.pebble_save_error_photo_failed) }
-                return
-            }
-            voiceForm.block?.let { block ->
-                updateContent { it.copy(saveErrorRes = block.messageRes) }
+            waitingFor?.let { messageRes ->
+                updateContent { it.refused(messageRes) }
                 return
             }
             val momentId = loadedMomentId ?: return
@@ -402,7 +491,14 @@ class EditMomentViewModel
                             // Uploaded files stay for the retry; dismiss is the cleanup (A-3).
                             snaps.abortCommit()
                             voiceForm.abortCommit(error)
-                            updateContent { it.copy(isSaving = false, saveErrorRes = momentWriteErrorRes(error)) }
+                            updateContent {
+                                it.copy(
+                                    isSaving = false,
+                                    saveErrorRes = momentKeepErrorRes(failure),
+                                    saveFailures = it.saveFailures + 1,
+                                    isUnsure = it.isUnsure || !failure.isRefusal(),
+                                )
+                            }
                         },
                     )
                 }

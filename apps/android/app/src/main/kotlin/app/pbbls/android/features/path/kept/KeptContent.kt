@@ -1,5 +1,6 @@
 package app.pbbls.android.features.path.kept
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,11 +50,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
@@ -69,6 +68,9 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.Failure
+import app.pbbls.android.core.ui.failure
 import app.pbbls.android.features.path.EditLoadError
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.WhenSource
@@ -117,6 +119,8 @@ internal fun KeptContent(
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     voiceBand: (@Composable (VoiceNote) -> Unit)? = null,
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
 ) {
     val content = uiState as? KeptUiState.Content
     val isCramped =
@@ -129,6 +133,7 @@ internal fun KeptContent(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        KeptAnnounced(content, wayOut, saidBySheet)
         PebblesTopBar(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
@@ -166,6 +171,28 @@ internal fun KeptContent(
                 }
         }
     }
+}
+
+/** What failed on the page, wherever its line is; the question over it says by itself that the text is not saved. */
+@Composable
+private fun KeptAnnounced(
+    content: KeptUiState.Content?,
+    wayOut: KeptWayOut,
+    @StringRes saidBySheet: Int?,
+) {
+    val failures = content?.failures ?: KeptFailures()
+    AnnouncedFailures(
+        failure(R.string.moment_save_error_generic.takeIf { content == null && wayOut != KeptWayOut.FREE }),
+        failure(content?.fieldsErrorRes, failures.fields),
+        failure(content?.takeErrorRes, failures.take, saidOver = saidBySheet),
+        content?.notice?.takeIf { content.isNoticeSettled }?.let {
+            // The sharing sheet may have said the same sentence of the same save.
+            val isSaidOver = it == ShareNotice.Unchecked && saidBySheet == R.string.sharing_unchecked
+            Failure(noticeText(it, content), failures.share + failures.reads, isSaidOver)
+        },
+        failure(content?.peopleErrorRes, failures.reads),
+        isCovered = wayOut == KeptWayOut.ASKS,
+    )
 }
 
 /** What was typed will not save, and leaving gives it up, and nothing else: the moment stays kept. */
@@ -451,48 +478,52 @@ private fun Rest(
 }
 
 @Composable
+private fun noticeText(
+    notice: ShareNotice,
+    uiState: KeptUiState.Content,
+): String =
+    when (notice) {
+        ShareNotice.Refused -> {
+            val words = uiState.choice.words()
+            val resources = LocalResources.current
+            // With the bar, the bar says why nothing can be shown.
+            val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
+            listOfNotNull(words.notYetText(resources), why).joinToString(". ")
+        }
+        is ShareNotice.NotAdded -> stringResource(R.string.kept_not_added, notice.name)
+        ShareNotice.Unchecked -> stringResource(R.string.sharing_unchecked)
+        ShareNotice.StaysWithYou -> stringResource(R.string.sharing_stays_with_you)
+        ShareNotice.SomeoneGone -> stringResource(R.string.sharing_someone_gone)
+    }
+
+@Composable
 private fun Notice(
     notice: ShareNotice,
     uiState: KeptUiState.Content,
     actions: KeptActions,
 ) {
-    val retry = stringResource(R.string.action_retry)
+    val text = noticeText(notice, uiState)
     when (notice) {
-        ShareNotice.Refused ->
-            {
-                val words = uiState.choice.words()
-                val resources = LocalResources.current
-                // With the bar, the bar says why nothing can be shown.
-                val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
-                FailedLine(
-                    text = listOfNotNull(words.notYetText(resources), why).joinToString(". "),
-                    button = retry,
-                    isBusy = uiState.isSharing,
-                    enabled = uiState.canRetryShare,
-                    onPress = actions.onShow,
-                )
-            }
-        is ShareNotice.NotAdded ->
+        ShareNotice.Refused, is ShareNotice.NotAdded ->
             FailedLine(
-                text = stringResource(R.string.kept_not_added, notice.name),
-                button = retry,
+                text = text,
+                button = stringResource(R.string.action_retry),
                 isBusy = uiState.isSharing,
                 enabled = uiState.canRetryShare,
                 onPress = actions.onShow,
             )
         ShareNotice.Unchecked ->
             FailedLine(
-                text = stringResource(R.string.sharing_unchecked),
+                text = text,
                 button = stringResource(R.string.kept_check_again),
                 isBusy = uiState.isChecking,
                 onPress = actions.onCheckAgain,
             )
-        ShareNotice.StaysWithYou -> FailedLine(stringResource(R.string.sharing_stays_with_you))
-        ShareNotice.SomeoneGone -> FailedLine(stringResource(R.string.sharing_someone_gone))
+        ShareNotice.StaysWithYou, ShareNotice.SomeoneGone -> FailedLine(text)
     }
 }
 
-/** What did not go through, said as it comes, and the button that answers it, or the two of them. */
+/** What did not go through, and the button that answers it, or the two of them. Its page says it, with [AnnouncedFailures]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FailedLine(
@@ -503,7 +534,6 @@ internal fun FailedLine(
     onPress: () -> Unit = {},
     other: String? = null,
     onOther: () -> Unit = {},
-    isAnnounced: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     // In a large text the button would leave the sentence no width, and so would two: they go under it.
@@ -512,7 +542,7 @@ internal fun FailedLine(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = at.padding(vertical = Spacing.md).semantics { if (isAnnounced) liveRegion = LiveRegionMode.Polite },
+            modifier = at.padding(vertical = Spacing.md),
         )
     }
     val press: @Composable (String, Modifier, () -> Unit) -> Unit = { name, at, act ->

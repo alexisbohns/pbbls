@@ -271,6 +271,28 @@ class WhoWasThereViewModelTest {
         }
 
     @Test
+    fun `a Done that fails like the last is another failure, before, by and after the write`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.open(moment(tom))
+            h.reads.failMoment = IOException("offline")
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            h.reads.failMoment = null
+            h.writes.failOnPeople = postgrestException("nope")
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            h.writes.failOnPeople = IOException("offline")
+            h.viewModel.save(listOf("s-tom", "s-lea"))
+            advanceUntilIdle()
+            assertEquals(
+                3,
+                h.viewModel.sheet.value
+                    ?.failures,
+            )
+        }
+
+    @Test
     fun `when the people cannot be read nothing is written, the choice is kept and the next Done tries again`() =
         runTest {
             val h = Harness(backgroundScope)

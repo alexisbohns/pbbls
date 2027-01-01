@@ -40,6 +40,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.rememberTapHaptics
 import app.pbbls.android.core.data.voice.VoicePlayerState
+import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.features.path.voice.machine.VoiceMachineHost
 
 private const val TAG = "voice-sheets"
@@ -47,11 +48,14 @@ private const val TAG = "voice-sheets"
 /**
  * The sheets and questions of [controller], to compose once in a form's screen whether one is open or not: it also
  * asks for the microphone and tells the controller when the app comes and goes. A rotation is neither.
+ *
+ * @param onSays the page's line for a failure that the sheet on screen says by itself, or null.
  */
 @Composable
 fun VoiceFormSheets(
     controller: VoiceFormController,
     hapticsOn: () -> Boolean,
+    onSays: (Int?) -> Unit = {},
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
 
@@ -65,6 +69,9 @@ fun VoiceFormSheets(
     // The sheet on screen. It follows the controller's, but slides away before another takes its place.
     var shown by remember(controller) { mutableStateOf(state.sheet) }
     if (shown == null) LaunchedEffect(state.sheet) { shown = state.sheet }
+    val says by rememberUpdatedState(onSays)
+    val hasFailed = shown == VoiceSheet.LISTENING && controller.listeningMachine.source.upload == AttachedVoice.UploadState.FAILED
+    LaunchedEffect(hasFailed) { says(VoiceBlock.FAILED.messageRes.takeIf { hasFailed }) }
     shown?.let { sheet ->
         key(sheet) {
             VoiceSheetWindow(
@@ -149,7 +156,7 @@ private fun VoiceSheetWindow(
                     isLoading = player == VoicePlayerState.Loading,
                     isUnavailable = player == VoicePlayerState.Unavailable,
                     onDone = controller::closeListening,
-                    onRetry = controller::retryUpload,
+                    onRetry = { controller.retryFromSheet() },
                     onRemove = controller::askToRemove,
                 ) { modifier -> VoiceMachineHost(controller.listeningMachine, haptic, modifier) }
             }

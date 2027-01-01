@@ -203,6 +203,7 @@ class SharingViewModel
                 it.copy(
                     isSaving = false,
                     isUnchecked = isUnchecked,
+                    failures = it.failures + 1,
                     errorRes =
                         when {
                             someoneIsGone -> R.string.sharing_error_person_gone

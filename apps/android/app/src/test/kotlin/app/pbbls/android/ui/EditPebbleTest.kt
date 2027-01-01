@@ -91,7 +91,10 @@ class EditPebbleTest {
     private val reads = FakeMomentReadService(moments = mapOf(detail.id to detail))
     private var left = 0
 
-    private fun open() {
+    private fun open(
+        rows: EmotionRows = EmotionRows("joy", "fear", "peace"),
+        loads: Boolean = true,
+    ) {
         val viewModel =
             EditPebbleViewModel(
                 moments = reads,
@@ -102,7 +105,7 @@ class EditPebbleTest {
                 refs = refs,
                 time = UnhurriedTime(),
             )
-        val palettes = fakeEmotionPaletteService(EmotionRows("joy", "fear", "peace").engine).also { runBlocking { it.load() } }
+        val palettes = fakeEmotionPaletteService(rows.engine).also { if (loads) runBlocking { it.load() } }
         compose.setContent {
             PebblesTestHarness(graph = FakeServices(referenceData = refs), palettes = palettes) {
                 PebblesTheme { EditPebbleScreen(momentId = detail.id, onLeave = { left++ }, viewModel = viewModel) }
@@ -128,6 +131,15 @@ class EditPebbleTest {
     private fun systemBack() {
         Espresso.pressBack()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `it opens on lists that nobody is loading, and asks for them`() {
+        val rows = EmotionRows("joy", "fear", "peace")
+        refs.hasLoaded = false
+        open(rows, loads = false)
+        compose.waitUntil(5_000) { rows.requests == 1 }
+        assertEquals(1, refs.loadCount)
     }
 
     @Test

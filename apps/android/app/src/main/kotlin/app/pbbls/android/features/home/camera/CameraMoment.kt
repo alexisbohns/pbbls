@@ -34,6 +34,8 @@ import java.time.temporal.ChronoUnit
 
 private const val TAG = "home-camera"
 
+private class AnotherAccount : Exception("not the account this photo is for")
+
 /**
  * What Home shows of the camera moment: the camera piece is off (0.6, D6) and "Saving your photo…"
  * reads while [isSaving]; [isUnavailable] is the "No camera yet" alert; [errorRes] a failure line, with Retry and
@@ -82,6 +84,8 @@ class CameraMoment(
     private val userId: () -> String?,
     private val makeSnaps: () -> SnapUploadCoordinator,
     private val onKept: (momentId: String) -> Unit,
+    /** A photo given up whose save got no answer: a moment may have landed with it. */
+    private val onMaybeKept: () -> Unit,
     initialPendingShot: String? = null,
     private val onPendingShot: (String?) -> Unit = {},
     initialSent: String? = null,
@@ -90,6 +94,11 @@ class CameraMoment(
 ) {
     private val _state = MutableStateFlow(CameraMomentUiState())
     val state: StateFlow<CameraMomentUiState> = _state.asStateFlow()
+
+    private val mutableFailures = MutableStateFlow(0)
+
+    /** How many times a photo failed: one that fails like the last is said again. */
+    val failures: StateFlow<Int> = mutableFailures.asStateFlow()
 
     /** One processed photo on its way to being a moment; every retry is this same photo, id and all. */
     private inner class Shot(
@@ -104,11 +113,24 @@ class CameraMoment(
         var unanswered: UnansweredSave? = unanswered
             private set
 
+        /** Whoever took it is still signed in: its files are in that account's folder, and nobody else sends them. */
+        val isOwners get() = userId == this@CameraMoment.userId()
+
         val keep =
-            KeepOnce(writes, reads, unanswered) {
+            KeepOnce(OwnedWrites(this), reads, unanswered) {
                 this.unanswered = it
                 remember()
             }
+    }
+
+    /** `save_moment` for the owner only: looking for a lost save takes time, and the account may have changed since. */
+    private inner class OwnedWrites(
+        private val shot: Shot,
+    ) : MomentWriteServicing by writes {
+        override suspend fun saveMoment(payload: MomentSavePayload): String {
+            if (!shot.isOwners) throw AnotherAccount()
+            return writes.saveMoment(payload)
+        }
     }
 
     /** What outlives the process of a photo in Storage and not known to be a moment yet. */
@@ -173,6 +195,7 @@ class CameraMoment(
         val shot =
             runCatchingCancellable { photos.newShot() }.getOrElse { error ->
                 Log.e(TAG, "no file for a camera shot", error)
+                mutableFailures.update { it + 1 }
                 _state.update { it.copy(errorRes = R.string.home_quick_error) }
                 return null
             }
@@ -222,6 +245,7 @@ class CameraMoment(
         val shot = held ?: return
         held = null
         _state.update { it.copy(errorRes = null, canRetry = false) }
+        if (shot.unanswered != null) onMaybeKept()
         scope.launch(start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) { shot.snaps.cancelAndCleanup(shot.userId) }
         }
@@ -236,6 +260,7 @@ class CameraMoment(
                 try {
                     error = task()
                 } finally {
+                    if (error != null) mutableFailures.update { it + 1 }
                     _state.update { it.copy(isSaving = false, errorRes = error, canRetry = held != null) }
                 }
             }
@@ -276,10 +301,13 @@ class CameraMoment(
     private suspend fun send(shot: Shot): Int? {
         held = shot
         val snaps = shot.snaps
+        if (!shot.isOwners) return refusedToAnother()
         when {
             snaps.formSnap == null && shot.processed != null -> snaps.attach(shot.processed, shot.userId)
             snaps.hasFailed -> snaps.retryCurrent(shot.userId)
         }
+        // An upload takes time.
+        if (!shot.isOwners) return refusedToAnother()
         val snap =
             snaps.pendingSnapForPayload() ?: run {
                 Log.e(TAG, "camera upload did not finish; nothing saved")
@@ -300,8 +328,18 @@ class CameraMoment(
             },
             onFailure = { error ->
                 Log.e(TAG, "camera save_moment failed", error)
-                if (error.isRefusal()) R.string.home_quick_error else momentKeepErrorRes(error)
+                when {
+                    error is AnotherAccount -> R.string.record_signed_out_error
+                    error.isRefusal() -> R.string.home_quick_error
+                    else -> momentKeepErrorRes(error)
+                }
             },
         )
+    }
+
+    @StringRes
+    private fun refusedToAnother(): Int {
+        Log.w(TAG, "the account changed since the photo was taken; nothing sent")
+        return R.string.record_signed_out_error
     }
 }

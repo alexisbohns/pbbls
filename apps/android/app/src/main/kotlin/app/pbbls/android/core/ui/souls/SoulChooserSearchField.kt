@@ -25,6 +25,8 @@ import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.ui.AnnouncedFailures
+import app.pbbls.android.core.ui.failure
 
 private const val TAG = "SoulChooserSearch"
 
@@ -52,6 +54,7 @@ fun SoulChooserSearchField(
         }
     }
     Column(modifier = modifier.padding(horizontal = PebblesTheme.spacing.lg)) {
+        AnnouncedFailures(failure(state.createErrorRes, state.createFailures))
         SearchBar(
             modifier = Modifier.fillMaxWidth(),
             windowInsets = WindowInsets(0),

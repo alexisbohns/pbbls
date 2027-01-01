@@ -11,6 +11,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -44,7 +46,11 @@ fun PebblesPrimaryButton(
         contentPadding = ButtonDefaults.contentPaddingFor(PebblesActionHeight),
     ) {
         if (isLoading) {
-            LoadingIndicator(color = LocalContentColor.current, modifier = Modifier.size(24.dp))
+            // What it does is still said: the spinner has no words.
+            LoadingIndicator(
+                color = LocalContentColor.current,
+                modifier = Modifier.size(24.dp).clearAndSetSemantics { contentDescription = text },
+            )
         } else {
             // Centred, or a label wrapped by a large font scale sits against the left edge.
             Text(text = text, style = ButtonDefaults.textStyleFor(PebblesActionHeight), textAlign = TextAlign.Center)

@@ -35,6 +35,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.SAVE_WAITS
 import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
@@ -150,8 +151,12 @@ data class CaptureFlowUiState(
     val canCrop: Boolean = false,
     /** Why the last pick is not here. Apart from the save's own error, which it must not hide. */
     @StringRes val photoErrorRes: Int? = null,
+    /** How many picks were not brought here: one that fails like the last is said again. */
+    val photoFailures: Int = 0,
     /** "Several" was asked for while a photo or a voice was on its way, or had failed. */
     val isSeveralRefused: Boolean = false,
+    /** How many times it was: each press is answered. */
+    val severalRefusals: Int = 0,
     /** Who the moment is for. */
     val choice: SharingChoiceState = SharingChoiceState(),
     /** Restored from before its save was answered: the moment is kept, and this screen is only on its way out. */
@@ -171,13 +176,21 @@ data class CaptureFlowUiState(
                 snapBlockedMessageRes == null &&
                 voiceBlockedMessageRes == null
 
+    /** Words, and nothing that makes a moment (D3). */
+    val hasOnlyWords: Boolean get() = !flow.isFrozen && !flow.canSave && flow.hasInput
+
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
 
-    /** The start page's line: why "Several" was refused, while it still holds, else why the last pick is not here. */
+    /** Why "Several" was refused, while it still holds. */
+    @get:StringRes
+    val severalRefusedRes: Int?
+        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused }
+
+    /** The start page's line: [severalRefusedRes], else why the last pick is not here. */
     @get:StringRes
     val startLineRes: Int?
-        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused } ?: photoErrorRes
+        get() = severalRefusedRes ?: photoErrorRes
 
     /** Why [atOnce] is not kept yet; null while it is on its way. */
     @get:StringRes
@@ -309,6 +322,9 @@ class CaptureFlowViewModel
         /** Form-scoped (M42 D6), held by the ViewModel so a rotation mid-upload keeps the upload. */
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
 
+        /** The error on the page is a Retry's: it goes with what it was about. */
+        private var isRetryRefused = false
+
         /** The moment's voice, from the record key to the save. A kept take goes to the page, as on iOS. */
         val voiceForm: VoiceFormController =
             voices.create(
@@ -316,6 +332,7 @@ class CaptureFlowViewModel
                 userId = { userId },
                 isFrozen = { model.isFrozen },
                 keepsAtOnce = { isPageUntouched },
+                onRetryRefused = ::refuseRetry,
                 onKept = { atOnce ->
                     model.goTo(CaptureStep.MOMENT)
                     if (atOnce) beginAtOnce(AtOnce.VOICE)
@@ -383,7 +400,14 @@ class CaptureFlowViewModel
         /** The library tile's busy state: a photo being read, or made ready for its upload. */
         private val isPicking: Boolean get() = pickCount > 0 || cropGate.isLoading
 
+        /** "Photo is still uploading." was said to who pressed too soon: it is not true for longer than the wait. */
+        private fun endWaits() {
+            val stillWaits = waitingFor
+            SAVE_WAITS.forEach { if (it != stillWaits) model.waitIsOver(it) }
+        }
+
         private fun publishPick() {
+            endWaits()
             _uiState.update { it.copy(isPicking = isPicking, canCrop = cropSource != null, snapBlockedMessageRes = blockedBySnap()) }
             saveOnceLanded()
         }
@@ -473,6 +497,8 @@ class CaptureFlowViewModel
                     // showed through the exit animation instead of flipping to "Add a photo".
                     if (model.state.value.isSaved) return@collect
                     model.hasSnap = snap != null
+                    endRefusedRetry()
+                    endWaits()
                     // Advance on a new snap id only: an upload state change (FAILED to UPLOADED after a retry) keeps
                     // the same id, and must not bounce someone who came back through Change photo.
                     val id = (snap as? FormSnap.Pending)?.snap?.id
@@ -499,6 +525,8 @@ class CaptureFlowViewModel
                     // As for the photo: the screen keeps what it showed through the exit animation.
                     if (model.state.value.isSaved) return@collect
                     model.hasVoice = voice != null
+                    endRefusedRetry()
+                    endWaits()
                     if (persistsDraft) keepVoice(voice)
                     _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
                     saveOnceLanded()
@@ -576,6 +604,7 @@ class CaptureFlowViewModel
             _uiState.update {
                 it.copy(
                     isSeveralRefused = isRefused,
+                    severalRefusals = it.severalRefusals + if (isRefused) 1 else 0,
                     snapBlockedMessageRes = blockedBySnap(),
                     voiceBlockedMessageRes = voiceForm.block?.messageRes,
                 )
@@ -712,7 +741,9 @@ class CaptureFlowViewModel
         private fun showPhotoError(
             @StringRes messageRes: Int?,
         ) {
-            _uiState.update { it.copy(photoErrorRes = messageRes) }
+            _uiState.update {
+                it.copy(photoErrorRes = messageRes, photoFailures = it.photoFailures + if (messageRes == null) 0 else 1)
+            }
             // The shot is not coming: the page is back, and says why.
             if (messageRes != null) endAtOnce()
         }
@@ -742,13 +773,26 @@ class CaptureFlowViewModel
             save()
         }
 
+        /** Only the account that took the photo or the voice sends it. Said until it goes, or is on its way at last. */
+        private fun refuseRetry() {
+            isRetryRefused = true
+            showPhotoError(R.string.record_signed_out_error)
+        }
+
+        private fun endRefusedRetry() {
+            if (!isRetryRefused) return
+            isRetryRefused = false
+            _uiState.update { if (it.photoErrorRes == R.string.record_signed_out_error) it.copy(photoErrorRes = null) else it }
+        }
+
         /** Retry on what is kept at once: its upload if that is what failed, under the same id, then its save. */
         fun onRetryAtOnce() {
             if (_uiState.value.atOnce == null || model.isFrozen) return
             savesWhenLanded = true
             when {
                 snaps.hasFailed -> onRetryPhoto()
-                voiceForm.block == VoiceBlock.FAILED -> voiceForm.retryUpload()
+                voiceForm.block == VoiceBlock.FAILED ->
+                    if (!voiceForm.retryUpload()) refuseRetry()
                 else -> saveOnceLanded()
             }
         }
@@ -847,8 +891,9 @@ class CaptureFlowViewModel
 
         fun onRetryPhoto() {
             if (model.isFrozen) return
-            val id = userId ?: return showPhotoError(R.string.record_signed_out_error)
-            photoJob = viewModelScope.launch { snaps.retryCurrent(id) }
+            val id = userId ?: return refuseRetry()
+            photoJob =
+                viewModelScope.launch { if (!snaps.retryCurrent(id)) refuseRetry() }
         }
 
         /** The cross on the photo. The date it gave stays: only the credit goes. */

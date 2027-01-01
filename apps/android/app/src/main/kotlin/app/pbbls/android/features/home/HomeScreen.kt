@@ -70,6 +70,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val camera by moments.camera.state.collectAsStateWithLifecycle()
+    val cameraFailures by moments.camera.failures.collectAsStateWithLifecycle()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), moments.camera::onResult)
     ObserveUiEffects(moments.effects) { effect ->
         when (effect) {
@@ -128,6 +129,7 @@ fun HomeScreen(
         },
         hapticsOn = { viewModel.hapticsOn },
         camera = camera,
+        cameraFailures = cameraFailures,
         onDismissCameraError = moments.camera::dismissError,
         onRetryCamera = moments.camera::retry,
         onDiscardCamera = moments.camera::discard,

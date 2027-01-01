@@ -27,6 +27,8 @@ data class CaptureFlowState(
     val hasEditedDate: Boolean = false,
     val seededFromPhoto: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    /** How many times a save failed: one that fails like the last is said again. */
+    val failures: Int = 0,
 ) {
     /** Saving or saved: no step change, photo change, or save of its content. */
     val isFrozen: Boolean get() = isSaving || isSaved
