@@ -1,6 +1,8 @@
 package app.pbbls.android.features.path.sharing
 
 import app.pbbls.android.R
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
@@ -16,7 +18,9 @@ import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +44,7 @@ class SharingViewModelTest {
     private val vm by lazy { fakeSharing(connections, profiles, reads, writes) }
 
     private val photo = listOf(MomentSnap("snap-1", "user-1/snap-1", 0))
+    private val personGone get() = postgrestException("connection_not_found", sqlState = "P0002")
     private val sheet get() = vm.sheet.value!!
 
     private fun detail(
@@ -129,7 +134,7 @@ class SharingViewModelTest {
             vm.toggle("c-1")
             vm.toggle("c-2")
             connections.connections = listOf(connection("c-1", "Léa"))
-            writes.failOnAudience = postgrestException("connection_not_found", sqlState = "P0002")
+            writes.failOnAudience = personGone
             vm.save()
             advanceUntilIdle()
             assertEquals(R.string.sharing_error_person_gone, sheet.errorRes)
@@ -138,7 +143,7 @@ class SharingViewModelTest {
         }
 
     @Test
-    fun `offline keeps the choice, says so, and Save tries again`() =
+    fun `a lost answer keeps the choice, never says nothing changed, and Save tries again`() =
         runTest {
             vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
             advanceUntilIdle()
@@ -146,12 +151,94 @@ class SharingViewModelTest {
             writes.failOnAudience = IOException("offline")
             vm.save()
             advanceUntilIdle()
-            assertEquals(R.string.sharing_error, sheet.errorRes)
+            assertEquals(R.string.sharing_unchecked, sheet.errorRes)
             assertEquals(MomentAudience.PUBLIC, sheet.level)
             vm.save()
             advanceUntilIdle()
             assertEquals(1, writes.audiences.size)
             assertNull(vm.sheet.value)
+        }
+
+    @Test
+    fun `after a lost answer, only you can still be chosen and saved`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            writes.failOnAudience = IOException("offline")
+            val effects = recordEffects(vm.effects)
+            vm.save()
+            advanceUntilIdle()
+            effects.stop()
+            assertEquals("the page under the sheet has to read it", listOf(SharingEffect.Unchecked("moment-1")), effects.values)
+
+            vm.choose(MomentAudience.SECRET)
+            assertTrue("the same as what the sheet opened on, which may no longer be true", sheet.canSave)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(listOf("moment-1" to MomentSharing.ONLY_ME), writes.audiences)
+            assertNull(vm.sheet.value)
+        }
+
+    @Test
+    fun `a refusal after a lost answer does not say that nothing changed`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            writes.failOnAudience = IOException("offline")
+            vm.save()
+            advanceUntilIdle()
+            writes.failOnAudience = postgrestException("audience_not_allowed")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_unchecked, sheet.errorRes)
+        }
+
+    @Test
+    fun `the only person picked, refused as gone, leaves the list and the choice even when the list cannot be read`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PEOPLE)
+            vm.toggle("c-1")
+            writes.failOnAudience = personGone
+            connections.failNext = IOException("offline")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error_person_gone, sheet.errorRes)
+            assertEquals(emptySet<String>(), sheet.selectedIds)
+            assertEquals(listOf("c-2"), sheet.connections.map { it.connectionId })
+            assertEquals("the list without them stands", PeoplePhase.LOADED, sheet.people)
+            assertFalse(sheet.canSave)
+        }
+
+    @Test
+    fun `one of several gone, and no list to tell who, is still said as that`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PEOPLE)
+            vm.toggle("c-1")
+            vm.toggle("c-2")
+            writes.failOnAudience = personGone
+            connections.failNext = IOException("offline")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error_person_gone, sheet.errorRes)
+            assertEquals("nobody is dropped by guess", setOf("c-1", "c-2"), sheet.selectedIds)
+        }
+
+    @Test
+    fun `a refusal says nothing changed`() =
+        runTest {
+            vm.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            advanceUntilIdle()
+            vm.choose(MomentAudience.PUBLIC)
+            writes.failOnAudience = postgrestException("audience_not_allowed")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(R.string.sharing_error, sheet.errorRes)
         }
 
     @Test
@@ -225,5 +312,74 @@ class SharingViewModelTest {
             vm.nameRow(people)
             advanceUntilIdle()
             assertEquals(1, connections.listCount)
+        }
+
+    @Test
+    fun `the sheet starts from the latest that is known, not from an older read that answers late`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            val opening = fakeSharing(connections, profiles, reads, writes, audiences)
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            reads.moments = mapOf("moment-1" to detail(hasPhoto = false))
+            val old = CompletableDeferred<Unit>()
+            reads.momentGate = old
+            opening.open("moment-1", SharingPage.CHOICES)
+            runCurrent()
+            audiences.send("moment-1", public) {}
+            old.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(public, opening.sheet.value!!.saved)
+            assertEquals(MomentAudience.PUBLIC, opening.sheet.value!!.level)
+        }
+
+    @Test
+    fun `a sharing without an answer leaves the sheet nothing to start from`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            val opening = fakeSharing(connections, profiles, reads, writes, audiences)
+            reads.moments = mapOf("moment-1" to detail(hasPhoto = false))
+            val answer = CompletableDeferred<Unit>()
+            launch { audiences.send("moment-1", MomentSharing.of(MomentAudience.PUBLIC)) { answer.await() } }
+            runCurrent()
+            val effects = recordEffects(opening.effects)
+            opening.open("moment-1", SharingPage.CHOICES)
+            runCurrent()
+            effects.stop()
+            assertNull(opening.sheet.value)
+            assertEquals(listOf<SharingEffect>(SharingEffect.Unavailable), effects.values)
+            answer.complete(Unit)
+        }
+
+    @Test
+    fun `an older list of people that answers late never brings back someone gone`() =
+        runTest {
+            val gates = ArrayDeque<CompletableDeferred<List<Connection>>>()
+            val slow =
+                object : ConnectionsServicing by connections {
+                    override suspend fun list() = CompletableDeferred<List<Connection>>().also(gates::addLast).await()
+                }
+            val lea = connection("c-1", "Léa")
+            val tom = connection("c-2", "Tom")
+            val held = fakeSharing(slow, profiles, reads, writes)
+            held.open(detail(hasPhoto = false), SharingPage.CHOICES)
+            runCurrent()
+            // A second read of the list, then the save that says someone is gone.
+            held.retryPeople()
+            runCurrent()
+            gates[1].complete(listOf(lea, tom))
+            runCurrent()
+            held.choose(MomentAudience.PEOPLE)
+            held.toggle("c-1")
+            writes.failOnAudience = personGone
+            held.save()
+            runCurrent()
+            assertEquals(3, gates.size)
+            gates[0].complete(listOf(lea, tom))
+            runCurrent()
+            assertEquals(listOf(tom), held.sheet.value!!.connections)
+            gates[2].complete(listOf(tom))
+            advanceUntilIdle()
+            assertEquals(listOf(tom), held.sheet.value!!.connections)
+            assertEquals(listOf(tom), held.connections.value)
         }
 }

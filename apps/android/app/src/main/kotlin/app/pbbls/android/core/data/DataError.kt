@@ -78,6 +78,12 @@ fun DataError.storedNothing(): Boolean =
  */
 fun Throwable.isRefusal(): Boolean = this is PostgrestRestException && !code.isNullOrBlank()
 
+/**
+ * `set_moment_audience` refused because someone picked is no longer a connection. [DataError.NotFound] does not tell it
+ * from a moment that is gone: the server raises both with the same state.
+ */
+fun Throwable.isConnectionGone(): Boolean = this is PostgrestRestException && error == "connection_not_found"
+
 /** The one named condition that is a product limit rather than a conflict. */
 private const val MEDIA_QUOTA_EXCEEDED = "media_quota_exceeded"
 

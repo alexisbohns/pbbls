@@ -79,17 +79,4 @@ class BottomSheetSceneStrategyTest {
             )
         assertNull(scene)
     }
-
-    @Test
-    fun `an entry that draws its own sheet is overlaid over what is below`() {
-        val below = entry(PebblesKey.Home, sheet = false)
-        val quick = NavEntry<NavKey>(PebblesKey.QuickMoment(), metadata = BottomSheetSceneStrategy.selfSheet()) {}
-
-        val scene = sceneFor(listOf(below, quick))
-
-        assertTrue(scene is OverlayScene<*>)
-        assertEquals(listOf(quick), scene!!.entries)
-        assertEquals(listOf(below), (scene as OverlayScene<NavKey>).overlaidEntries)
-        assertEquals(scene, sceneFor(listOf(below, quick)))
-    }
 }

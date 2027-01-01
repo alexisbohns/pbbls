@@ -2,6 +2,8 @@ package app.pbbls.android.features.path.capture
 
 import app.pbbls.android.R
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.features.path.sharing.Pick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,6 +51,29 @@ class CaptureFlowModelTest {
     }
 
     @Test
+    fun `a page is untouched until something is on it, on its way, or someone is picked`() {
+        fun untouched(
+            state: CaptureFlowState = CaptureFlowState(),
+            photoIsComing: Boolean = false,
+            pick: Pick = Pick.ME,
+            hasUnansweredSave: Boolean = false,
+        ) = state.isUntouched(photoIsComing, pick, hasUnansweredSave)
+
+        assertTrue(untouched())
+        assertTrue("a blank name is nothing", untouched(CaptureFlowState(CaptureDraft(name = " "))))
+        assertFalse(untouched(CaptureFlowState(CaptureDraft(name = "a"))))
+        assertFalse("words count, though they are not a moment", untouched(CaptureFlowState(CaptureDraft(description = "a"))))
+        assertFalse(untouched(CaptureFlowState(hasSnap = true)))
+        assertFalse(untouched(CaptureFlowState(hasVoice = true)))
+        assertFalse(untouched(CaptureFlowState(hasEditedDate = true)))
+        assertFalse(untouched(CaptureFlowState(isKept = true)))
+        assertFalse(untouched(photoIsComing = true))
+        assertFalse(untouched(hasUnansweredSave = true))
+        assertFalse(untouched(pick = Pick(MomentAudience.PEOPLE, listOf("c-1"))))
+        assertFalse(untouched(pick = Pick(MomentAudience.PUBLIC, emptyList())))
+    }
+
+    @Test
     fun `the name clamps at forty and the words at two hundred and eighty`() {
         model.setName("x".repeat(41))
         assertEquals(40, model.draft.name.length)
@@ -65,8 +90,10 @@ class CaptureFlowModelTest {
         model.applyCaptureDate(taken)
         assertEquals(taken, model.draft.happenedAt)
         assertEquals(WhenSource.PHOTO, model.state.value.whenSource)
+        // A photo without a date keeps the one on screen, and takes no credit for it.
         model.applyCaptureDate(null)
         assertEquals(taken, model.draft.happenedAt)
+        assertEquals(WhenSource.NOW, model.state.value.whenSource)
     }
 
     @Test

@@ -20,7 +20,10 @@ class FakeComposerMedia : ComposerMedia {
     var prewarmCount = 0
         private set
 
-    /** What [processCropped] returns once armed; unarmed, both photo methods throw as above. */
+    /** The picks sent up whole, oldest first. */
+    val wholes = mutableListOf<CropSource>()
+
+    /** What [processWhole] and [processCropped] return once armed; unarmed, the photo methods throw as above. */
     var processed: ProcessedImage? = null
 
     /** Holds [cropSource] until completed, for "a pick still being read" cases. */
@@ -29,10 +32,10 @@ class FakeComposerMedia : ComposerMedia {
     /** Gates taken one per [cropSource] call, first come first served, before [loadGate]: picks read out of order. */
     val loadGates = ArrayDeque<CompletableDeferred<Unit>>()
 
-    /** Holds [processCropped] until completed, for "a cropped photo still being processed" cases. */
+    /** Holds [processWhole] and [processCropped] until completed, for "a cropped photo still being processed" cases. */
     var processGate: CompletableDeferred<Unit>? = null
 
-    /** Gates taken one per [processCropped] call, first come first served, before [processGate]. */
+    /** Gates taken one per photo processed, first come first served, before [processGate]. */
     val processGates = ArrayDeque<CompletableDeferred<Unit>>()
 
     /** The pick's EXIF date, carried by the crop source; none by default. */
@@ -52,6 +55,13 @@ class FakeComposerMedia : ComposerMedia {
             throw it
         }
         return CropSource(image = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888), captureDate = captureDateResult)
+    }
+
+    override suspend fun processWhole(source: CropSource): ProcessedImage {
+        val armed = processed ?: error("the photo path is not armed: set processed first")
+        wholes += source
+        (processGates.removeFirstOrNull() ?: processGate)?.await()
+        return armed
     }
 
     override suspend fun processCropped(

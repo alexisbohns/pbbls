@@ -663,6 +663,8 @@
     <string name="photo_remove_a11y">Remove photo</string>
     <string name="pebble_save_error_photo_uploading">Photo is still uploading.</string>
     <string name="pebble_save_error_photo_failed">Photo upload failed. Retry or remove it.</string>
+    <string name="photo_unreadable">Couldn\'t read this photo.</string>
+    <string name="photo_crop">Crop</string>
     <string name="moment_save_error_generic">Couldn\'t save. Please try again.</string>
     <!-- A save of a new moment that got no answer, or whose look-up failed (F5): it may be kept, and a retry never makes a second one. -->
     <string name="moment_error_unchecked">We couldn\'t check that your moment was kept. Try again: it won\'t be kept twice.</string>
@@ -688,17 +690,15 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
-    <string name="capture_save">Save moment</string>
     <string name="capture_close_title">Keep this moment?</string>
     <string name="capture_moment_title">Your moment</string>
+    <string name="capture_new_title">New moment</string>
     <string name="capture_field_name">NAME</string>
+    <string name="capture_name_placeholder">What do you call it?</string>
     <string name="capture_field_when">WHEN</string>
     <string name="capture_field_words">A FEW WORDS</string>
     <string name="capture_words_placeholder">What happened?</string>
-    <string name="capture_words_karma">+1 karma as a pebble</string>
-    <string name="capture_change_photo">Change photo</string>
     <string name="capture_photo_uploading">Uploading…</string>
-    <string name="capture_just_save">Just save</string>
     <string name="capture_just_write">Just write</string>
     <string name="capture_take_photo_a11y">Take a photo</string>
     <string name="capture_library">Library</string>
@@ -707,7 +707,7 @@
     <string name="capture_when_sheet_title">When did it happen?</string>
     <string name="capture_when_today">Today</string>
     <string name="capture_when_yesterday">Yesterday</string>
-    <string name="capture_when_from_photo">From your photo · %1$s</string>
+    <string name="capture_when_from_photo">from the photo</string>
 
     <!-- ==== Glyph carve studio (M43 · Android Glyph Studio &amp; Store) ==== -->
     <string name="carve_title">New glyph</string>
@@ -829,7 +829,6 @@
     <string name="connection_detail_more_a11y">More</string>
 
     <!-- Who sees each part of a moment (#1852) -->
-    <string name="sharing_only_me">Only me</string>
     <string name="sharing_some_people">Some people</string>
     <string name="sharing_my_connections">My connections</string>
     <string name="sharing_anyone_with_link">Anyone with the link</string>
@@ -845,7 +844,7 @@
     <string name="sharing_photo_keep">Keep the photo private</string>
     <string name="sharing_photo_first_time">Pick one. Your answer is kept for next time, and you can change it in Settings.</string>
     <string name="sharing_photo_stays_private">The photo stays private.</string>
-    <string name="sharing_always_private">Your emotions, voice notes and cards stay private.</string>
+    <string name="sharing_always_private">Your pebble, voices and cards stay yours.</string>
     <string name="sharing_pick_someone">Pick at least one person.</string>
     <string name="sharing_shows_nothing">Nothing would show: this moment has no name or description.</string>
     <string name="sharing_shows_nothing_photo">Nothing would show: this moment has no name or description, and its photo stays private.</string>
@@ -854,6 +853,48 @@
     <string name="sharing_unavailable">Couldn\'t open who can see it. Please try again.</string>
     <string name="sharing_photo_failed_title">The photo is still private</string>
     <string name="sharing_photo_failed_message">Your moment is saved, but its photo couldn\'t be shared.</string>
+    <string name="sharing_face_me">Me</string>
+    <string name="sharing_face_connections">Connections</string>
+    <string name="sharing_face_public">Public</string>
+    <string name="sharing_face_other">Other</string>
+    <string name="sharing_keep_me">Keep for me</string>
+    <string name="sharing_keep_one">Keep and show to %1$s</string>
+    <string name="sharing_keep_two">Keep and show to %1$s and %2$s</string>
+    <plurals name="sharing_keep_many">
+        <item quantity="one">Keep and show to %1$d person</item>
+        <item quantity="other">Keep and show to %1$d people</item>
+    </plurals>
+    <string name="sharing_keep_connections">Keep and show to my connections</string>
+    <string name="sharing_keep_public">Keep and make public</string>
+    <string name="sharing_show_me">Show to…</string>
+    <string name="sharing_show_one">Show to %1$s</string>
+    <string name="sharing_show_two">Show to %1$s and %2$s</string>
+    <plurals name="sharing_show_many">
+        <item quantity="one">Show to %1$d person</item>
+        <item quantity="other">Show to %1$d people</item>
+    </plurals>
+    <string name="sharing_show_connections">Show to my connections</string>
+    <string name="sharing_show_public">Make public</string>
+    <string name="sharing_unheard_one">%1$s won\'t hear your voice. Without a name or words, there would be nothing to see.</string>
+    <string name="sharing_unheard">Nobody will hear your voice. Without a name or words, there would be nothing to see.</string>
+    <string name="sharing_unchecked">Your moment is kept, but we couldn\'t check who can see it.</string>
+    <string name="sharing_stays_with_you">Your moment is kept, for you only. Nobody you picked is still connected with you.</string>
+    <string name="sharing_someone_gone">Someone you picked is no longer a connection.</string>
+    <string name="sharing_and_photo">And the photo?</string>
+    <string name="sharing_photo_too">The photo too?</string>
+    <string name="sharing_photo_yes">Yes</string>
+    <string name="sharing_photo_no">No</string>
+    <string name="sharing_voice_not_seen">%1$s will see the name and date. Not your voice.</string>
+    <string name="sharing_stack_a11y">%1$s. Change who is picked</string>
+    <string name="sharing_unfold_a11y">Who sees it: %1$s. Change</string>
+    <string name="sharing_kept_one">Kept for you. %1$s can\'t see it yet</string>
+    <string name="sharing_kept_two">Kept for you. %1$s and %2$s can\'t see it yet</string>
+    <string name="sharing_kept_connections">Kept for you. Your connections can\'t see it yet</string>
+    <string name="sharing_kept_public">Kept for you. It isn\'t public yet</string>
+    <plurals name="sharing_kept_many">
+        <item quantity="one">Kept for you. %1$d person can\'t see it yet</item>
+        <item quantity="other">Kept for you. %1$d people can\'t see it yet</item>
+    </plurals>
 
     <!-- Report (#839) -->
     <string name="report_reason_harassment">Harassment</string>
@@ -938,7 +979,6 @@
     <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Start with a picture</string>
-    <string name="record_photo_subtitle">Pick one, or write it from memory.</string>
     <string name="record_valence_title">How did it land?</string>
     <string name="record_emotion_title">What did you feel?</string>
     <string name="record_life_title">What part of life?</string>
@@ -950,7 +990,6 @@
     <string name="record_action_continue">Continue</string>
     <string name="record_step_a11y">Step %1$d of %2$d</string>
     <string name="record_back_a11y">Back</string>
-    <string name="record_name_placeholder">Name</string>
     <string name="record_name_remaining_a11y">%1$d characters left</string>
     <string name="record_photo_retry">Retry</string>
     <string name="record_close_keep_going">Keep going</string>
@@ -997,13 +1036,6 @@
     <!-- Home's quick actions (#1376, iOS home.shortcut.*): each one's label and spoken name. -->
     <string name="home_shortcut_camera">Camera</string>
     <string name="home_shortcut_quick">Quick moment</string>
-    <!-- The quick moment sheet (#1717, iOS QuickMomentForm). -->
-    <string name="quick_moment_title">Quick moment</string>
-    <string name="quick_moment_name_placeholder">What happened?</string>
-    <string name="quick_moment_note_placeholder">A few words</string>
-    <string name="quick_moment_add_note">Add a note</string>
-    <string name="quick_moment_take_photo">Take a photo</string>
-    <string name="quick_moment_choose_library">Choose from library</string>
     <string name="home_shortcut_pebble">New pebble</string>
     <!-- The camera moment's refused save (the quick moment sheet that shared it is gone, record-flow D13). -->
     <string name="home_quick_error">Couldn\'t save the moment. Try again.</string>

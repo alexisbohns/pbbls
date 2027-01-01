@@ -109,8 +109,8 @@ class CompleteFlowTest : AppUiTest() {
             )
         moments.moments =
             mapOf(
-                "moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null),
-                "moment-2" to UiFixtures.momentDetail(id = "moment-2", name = "Hike", pebble = null),
+                "moment-1" to UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null, sharing = MomentSharing.ONLY_ME),
+                "moment-2" to UiFixtures.momentDetail(id = "moment-2", name = "Hike", pebble = null, sharing = MomentSharing.ONLY_ME),
             )
     }
 
@@ -347,13 +347,16 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.richer_record_another).assertDoesNotExist()
 
         onText(R.string.richer_who_can_see).performClick()
-        onText(R.string.sharing_anyone_with_link).performClick()
+        // Public says what it means under its name.
+        compose
+            .onNode(hasText(string(R.string.sharing_face_public)) and hasText(string(R.string.sharing_anyone_with_link)))
+            .performClick()
         onText(R.string.action_save).performClick()
         compose.waitForIdle()
 
         assertEquals(listOf("moment-1" to MomentSharing.of(MomentAudience.PUBLIC)), writes.audiences)
         // The row now reads the new value, beside its title.
-        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.sharing_anyone_with_link))).assertExists()
+        compose.onNode(hasText(string(R.string.richer_who_can_see)) and hasText(string(R.string.sharing_face_public))).assertExists()
 
         finishKeepingTheCard()
         onText(R.string.path_objects_its_card).assertDoesNotExist()
@@ -470,7 +473,7 @@ class CompleteFlowTest : AppUiTest() {
         onText(R.string.path_objects_its_card).assertDoesNotExist()
         onText(R.string.capture_just_write).performClick()
         // The first capture's name is gone: the save waits for one.
-        onText(R.string.capture_just_save).assertIsNotEnabled()
+        onText(R.string.sharing_keep_me).assertIsNotEnabled()
         assertEquals(listOf("Walk"), writes.saved.map { it.name })
     }
 

@@ -113,7 +113,8 @@ class HeldObjectLoadTest {
 
     private val seed: PathMoment = UiFixtures.pathMoment()
 
-    // With its audience, as every row the server answers has: the seed already prints a secret pebble's row.
+    // With its audience, as every row the server answers has. The page is told it too (`seedSharing`), as when this phone
+    // has read the moment before: a seed never says it from its own visibility.
     private val loaded = UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)
 
     private var ui by mutableStateOf<PebbleDetailUiState>(PebbleDetailUiState.Loading)
@@ -143,6 +144,7 @@ class HeldObjectLoadTest {
                             onBack = {},
                             flightMomentId = seeded?.id,
                             seed = seeded,
+                            seedSharing = loaded.sharing,
                             drawing = { counting },
                         )
                     }

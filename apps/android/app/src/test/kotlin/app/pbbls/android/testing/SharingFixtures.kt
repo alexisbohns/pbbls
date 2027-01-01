@@ -2,15 +2,18 @@ package app.pbbls.android.testing
 
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionPeer
+import app.pbbls.android.core.data.ConnectionsServicing
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.SharingViewModel
 
 /** A [SharingViewModel] over fakes, for a screen rendered without Hilt. */
 fun fakeSharing(
-    connections: FakeConnectionsService = FakeConnectionsService(),
+    connections: ConnectionsServicing = FakeConnectionsService(),
     profiles: FakeProfileService = FakeProfileService(),
     reads: FakeMomentReadService = FakeMomentReadService(),
     writes: FakeMomentWriteService = FakeMomentWriteService(),
-) = SharingViewModel(connections, profiles, reads, writes)
+    audiences: AudienceKnowledge = AudienceKnowledge(),
+) = SharingViewModel(connections, profiles, reads, writes, audiences)
 
 fun connection(
     id: String,

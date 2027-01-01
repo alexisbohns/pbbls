@@ -136,30 +136,25 @@ sealed interface PebblesKey : NavKey {
     ) : PebblesKey,
         BarKey
 
-    /**
-     * The quick moment (#1717, iOS #1715): a Material bottom sheet over Home, the bar kept under its
-     * scrim, that saves the moment as it is and then opens it on the Path. The sheet is the entry's own
-     * ([BottomSheetSceneStrategy.selfSheet]), so it can hold a swipe back while something is typed.
-     * [promptReason] is the onboarding hand-off's slug (#1510 D9).
-     */
+    // ---- Modal: full-screen, the bar is covered ----
+
+    /** What the quick moment was before it became [Capture]'s moment page: kept so a stack saved then still opens it. */
     @Serializable
     data class QuickMoment(
         val promptReason: String? = null,
-    ) : PebblesKey,
-        BarKey
-
-    // ---- Modal: full-screen, the bar is covered ----
+    ) : PebblesKey {
+        val asCapture: Capture get() = Capture(startsAtMomentPage = true, promptReason = promptReason)
+    }
 
     /**
-     * Capture: a photo, then the moment page, saved with `save_moment` (#1048, #1515). What New pebble opens.
-     * [chainsComplete] is Home's New pebble (#1383 D7, iOS `CaptureFlowView(chainsComplete:)`): the page's
-     * one save hands the moment straight to [CompletePebble], with no "Just save". Defaulted, so a stack
-     * saved while this was a `data object` still decodes.
+     * Capture: the start page, then the moment page (#1048, #1515). What New pebble opens.
+     * [chainsComplete] is Home's New pebble (#1383 D7, iOS `CaptureFlowView(chainsComplete:)`): keeping the moment
+     * goes straight on to [CompletePebble]. Defaulted, so a stack saved while this was a `data object` still decodes.
      */
     @Serializable
     data class Capture(
         val chainsComplete: Boolean = false,
-        /** Quick moment (D13) as a full page: kept so a stack saved before [QuickMoment] still decodes. */
+        /** Quick moment (D13): opened on the moment page, with no start page behind it. */
         val startsAtMomentPage: Boolean = false,
         /** The onboarding hand-off's reason, a stable slug: picks the name field's prompt (#1510 D9). */
         val promptReason: String? = null,
@@ -286,7 +281,7 @@ enum class CompleteOrigin {
             CARD -> null
             CAPTURE -> PebblesKey.Capture()
             HOME_NEW_PEBBLE -> PebblesKey.Capture(chainsComplete = true)
-            QUICK_MOMENT -> PebblesKey.QuickMoment()
+            QUICK_MOMENT -> PebblesKey.Capture(startsAtMomentPage = true)
             HOME_TASK -> null
         }
 }

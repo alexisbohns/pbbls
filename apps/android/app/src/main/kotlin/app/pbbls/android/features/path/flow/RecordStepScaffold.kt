@@ -9,20 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.designsystem.PebblesPrimaryButton
 import app.pbbls.android.core.designsystem.Spacing
 
@@ -32,8 +28,7 @@ import app.pbbls.android.core.designsystem.Spacing
  */
 sealed interface RecordStepAction {
     /**
-     * Full-width prominent button — Continue on Complete's `valence`, the saves on Capture's
-     * moment page (the main one under [PrimaryWithSecondary]), Make a pebble on Complete's `privacy`.
+     * Full-width prominent button — Continue on Complete's `valence`, Make a pebble on Complete's `privacy`.
      */
     data class Primary(
         val label: String,
@@ -41,21 +36,10 @@ sealed interface RecordStepAction {
         val isLoading: Boolean,
         val onClick: () -> Unit,
     ) : RecordStepAction
-
-    /**
-     * Capture's moment page: the primary save ("Save & make it a pebble") and the plain save beneath it as
-     * a text button. [secondaryIsLoading] swaps the secondary's label for a spinner while its own save is in flight.
-     */
-    data class PrimaryWithSecondary(
-        val primary: Primary,
-        val secondaryLabel: String,
-        val onSecondary: () -> Unit,
-        val secondaryIsLoading: Boolean = false,
-    ) : RecordStepAction
 }
 
 /**
- * Shared geometry for every step: a title, a scrolling content slot, an optional fixed slot under it, and one
+ * Shared geometry for every step: a title, a scrolling content slot, and one
  * optional button beneath them — ports iOS `RecordStepScaffold`.
  *
  * Steps supply content and a button role and never their own layout, so the
@@ -84,8 +68,6 @@ fun RecordStepScaffold(
      * scrolls throws at measure time.
      */
     contentScrolls: Boolean = true,
-    /** A row held under the content, in thumb reach, that does not scroll with it (the photo step's controls, #1659). */
-    fixedSlot: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -132,41 +114,17 @@ fun RecordStepScaffold(
                 EdgeFade(top = false, modifier = Modifier.align(Alignment.BottomCenter))
             }
         }
-        if (fixedSlot != null) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) { fixedSlot() }
-        }
         Spacer(Modifier.height(Spacing.lg))
 
         when (action) {
             null -> Unit
             is RecordStepAction.Primary -> PrimaryAction(action)
-            is RecordStepAction.PrimaryWithSecondary -> {
-                PrimaryAction(action.primary)
-                val secondaryEnabled = action.primary.enabled && !action.primary.isLoading && !action.secondaryIsLoading
-                TextButton(
-                    onClick = action.onSecondary,
-                    enabled = secondaryEnabled,
-                    modifier = Modifier.padding(bottom = Spacing.sm),
-                ) {
-                    if (action.secondaryIsLoading) {
-                        LoadingIndicator(color = colors.primary, modifier = Modifier.size(SecondarySpinner))
-                    } else {
-                        Text(
-                            text = action.secondaryLabel,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (secondaryEnabled) colors.primary else colors.onSurface.copy(alpha = DISABLED_ALPHA),
-                        )
-                    }
-                }
-            }
         }
     }
 }
 
 /** The height of a fade, and of the content padding that keeps it off resting content. */
 private val FadeHeight = Spacing.lg
-
-private val SecondarySpinner = 24.dp
 
 /** `surface` to `surface` at zero alpha: the same hue, so the edge never greys. */
 @Composable
@@ -184,9 +142,6 @@ private fun EdgeFade(
                 .background(Brush.verticalGradient(if (top) listOf(surface, clear) else listOf(clear, surface))),
     )
 }
-
-/** M3's disabled content opacity; an explicit text colour does not pick it up from the button. */
-private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 private fun PrimaryAction(action: RecordStepAction.Primary) {

@@ -9,17 +9,28 @@ import android.graphics.Shader
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.capture.CaptureFlowState
 import app.pbbls.android.features.path.capture.CaptureFlowUiState
 import app.pbbls.android.features.path.capture.CaptureStep
+import app.pbbls.android.features.path.capture.Unshared
+import app.pbbls.android.features.path.flow.steps.MomentField
+import app.pbbls.android.features.path.flow.steps.MomentMediaActions
+import app.pbbls.android.features.path.sharing.PeoplePhase
+import app.pbbls.android.features.path.sharing.PhotoAnswer
+import app.pbbls.android.features.path.sharing.Pick
+import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.sharing.SuggestionAnswer
 import com.android.tools.screenshot.PreviewTest
 import java.io.ByteArrayOutputStream
 import java.time.OffsetDateTime
@@ -52,6 +63,26 @@ private fun previewThumb(): ByteArray {
     return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 }
 
+private val people =
+    listOf("Léa", "Tom", "Inès", "Sam").mapIndexed { index, name ->
+        Connection("c-$index", "2026-10-0${index + 1}T00:00:00Z", ConnectionPeer(displayName = name))
+    }
+
+private fun picked(
+    vararg ids: String,
+    level: MomentAudience = MomentAudience.PEOPLE,
+    photo: PhotoAnswer = PhotoAnswer(usual = PhotoAnswer.Usual.Known(true)),
+) = SharingChoiceState(
+    connections = people,
+    people = PeoplePhase.LOADED,
+    suggested = SuggestionAnswer(people.map { it.connectionId }),
+    pick = if (level == MomentAudience.PEOPLE) Pick(level, ids.toList()) else Pick(level, emptyList()),
+    photo = photo,
+)
+
+private val dusk get() = pendingSnap(AttachedSnap.UploadState.UPLOADED, withThumb = true)
+private const val WORDS = "On a parlé du train de nuit. Elle dit oui, moi je dis presque."
+
 @Composable
 private fun CapturePreview(
     step: CaptureStep,
@@ -62,12 +93,16 @@ private fun CapturePreview(
     @StringRes errorRes: Int? = null,
     @StringRes blockedRes: Int? = null,
     closeConfirm: Boolean = false,
-    closeOffersSave: Boolean = false,
     chainsComplete: Boolean = false,
     cameraAvailable: Boolean = false,
     isPicking: Boolean = false,
     voice: FormVoice? = null,
     offersVoice: Boolean = true,
+    choice: SharingChoiceState = SharingChoiceState(connections = people, people = PeoplePhase.LOADED),
+    typing: MomentField? = null,
+    unshared: Unshared? = null,
+    @StringRes photoErrorRes: Int? = null,
+    startsAtMomentPage: Boolean = false,
 ) {
     val flow =
         CaptureFlowState(
@@ -87,7 +122,6 @@ private fun CapturePreview(
                 snap = snap,
                 snapBlockedMessageRes = blockedRes,
                 isCloseConfirmPresented = closeConfirm,
-                closeOffersSave = closeOffersSave,
                 chainsComplete = chainsComplete,
                 cameraAvailable = cameraAvailable,
                 isPicking = isPicking,
@@ -99,18 +133,24 @@ private fun CapturePreview(
                         AttachedVoice.UploadState.UPLOADED, null -> null
                     },
                 offersVoice = offersVoice,
+                startsAtMomentPage = startsAtMomentPage,
+                photo = (snap as? FormSnap.Pending)?.snap?.localThumb?.takeIf { it.isNotEmpty() },
+                canCrop = snap != null && !isPicking,
+                photoErrorRes = photoErrorRes,
+                choice = choice.copy(hasText = name.isNotBlank() || words.isNotBlank(), hasPhoto = snap != null, hasVoice = voice != null),
+                unshared = unshared,
             ),
         model = model,
-        onPickPhoto = {},
-        onTakePhoto = {},
-        onRetryPhoto = {},
-        onRemovePhoto = {},
+        onBack = {},
         onSave = {},
         onSaveThenComplete = {},
         onClose = {},
         onSaveFromClose = {},
         onKeepGoing = {},
         onDiscard = {},
+        media = MomentMediaActions(onTake = if (cameraAvailable) ({}) else null),
+        isKeyboardUp = typing != null,
+        initialField = typing,
     )
 }
 
@@ -141,7 +181,7 @@ fun Capture_PhotoNoCameraNoMicrophone() {
     PebblesTheme { CapturePreview(CaptureStep.PHOTO, offersVoice = false) }
 }
 
-/** Back here through Change photo: the tile shows the current photo. */
+/** Back here from the moment page: the tile shows the current photo. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
@@ -188,7 +228,7 @@ fun Capture_PhotoUploading() {
     }
 }
 
-/** Nothing typed, no photo and no voice: both saves disabled, "Add a photo" and "Add a voice". */
+/** Nothing typed, no photo and no voice: the button waits, "Add a photo" and "Add a voice". */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -220,7 +260,7 @@ fun Capture_MomentCounter() {
     PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", words = "w".repeat(250)) }
 }
 
-/** A photo still uploading, its date seeded from it: the ring, the label, and "From your photo". */
+/** A photo still uploading, its date seeded from it: the spinner, and "from the photo". */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -228,7 +268,7 @@ fun Capture_MomentCounter() {
 @Composable
 fun Capture_MomentUploading() {
     PebblesTheme {
-        // The blocked state the app is in while a photo uploads: both saves disabled.
+        // The blocked state the app is in while a photo uploads: the button waits.
         CapturePreview(
             CaptureStep.MOMENT,
             snap = pendingSnap(AttachedSnap.UploadState.UPLOADING),
@@ -238,7 +278,7 @@ fun Capture_MomentUploading() {
     }
 }
 
-/** A photo alone is a moment: both saves enabled without a name. */
+/** A photo alone is a moment: the button works without a name. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Composable
@@ -246,7 +286,7 @@ fun Capture_MomentPhotoOnly() {
     PebblesTheme { CapturePreview(CaptureStep.MOMENT, snap = pendingSnap(AttachedSnap.UploadState.UPLOADED), seededFromPhoto = true) }
 }
 
-/** An upload that failed: the orange label, Retry, and the saves held back. */
+/** An upload that failed: the orange label, Retry, and the button held back. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -262,7 +302,7 @@ fun Capture_MomentFailed() {
     }
 }
 
-/** A voice alone is a moment: the chip with its length, both saves enabled without a name. */
+/** A voice alone is a moment: the chip with its length, the button works without a name. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "dark", showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
@@ -272,7 +312,7 @@ fun Capture_MomentVoice() {
     PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.UPLOADED)) }
 }
 
-/** A voice still uploading: the chip says so, and the saves wait. */
+/** A voice still uploading: the chip says so, and the button waits. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -296,7 +336,7 @@ fun Capture_MomentVoiceFailed() {
     }
 }
 
-/** Home's New pebble (#1383 D7): one save, and no "Just save". */
+/** Home's New pebble (#1383 D7): one button, and no second one under it. */
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
@@ -333,7 +373,19 @@ fun CaptureMomentUnchecked() {
 @Preview(showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
 @Composable
 fun Capture_CloseConfirmWithSave() {
-    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", closeConfirm = true, closeOffersSave = true) }
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", closeConfirm = true) }
+}
+
+/** The dialog keeps and shows in one tap, so its button names them (contract point 7). */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Preview(name = "fr-fs2", showBackground = true, heightDp = 720, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_CloseConfirmForSomeone() {
+    PebblesTheme {
+        CapturePreview(CaptureStep.PHOTO, name = "Swim at dawn", closeConfirm = true, choice = picked("c-0", "c-1"))
+    }
 }
 
 /** Words only cannot save: the dialog asks, and offers no Save moment. */
@@ -353,4 +405,173 @@ fun Capture_CloseConfirm() {
     PebblesTheme {
         CapturePreview(CaptureStep.PHOTO, snap = pendingSnap(AttachedSnap.UploadState.UPLOADING), closeConfirm = true)
     }
+}
+
+/** The canvas's A3: a photo, a name, a date from the photo, words. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 780, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "fs2", showBackground = true, heightDp = 780, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_MomentPhoto() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            name = "Soir au bord de l’eau",
+            words = WORDS,
+            snap = dusk,
+            seededFromPhoto = true,
+            choice = picked(),
+        )
+    }
+}
+
+/** One person picked, the usual photo answer a switch. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 780, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "fs2", showBackground = true, heightDp = 780, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_MomentForOne() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            name = "Soir au bord de l’eau",
+            words = WORDS,
+            snap = dusk,
+            seededFromPhoto = true,
+            choice = picked("c-0"),
+        )
+    }
+}
+
+/** The first photo answer, and three people stacked. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "fs2", showBackground = true, heightDp = 780, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_MomentForManyFirstPhoto() {
+    PebblesTheme {
+        val choice = picked("c-0", "c-1", "c-2", photo = PhotoAnswer(usual = PhotoAnswer.Usual.Known(null)))
+        CapturePreview(CaptureStep.MOMENT, name = "Soir au bord de l’eau", snap = dusk, choice = choice)
+    }
+}
+
+/** By link. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_MomentPublic() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Soir au bord de l’eau", choice = picked(level = MomentAudience.PUBLIC)) }
+}
+
+/** The canvas's C3: a voice alone, meant for Léa. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "fs2", showBackground = true, heightDp = 780, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_MomentNothingToShow() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.UPLOADED), choice = picked("c-0")) }
+}
+
+/** The canvas's C4: a name and a voice. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_MomentVoiceAndName() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            name = "Dimanche",
+            voice = pendingVoice(AttachedVoice.UploadState.UPLOADED),
+            choice = picked("c-0"),
+        )
+    }
+}
+
+/** The canvas's A2k: the name being typed, in what the keyboard leaves. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 440, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 440, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "fs2", showBackground = true, heightDp = 440, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_TypingName() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            name = "Soir au bord",
+            snap = dusk,
+            seededFromPhoto = true,
+            choice = picked("c-0"),
+            typing = MomentField.NAME,
+        )
+    }
+}
+
+/** The canvas's A3k: the words being typed, a voice still there to be heard. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 440, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 440, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Preview(name = "fs2", showBackground = true, heightDp = 440, locale = "fr", fontScale = 2f)
+@Composable
+fun Capture_TypingWords() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            name = "Soir au bord de l’eau",
+            words = WORDS,
+            snap = dusk,
+            voice = pendingVoice(AttachedVoice.UploadState.UPLOADED),
+            choice = picked("c-0", "c-1", "c-2", photo = PhotoAnswer(usual = PhotoAnswer.Usual.Known(null))),
+            typing = MomentField.WORDS,
+        )
+    }
+}
+
+/** The canvas's C3k: the reason over the folded line. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 440, locale = "fr")
+@Composable
+fun Capture_TypingNothingToShow() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.MOMENT,
+            voice = pendingVoice(AttachedVoice.UploadState.UPLOADED),
+            choice = picked("c-0"),
+            typing = MomentField.NAME,
+        )
+    }
+}
+
+/** A photo that could not be read, on the start page and opened directly on the moment page. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_PhotoUnreadable() {
+    PebblesTheme { CapturePreview(CaptureStep.PHOTO, cameraAvailable = true, photoErrorRes = R.string.photo_unreadable) }
+}
+
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_MomentPhotoUnreadable() {
+    PebblesTheme {
+        CapturePreview(CaptureStep.MOMENT, cameraAvailable = true, photoErrorRes = R.string.photo_unreadable, startsAtMomentPage = true)
+    }
+}
+
+/** Kept, and refused to Léa. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_Unshared() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Dimanche", choice = picked("c-0"), unshared = Unshared(isUnchecked = false)) }
+}
+
+/** Kept, and nobody knows who sees it. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Composable
+fun Capture_Unchecked() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Dimanche", choice = picked("c-0"), unshared = Unshared(isUnchecked = true)) }
 }

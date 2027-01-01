@@ -58,6 +58,9 @@ class SnapProcessor
                 CropSource(ImagePipeline.decodeUpright(context, uri, CropSource.WORKING_MAX_EDGE_PX), date)
             }
 
+        /** The pick as it is, as both upload renditions; [source] stays usable for a crop. CPU work, so on Default. */
+        suspend fun processWhole(source: CropSource): ProcessedImage = withContext(default) { ImagePipeline.process(source.image) }
+
         /** Done in the editor: what the window shows, as both upload renditions. CPU work, so on Default. */
         suspend fun processCropped(
             source: CropSource,

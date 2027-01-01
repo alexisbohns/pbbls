@@ -26,10 +26,13 @@ import javax.inject.Singleton
  */
 interface ComposerMedia {
     /**
-     * A pick, read for the crop editor (#1659): the working image and its EXIF capture date, read
+     * A pick or a shot, read (#1659): the working image and its EXIF capture date, read
      * before the decode drops the metadata. Throws when the photo does not decode.
      */
     suspend fun cropSource(uri: Uri): CropSource
+
+    /** The pick as it is, uncropped, as the upload renditions. [source] can still be cropped afterwards. */
+    suspend fun processWhole(source: CropSource): ProcessedImage
 
     /** Done in the crop editor: what the window shows, as the upload renditions. */
     suspend fun processCropped(
@@ -56,6 +59,8 @@ class AndroidComposerMedia
         private val valencePrewarmer: ValencePrewarmer,
     ) : ComposerMedia {
         override suspend fun cropSource(uri: Uri): CropSource = snapProcessor.cropSource(context, uri)
+
+        override suspend fun processWhole(source: CropSource): ProcessedImage = snapProcessor.processWhole(source)
 
         override suspend fun processCropped(
             source: CropSource,

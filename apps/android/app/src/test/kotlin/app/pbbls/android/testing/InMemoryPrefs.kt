@@ -6,6 +6,15 @@ import android.content.SharedPreferences
 internal class InMemoryPrefs : SharedPreferences {
     private val values = mutableMapOf<String, Any?>()
 
+    /** Writes on the disk before they returned, and the others, which a kill right after loses. */
+    var commits = 0
+        private set
+    var applies = 0
+        private set
+
+    /** The disk is full: `commit` says so. */
+    var commitsFail = false
+
     override fun getBoolean(
         key: String?,
         defValue: Boolean,
@@ -23,11 +32,20 @@ internal class InMemoryPrefs : SharedPreferences {
             private val removed = mutableSetOf<String>()
 
             override fun apply() {
+                applies += 1
+                write()
+            }
+
+            private fun write() {
                 removed.forEach { values.remove(it) }
                 values.putAll(pending)
             }
 
-            override fun commit(): Boolean = true.also { apply() }
+            override fun commit(): Boolean {
+                commits += 1
+                write()
+                return !commitsFail
+            }
 
             override fun putString(
                 key: String?,

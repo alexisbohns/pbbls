@@ -1,7 +1,6 @@
 package app.pbbls.android.features.path.flow.steps
 
 import android.app.Application
-import app.pbbls.android.features.path.capture.WhenSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,17 +28,14 @@ class RecordWhenChipTest {
 
     private fun label(
         at: String,
-        source: WhenSource = WhenSource.NOW,
         locale: Locale = english,
     ) = whenLabel(
         happenedAt = OffsetDateTime.parse(at),
         today = today,
         zone = zone,
         locale = locale,
-        source = source,
         todayLabel = "Today",
         yesterdayLabel = "Yesterday",
-        fromPhoto = { "From your photo · $it" },
         weekdayAndDate = { it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)) },
     )
 
@@ -67,17 +63,6 @@ class RecordWhenChipTest {
     fun `a fixture's weekday is the real one`() {
         // The iOS plan once labelled a Friday a Wednesday: 2026-10-14 is a Wednesday.
         assertEquals("Wed, Oct 14", weekdayAndDate(ZonedDateTime.of(2026, 10, 14, 10, 30, 0, 0, zone), english))
-    }
-
-    @Test
-    fun `from a photo wraps the whole label`() {
-        val l = label("2026-10-11T10:30:00+02:00", WhenSource.PHOTO)
-        assertTrue(l, l.startsWith("From your photo · Sun, Oct 11, "))
-    }
-
-    @Test
-    fun `an edited date is not wrapped`() {
-        assertTrue(!label("2026-10-11T10:30:00+02:00", WhenSource.EDITED).startsWith("From"))
     }
 
     @Test

@@ -195,4 +195,10 @@ class PebblesKeysTest {
             assertTrue("$it must not be a tab", it !is TopLevelKey)
         }
     }
+
+    @Test
+    fun `a quick moment saved while it was a sheet opens the moment page, its prompt kept`() {
+        val restored = Json.decodeFromString<PebblesKey.QuickMoment>("""{"promptReason":"remember"}""")
+        assertEquals(PebblesKey.Capture(startsAtMomentPage = true, promptReason = "remember"), restored.asCapture)
+    }
 }

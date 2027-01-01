@@ -9,8 +9,10 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.voice.VoicePlayerState
 import app.pbbls.android.core.model.CompleteSnapshot
+import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
@@ -20,6 +22,7 @@ import app.pbbls.android.features.path.objects.choosing.CardChoicePhase
 import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
@@ -162,6 +165,43 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
+
+    @Test
+    fun `after a sharing without an answer the page says nothing until the moment is read, and a save then still counts`() =
+        runTest {
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail()))
+            val changes = PathChanges()
+            val viewModel =
+                PebbleDetailViewModel(
+                    service,
+                    FakeMomentWriteService(),
+                    FakeCompleteSnapshotStore(),
+                    FakeSupabaseService(session = testSession("user-1")),
+                    snapAspect(),
+                    machines(),
+                    HapticsPreference(inMemorySettings()),
+                    changes,
+                    PathSeeds(),
+                    FakeReferenceDataService(),
+                    mainDispatcherRule.dispatcher,
+                )
+            viewModel.start("moment-1")
+            advanceUntilIdle()
+
+            service.failMoment = IOException("offline")
+            viewModel.onAudienceUnknown()
+            assertEquals(PebbleDetailUiState.Loading, viewModel.uiState.value)
+            advanceUntilIdle()
+            assertEquals(PebbleDetailUiState.Error, viewModel.uiState.value)
+
+            // The sheet is still up over the page, and its next save lands.
+            val public = MomentSharing.of(MomentAudience.PUBLIC)
+            service.failMoment = null
+            service.moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = public))
+            viewModel.onAudienceSaved()
+            advanceUntilIdle()
+            assertEquals(public, (viewModel.uiState.value as PebbleDetailUiState.Content).detail.sharing)
         }
 
     /** Rotation, as far as a JVM test carries it: re-running `start` with the same id does not refetch. */
@@ -693,6 +733,7 @@ class PebbleDetailViewModelTest {
     private fun detailViewModel(
         service: FakeMomentReadService,
         snapshots: FakeCompleteSnapshotStore,
+        audiences: AudienceKnowledge = AudienceKnowledge(),
     ) = PebbleDetailViewModel(
         service,
         FakeMomentWriteService(),
@@ -705,6 +746,7 @@ class PebbleDetailViewModelTest {
         PathSeeds(),
         FakeReferenceDataService(),
         mainDispatcherRule.dispatcher,
+        audiences = audiences,
     )
 
     @Test
@@ -1558,5 +1600,89 @@ class PebbleDetailViewModelTest {
             running.unlock()
             advanceUntilIdle()
             assertTrue(rig.viewModel.uiState.value is PebbleDetailUiState.Content)
+        }
+
+    // ---- Who sees the moment: never fewer people than the truth ----
+
+    private class Opened(
+        val service: FakeMomentReadService,
+        val audiences: AudienceKnowledge,
+        val viewModel: PebbleDetailViewModel,
+    ) {
+        /** What the page says; the page itself is there. */
+        val label get() = (viewModel.uiState.value as PebbleDetailUiState.Content).detail.sharing
+
+        fun readAgain(gate: CompletableDeferred<Unit>?) {
+            service.momentGate = gate
+            viewModel.onResumed()
+        }
+    }
+
+    private val public = MomentSharing.of(MomentAudience.PUBLIC)
+
+    /** An opened moment only its person sees. */
+    private fun TestScope.opened(): Opened {
+        val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)))
+        val audiences = AudienceKnowledge()
+        val page = Opened(service, audiences, detailViewModel(service, FakeCompleteSnapshotStore(), audiences))
+        page.viewModel.start("moment-1")
+        page.viewModel.onResumed()
+        advanceUntilIdle()
+        assertEquals(MomentSharing.ONLY_ME, page.label)
+        return page
+    }
+
+    @Test
+    fun `after a saved sharing the page says it, even when the read after it fails`() =
+        runTest {
+            val page = opened()
+            page.service.failMoment = IOException("offline")
+            page.audiences.send("moment-1", public) {}
+            page.viewModel.onAudienceSaved()
+            advanceUntilIdle()
+            assertEquals(public, page.label)
+            page.viewModel.onResumed()
+            advanceUntilIdle()
+            assertEquals(public, page.label)
+        }
+
+    @Test
+    fun `while a sharing waits for its answer, and once it is lost, the page names nobody`() =
+        runTest {
+            val page = opened()
+            val answer = CompletableDeferred<Unit>()
+            launch { runCatching { page.audiences.send("moment-1", public) { answer.await() } } }
+            runCurrent()
+            assertNull(page.label)
+            page.readAgain(gate = null)
+            advanceUntilIdle()
+            assertNull("read before the answer", page.label)
+
+            // The page has not been told yet, as when it is behind another app: it says nothing either.
+            answer.completeExceptionally(IOException("lost"))
+            page.service.failMoment = IOException("offline")
+            page.readAgain(gate = null)
+            advanceUntilIdle()
+            assertNull(page.label)
+
+            page.service.failMoment = null
+            page.service.moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = public))
+            page.viewModel.onAudienceUnknown()
+            advanceUntilIdle()
+            assertEquals(public, page.label)
+        }
+
+    @Test
+    fun `a read of the page that a sharing crossed does not change who sees the moment`() =
+        runTest {
+            val page = opened()
+            val old = CompletableDeferred<Unit>()
+            page.readAgain(old)
+            runCurrent()
+            page.audiences.send("moment-1", public) {}
+            // It answers before the page has heard of the sharing.
+            old.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(public, page.label)
         }
 }

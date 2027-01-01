@@ -51,6 +51,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.designsystem.ListGroup
 import app.pbbls.android.core.designsystem.ListGroupItemScope
@@ -61,7 +62,6 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.PebblesTopBar
 import app.pbbls.android.core.designsystem.PebblesTopBarTextButton
 import app.pbbls.android.core.model.MomentAudience
-import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.ui.PeerGlyphMark
 
 /** Two names and a large font must leave the part its own title. */
@@ -87,7 +87,8 @@ class SharingActions(
 internal fun SharingSheet(
     viewModel: SharingViewModel,
     haptics: (TapHaptic) -> Unit,
-    onSaved: (MomentSharing) -> Unit,
+    onSaved: () -> Unit,
+    onUnchecked: () -> Unit,
     onUnavailable: () -> Unit = {},
 ) {
     val state by viewModel.sheet.collectAsStateWithLifecycle()
@@ -95,8 +96,9 @@ internal fun SharingSheet(
         when (effect) {
             is SharingEffect.Saved -> {
                 haptics(TapHaptic.SELECTION)
-                onSaved(effect.sharing)
+                onSaved()
             }
+            is SharingEffect.Unchecked -> onUnchecked()
             SharingEffect.Unavailable -> onUnavailable()
         }
     }
@@ -223,7 +225,8 @@ internal fun SharingSheetContent(
                 when (state.page) {
                     SharingPage.PARTS -> PartsPage(state, actions)
                     SharingPage.CHOICES -> ChoicesPage(state, actions)
-                    SharingPage.PEOPLE -> PeoplePage(state, actions)
+                    SharingPage.PEOPLE ->
+                        PeopleList(state.people, state.connections, state.selectedIds, actions.onToggle, actions.onRetryPeople)
                 }
             }
         }
@@ -327,7 +330,12 @@ private fun ChoicesPage(
                         isSelected = state.level == level,
                         enabled = !state.isSaving,
                         onClick = { actions.onChoose(level) },
-                        detail = names.takeIf { level == MomentAudience.PEOPLE },
+                        detail =
+                            when (level) {
+                                MomentAudience.PEOPLE -> names
+                                MomentAudience.PUBLIC -> stringResource(R.string.sharing_anyone_with_link)
+                                else -> null
+                            },
                         opens = level == MomentAudience.PEOPLE,
                     )
                 }
@@ -355,26 +363,29 @@ private fun Notices(state: SharingState) {
 /** The caller's connections, any number of them picked. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PeoplePage(
-    state: SharingState,
-    actions: SharingActions,
+internal fun PeopleList(
+    phase: PeoplePhase,
+    connections: List<Connection>,
+    pickedIds: Set<String>,
+    onToggle: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val someone = stringResource(R.string.connections_unnamed_peer)
     when {
-        state.people == PeoplePhase.LOADING -> Box(Modifier.fillMaxWidth(), Alignment.Center) { LoadingIndicator() }
-        state.people == PeoplePhase.FAILED ->
+        phase == PeoplePhase.LOADING -> Box(Modifier.fillMaxWidth(), Alignment.Center) { LoadingIndicator() }
+        phase == PeoplePhase.FAILED ->
             CenteredNote(stringResource(R.string.connections_load_error)) {
-                TextButton(onClick = actions.onRetryPeople) { Text(stringResource(R.string.action_retry)) }
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             }
-        state.connections.isEmpty() -> CenteredNote(stringResource(R.string.connections_empty))
+        connections.isEmpty() -> CenteredNote(stringResource(R.string.connections_empty))
         else ->
             ListGroup(
                 items =
-                    state.connections.map { connection ->
+                    connections.map { connection ->
                         {
-                            val isPicked = connection.connectionId in state.selectedIds
+                            val isPicked = connection.connectionId in pickedIds
                             SegmentedListItem(
-                                onClick = { actions.onToggle(connection.connectionId) },
+                                onClick = { onToggle(connection.connectionId) },
                                 shapes = shapes,
                                 colors = colors,
                                 modifier =

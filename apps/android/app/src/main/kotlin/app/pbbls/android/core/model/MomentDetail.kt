@@ -48,9 +48,13 @@ data class MomentDetail(
                 MomentSharing.of(it, audienceConnectionIds.orEmpty().toSet(), photosShared == true)
             }
 
-    /** [sharing] as just saved, before a reload brings it back. */
-    fun withSharing(sharing: MomentSharing): MomentDetail =
-        copy(audience = sharing.level.wire, audienceConnectionIds = sharing.connectionIds.toList(), photosShared = sharing.photosShared)
+    /** This moment with what is known of who sees it instead of what it was read with; null says nothing. */
+    fun withSharing(sharing: MomentSharing?): MomentDetail =
+        copy(
+            audience = sharing?.level?.wire,
+            audienceConnectionIds = sharing?.connectionIds?.toList(),
+            photosShared = sharing?.photosShared,
+        )
 
     /** [people] as just saved, before a reload brings it back. The server keeps the pebble's own list in step. */
     fun withPeople(people: List<SoulRef>): MomentDetail = copy(souls = people, pebble = pebble?.copy(souls = people))

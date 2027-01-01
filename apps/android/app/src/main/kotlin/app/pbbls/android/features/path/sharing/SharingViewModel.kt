@@ -8,10 +8,11 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionsServicing
-import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
+import app.pbbls.android.core.data.isConnectionGone
+import app.pbbls.android.core.data.isRefusal
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
@@ -38,6 +39,11 @@ sealed interface SharingEffect {
         val sharing: MomentSharing,
     ) : SharingEffect
 
+    /** A save's answer was lost: who sees [momentId] is not known until it is read again. */
+    data class Unchecked(
+        val momentId: String,
+    ) : SharingEffect
+
     /** The moment could not be read, so there is no sheet to show. */
     data object Unavailable : SharingEffect
 }
@@ -55,6 +61,7 @@ class SharingViewModel
         private val profiles: ProfileServicing,
         private val reads: MomentReadServicing,
         private val writes: MomentWriteServicing,
+        private val audiences: AudienceKnowledge,
     ) : ViewModel() {
         private val _sheet = MutableStateFlow<SharingState?>(null)
 
@@ -72,24 +79,32 @@ class SharingViewModel
         private var opening: Job? = null
         private var naming: Job? = null
 
+        /** The lists of people asked for, and the latest shown: an older one that answers late never brings someone back. */
+        private var listsAsked = 0
+        private var listShown = 0
+
         /** The row is about to print [sharing]: named people need their names. A failed read leaves "Some people". */
         fun nameRow(sharing: MomentSharing?) {
             val ids = sharing?.connectionIds.orEmpty()
             if (naming?.isActive == true || _connections.value.map { it.connectionId }.containsAll(ids)) return
             naming =
                 viewModelScope.launch {
+                    val turn = ++listsAsked
                     runCatchingCancellable { connectionsService.list() }
-                        .onSuccess { _connections.value = it }
+                        .onSuccess { if (isLatest(turn)) _connections.value = it }
                         .onFailure { Log.w(TAG, "names for the sharing row failed", it) }
                 }
         }
 
+        /** Opens on [detail]; one that does not say who sees it is read again first. */
         fun open(
             detail: MomentDetail,
             root: SharingPage,
         ) {
             if (_sheet.value != null) return
-            _sheet.value = SharingState.of(detail, root)
+            // Never from Only you by default: who sees the moment is read first.
+            val saved = detail.sharing ?: return open(detail.id, root)
+            _sheet.value = SharingState.of(detail, saved, root)
             if (detail.snaps.isNotEmpty()) {
                 viewModelScope.launch {
                     val usual = profiles.readUsualPhotoAnswer()
@@ -99,7 +114,7 @@ class SharingViewModel
             viewModelScope.launch { loadPeople(detail.id) }
         }
 
-        /** Reads the moment first, for a screen that does not hold it as it stands. */
+        /** Reads the moment first, for a screen that does not hold it as it stands: the sheet starts from who sees it now. */
         fun open(
             momentId: String,
             root: SharingPage,
@@ -107,8 +122,12 @@ class SharingViewModel
             if (opening?.isActive == true) return
             opening =
                 viewModelScope.launch {
-                    runCatchingCancellable { reads.loadMoment(momentId) }
-                        .onSuccess { open(it, root) }
+                    runCatchingCancellable {
+                        val detail = audiences.read(momentId) { reads.loadMoment(momentId) }
+                        // A share crossed this read and has no answer, or this build does not know the level: nobody can
+                        // say what the sheet should start from.
+                        detail.withSharing(checkNotNull(audiences.of(momentId)) { "who sees the moment is not known" })
+                    }.onSuccess { open(it, root) }
                         .onFailure {
                             Log.e(TAG, "moment read for the sharing sheet failed", it)
                             effectsOut.emit(SharingEffect.Unavailable)
@@ -155,44 +174,55 @@ class SharingViewModel
             _sheet.value = state.copy(isSaving = true, errorRes = null)
             viewModelScope.launch {
                 withContext(NonCancellable) {
-                    runCatchingCancellable { writes.setAudience(state.momentId, choice) }
-                        .onSuccess {
-                            if (state.asksPhoto) profiles.remember(state.photo)
-                            _sheet.value = null
-                            effectsOut.emit(SharingEffect.Saved(state.momentId, choice))
-                        }.onFailure { onSaveFailed(state, it) }
+                    runCatchingCancellable {
+                        audiences.send(state.momentId, choice) { writes.setAudience(state.momentId, choice) }
+                    }.onSuccess {
+                        if (state.asksPhoto) profiles.remember(state.photo)
+                        _sheet.value = null
+                        effectsOut.emit(SharingEffect.Saved(state.momentId, choice))
+                    }.onFailure { onSaveFailed(state, it) }
                 }
             }
         }
 
-        /**
-         * The server raises "that connection is gone" and "that moment is gone" under one code, which reaches here as
-         * [DataError.NotFound]: the people read again tell which.
-         */
+        /** Someone gone leaves the list and the choice: the server says it of someone, and the people read again tell who. */
         private suspend fun onSaveFailed(
             state: SharingState,
             failure: Throwable,
         ) {
             Log.e(TAG, "set_moment_audience failed", failure)
-            val error = failure.toDataError()
-            if (error == DataError.NotFound && state.level == MomentAudience.PEOPLE) loadPeople(state.momentId)
+            val someoneIsGone = failure.isConnectionGone()
+            if (someoneIsGone) {
+                // The only one picked is the one gone, whatever the read below answers.
+                state.selectedIds.singleOrNull()?.let { gone -> edit(state.momentId) { it.without(gone) } }
+                loadPeople(state.momentId)
+            }
+            val isLost = !failure.isRefusal()
             edit(state.momentId) {
-                val lostSomeone = it.selectedIds != state.selectedIds
+                val isUnchecked = it.isUnchecked || isLost
                 it.copy(
                     isSaving = false,
+                    isUnchecked = isUnchecked,
                     errorRes =
-                        if (lostSomeone) {
-                            R.string.sharing_error_person_gone
-                        } else {
-                            momentWriteKnownErrorRes(error) ?: R.string.sharing_error
+                        when {
+                            someoneIsGone -> R.string.sharing_error_person_gone
+                            // Without an answer the change may have landed: "nothing changed" is only for a refusal.
+                            else ->
+                                momentWriteKnownErrorRes(failure.toDataError())
+                                    ?: if (isUnchecked) R.string.sharing_unchecked else R.string.sharing_error
                         },
                 )
             }
+            if (isLost) effectsOut.emit(SharingEffect.Unchecked(state.momentId))
         }
 
+        private fun isLatest(turn: Int): Boolean = (turn >= listShown).also { if (it) listShown = turn }
+
         private suspend fun loadPeople(momentId: String) {
+            val turn = ++listsAsked
             runCatchingCancellable { connectionsService.list() }
                 .onSuccess { people ->
+                    if (!isLatest(turn)) return
                     _connections.value = people
                     val known = people.mapTo(mutableSetOf()) { it.connectionId }
                     // Someone removed since: the server would refuse the whole choice.
@@ -201,8 +231,19 @@ class SharingViewModel
                     }
                 }.onFailure { failure ->
                     Log.e(TAG, "connections for sharing failed", failure)
-                    edit(momentId) { it.copy(people = PeoplePhase.FAILED) }
+                    // A list already read stands.
+                    edit(
+                        momentId,
+                    ) { if (it.connections.isEmpty()) it.copy(people = PeoplePhase.FAILED) else it.copy(people = PeoplePhase.LOADED) }
                 }
+        }
+
+        private fun SharingState.without(connectionId: String): SharingState {
+            // A list on its way is older than what the server just said.
+            listShown = listsAsked + 1
+            val left = connections.filter { it.connectionId != connectionId }
+            _connections.value = left
+            return copy(connections = left, selectedIds = selectedIds - connectionId)
         }
 
         /** What a tap changes: nothing while the save is on its way. */
