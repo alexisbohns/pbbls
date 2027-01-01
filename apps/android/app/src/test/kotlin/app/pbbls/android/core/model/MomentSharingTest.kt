@@ -40,4 +40,31 @@ class MomentSharingTest {
         assertEquals("people", detail.audience)
         assertEquals(people, detail.sharing)
     }
+
+    @Test
+    fun `reaching no more people is a matter of who, not of how many`() {
+        fun people(vararg ids: String) = MomentSharing.of(MomentAudience.PEOPLE, ids.toSet())
+        val connections = MomentSharing.of(MomentAudience.CONNECTIONS)
+        val public = MomentSharing.of(MomentAudience.PUBLIC)
+        val within =
+            listOf(
+                MomentSharing.ONLY_ME to people("a"),
+                people("a") to people("a", "b"),
+                people("a") to connections,
+                people("a") to public,
+                connections to connections,
+                connections to public,
+                public to public,
+            )
+        within.forEach { (now, asked) -> assertTrue("$now in $asked", now.reachesNoMoreThan(asked)) }
+        val beyond =
+            listOf(
+                people("a") to MomentSharing.ONLY_ME,
+                people("b") to people("a"),
+                people("a", "b") to people("a"),
+                connections to people("a"),
+                public to connections,
+            )
+        beyond.forEach { (now, asked) -> assertFalse("$now beyond $asked", now.reachesNoMoreThan(asked)) }
+    }
 }

@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,9 +88,9 @@ import app.pbbls.android.features.path.sharing.KeepBar
 import app.pbbls.android.features.path.sharing.KeepNote
 import app.pbbls.android.features.path.sharing.LARGE_TEXT
 import app.pbbls.android.features.path.sharing.PeopleFacesSheet
+import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
 import app.pbbls.android.features.path.sharing.WhoSeesIt
-import app.pbbls.android.features.path.sharing.notYetText
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceFormSheets
@@ -106,19 +103,15 @@ private const val STEP_TRANSITION_MS = 280
 
 /**
  * Capture (#1048, #1515): the start page, then the moment page, whose one button keeps the moment and shows it to who
- * it names. A full-screen modal entry (A-14). [onSaved] returns to Path, [onQuickSaved] opens the moment kept from a
- * page that was opened directly ([startsAtMomentPage]), [onSavedThenComplete] hands its id over to Complete, and
- * [onDismiss] is every other exit: ✕ or back on the first reachable page, silently when nothing was entered, else
- * through the close dialog (R2). [chainsComplete] (Home's New pebble, #1383 D7) always goes on to Complete.
- * [onInvite] is where Other leads with no connection to pick; [promptReason] is the onboarding hand-off's slug (#1510 D9).
+ * it names. A full-screen modal entry (A-14). [onKept] puts the moment's own page in this one's place; [onDismiss] is
+ * every other exit: ✕ or back on the first reachable page, silently when nothing was entered, else through the close
+ * dialog (R2). [startsAtMomentPage] opens the moment page directly. [onInvite] is where Other leads with no connection
+ * to pick; [promptReason] is the onboarding hand-off's slug (#1510 D9).
  */
 @Composable
 fun CaptureFlowScreen(
-    chainsComplete: Boolean,
     onDismiss: () -> Unit,
-    onSaved: () -> Unit,
-    onQuickSaved: (momentId: String) -> Unit,
-    onSavedThenComplete: (momentId: String) -> Unit,
+    onKept: (momentId: String, keptAtOnce: Boolean) -> Unit,
     onInvite: () -> Unit,
     modifier: Modifier = Modifier,
     startsAtMomentPage: Boolean = false,
@@ -127,8 +120,8 @@ fun CaptureFlowScreen(
 ) {
     // Before the state is first read, so a quick moment never flashes the photo step. Idempotent. It
     // returns a flag only because `remember` may not return Unit; nothing reads it.
-    remember(viewModel, chainsComplete, startsAtMomentPage, promptReason) {
-        viewModel.start(chainsComplete, startsAtMomentPage, promptReason)
+    remember(viewModel, startsAtMomentPage, promptReason) {
+        viewModel.start(startsAtMomentPage, promptReason)
         true
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,9 +131,7 @@ fun CaptureFlowScreen(
     ObserveUiEffects(viewModel.effects) { effect ->
         when (effect) {
             is CaptureFlowEffect.Haptic -> haptic(effect.flavor)
-            CaptureFlowEffect.Saved -> onSaved()
-            is CaptureFlowEffect.QuickSaved -> onQuickSaved(effect.momentId)
-            is CaptureFlowEffect.SavedThenComplete -> onSavedThenComplete(effect.momentId)
+            is CaptureFlowEffect.Kept -> onKept(effect.momentId, effect.keptAtOnce)
             CaptureFlowEffect.Dismiss -> onDismiss()
         }
     }
@@ -205,15 +196,13 @@ fun CaptureFlowScreen(
                     onPeople = { if (uiState.choice.hasNoConnection) onInvite() else picksPeople = true },
                 ),
             onPhotoAnswer = { chosen { viewModel.choice.answerPhoto(it) } },
-            onSave = { viewModel.save(thenComplete = uiState.chainsComplete) },
-            onSaveThenComplete = { viewModel.save(thenComplete = true) },
+            onSave = viewModel::save,
             onBack = viewModel::onSystemBack,
             onClose = viewModel::onCloseRequested,
             onSaveFromClose = viewModel::onSaveFromClose,
             onKeepGoing = viewModel::onKeepGoing,
             onDiscard = viewModel::onDiscard,
-            onRetryShare = viewModel::onRetryShare,
-            onLeaveUnshared = viewModel::onLeaveUnshared,
+            onRetryAtOnce = viewModel::onRetryAtOnce,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -245,7 +234,6 @@ fun CaptureFlowContent(
     uiState: CaptureFlowUiState,
     model: CaptureFlowModel,
     onSave: () -> Unit,
-    onSaveThenComplete: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
     onSaveFromClose: () -> Unit,
@@ -255,8 +243,7 @@ fun CaptureFlowContent(
     media: MomentMediaActions = MomentMediaActions(),
     faces: FaceActions = FaceActions(),
     onPhotoAnswer: (Boolean) -> Unit = {},
-    onRetryShare: () -> Unit = {},
-    onLeaveUnshared: () -> Unit = {},
+    onRetryAtOnce: () -> Unit = {},
     isKeyboardUp: Boolean = WindowInsets.isImeVisible,
     /** The field focused before any is, for the previews. */
     initialField: MomentField? = null,
@@ -272,6 +259,10 @@ fun CaptureFlowContent(
     ) {
         // The moment of this form is kept: the screen is only on its way out, and must not look like a new one.
         if (uiState.isAlreadyKept) return@Column
+        uiState.atOnce?.let {
+            AtOncePage(uiState, it, onRetry = onRetryAtOnce, onDiscard = onDiscard, onClose = onClose)
+            return@Column
+        }
         val goesBack = flow.step.previous != null && !uiState.startsAtMomentPage
         PebblesTopBar(
             title = stringResource(flow.step.titleRes),
@@ -310,7 +301,6 @@ fun CaptureFlowContent(
                         faces = faces,
                         onPhotoAnswer = onPhotoAnswer,
                         onSave = onSave,
-                        onSaveThenComplete = onSaveThenComplete,
                         isKeyboardUp = isKeyboardUp,
                         initialField = initialField,
                     )
@@ -328,14 +318,6 @@ fun CaptureFlowContent(
             onSave = onSaveFromClose,
             onDiscard = onDiscard,
             onKeepGoing = onKeepGoing,
-        )
-    }
-    uiState.unshared?.let {
-        UnsharedDialog(
-            unshared = it,
-            message = uiState.choice.words().notYetText(LocalResources.current),
-            onRetry = onRetryShare,
-            onLeave = onLeaveUnshared,
         )
     }
 }
@@ -415,7 +397,6 @@ private fun MomentPage(
     faces: FaceActions,
     onPhotoAnswer: (Boolean) -> Unit,
     onSave: () -> Unit,
-    onSaveThenComplete: () -> Unit,
     isKeyboardUp: Boolean,
     initialField: MomentField?,
 ) {
@@ -481,31 +462,15 @@ private fun MomentPage(
                 if (!barHoldsFaces) scope.launch { scroll.animateScrollTo(scroll.maxValue) }
             },
             canKeep = uiState.canSaveNow,
-            isKeeping = flow.isSaving && (uiState.chainsComplete || !flow.savingThenComplete),
+            isKeeping = flow.isSaving,
             onKeep = onSave,
             isFolded = typing != null,
             nameOnly = nameOnly,
             note = pageNote(uiState),
             holdsFaces = barHoldsFaces,
-        ) {
-            // Until the kept page has its own way there.
-            if (uiState.offersPebble) {
-                TextButton(onClick = onSaveThenComplete, enabled = uiState.canSaveNow) {
-                    if (flow.isSaving && flow.savingThenComplete) {
-                        LoadingIndicator(Modifier.size(SAVING_SPINNER))
-                    } else {
-                        Text(stringResource(R.string.capture_save_and_pebble), textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
+        )
     }
 }
-
-private val SAVING_SPINNER = 24.dp
-
-/** Under this height the faces would leave the fields no room. */
-private val SHORT_WINDOW = 600.dp
 
 /** What the page itself has to say over the button, the last save's answer first. */
 @Composable
@@ -581,37 +546,3 @@ internal fun CaptureCloseDialog(
         },
     )
 }
-
-/**
- * The moment is kept and its sharing did not go through. A refusal can be tried again; when the answer was lost nobody
- * knows who sees the moment, so there is nothing to retry and nothing to claim. [message] names who the button that tries
- * again is for; when it cannot, that button reads the people first (`SharingChoiceState.mustReadPeople`).
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun UnsharedDialog(
-    unshared: Unshared,
-    message: String,
-    onRetry: () -> Unit,
-    onLeave: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onLeave,
-        text = { Text(if (unshared.isUnchecked) stringResource(R.string.sharing_unchecked) else message) },
-        confirmButton = {
-            when {
-                unshared.isUnchecked -> TextButton(onClick = onLeave) { Text(stringResource(R.string.action_close)) }
-                unshared.isSending -> LoadingIndicator(Modifier.size(SENDING_SPINNER))
-                else -> TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
-        },
-        dismissButton =
-            if (unshared.isUnchecked) {
-                null
-            } else {
-                { TextButton(onClick = onLeave, enabled = !unshared.isSending) { Text(stringResource(R.string.action_not_now)) } }
-            },
-    )
-}
-
-private val SENDING_SPINNER = 48.dp

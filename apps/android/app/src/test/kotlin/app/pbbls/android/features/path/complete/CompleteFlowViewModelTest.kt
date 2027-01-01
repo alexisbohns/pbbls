@@ -690,6 +690,21 @@ class CompleteFlowViewModelTest {
         }
 
     @Test
+    fun `after a sharing without an answer the flow's own reads name nobody unless it landed`() =
+        runTest {
+            val h = harness()
+            h.read.moments = mapOf("m-1" to UiFixtures.momentDetail(id = "m-1", pebble = null, sharing = MomentSharing.ONLY_ME))
+            finished(h)
+            h.loseShare()
+            advanceUntilIdle()
+            assertNull("it may still land", h.viewModel.uiState.value.sharing)
+            h.viewModel.onResumed()
+            h.viewModel.onResumed()
+            advanceUntilIdle()
+            assertNull(h.viewModel.uiState.value.sharing)
+        }
+
+    @Test
     fun `a read that left before a second sharing never says who sees the moment`() =
         runTest {
             val h = harness()

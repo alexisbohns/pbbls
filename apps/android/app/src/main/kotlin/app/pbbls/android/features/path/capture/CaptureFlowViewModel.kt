@@ -10,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.R
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
-import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CameraPhotos
 import app.pbbls.android.core.data.CropSource
 import app.pbbls.android.core.data.HapticsPreference
@@ -38,12 +37,14 @@ import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
+import app.pbbls.android.features.path.kept.PendingShare
+import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.PeoplePhase
-import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.ShareOutcome
 import app.pbbls.android.features.path.sharing.SharingChoice
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.voice.VoiceBlock
 import app.pbbls.android.features.path.voice.VoiceFormController
 import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -89,6 +90,9 @@ private const val KEY_UNANSWERED = "capture-unanswered"
 /** The camera's file while the camera app is in front: the process may die there, so it is saved state. */
 private const val KEY_SHOT = "capture-shot"
 
+/** The camera was opened from a page with something on it, who it is for included: its shot joins that page. */
+private const val KEY_SHOT_JOINS = "capture-shot-joins"
+
 /** How long a pick stays visible on the photo screen before the page takes over (D3). */
 private const val PHOTO_ADVANCE_BEAT_MS = 400L
 
@@ -97,25 +101,18 @@ sealed interface CaptureFlowEffect {
         val flavor: TapHaptic,
     ) : CaptureFlowEffect
 
-    data object Saved : CaptureFlowEffect
-
-    /** A quick moment's save (#1717): the host opens [momentId] on the Path. */
-    data class QuickSaved(
+    /** The moment is kept: the host puts its page in this one's place, whether or not its share went through. */
+    data class Kept(
         val momentId: String,
-    ) : CaptureFlowEffect
-
-    data class SavedThenComplete(
-        val momentId: String,
+        /** A photo or a voice by itself: its page has the fields. */
+        val keptAtOnce: Boolean = false,
     ) : CaptureFlowEffect
 
     data object Dismiss : CaptureFlowEffect
 }
 
-/** The moment is kept and its share did not go through. [isUnchecked]: nobody knows, so there is nothing to retry. */
-data class Unshared(
-    val isUnchecked: Boolean,
-    val isSending: Boolean = false,
-)
+/** What is kept as soon as it is made, over a page with nothing on it. */
+enum class AtOnce { PHOTO, VOICE }
 
 data class CaptureFlowUiState(
     val flow: CaptureFlowState = CaptureFlowState(),
@@ -128,11 +125,6 @@ data class CaptureFlowUiState(
     /** False on a phone without a microphone. */
     val offersVoice: Boolean = false,
     val isCloseConfirmPresented: Boolean = false,
-    /**
-     * Home's New pebble (#1383 D7): the page's one save is "Save & make it a pebble", which
-     * chains into Complete, and "Just save" is not offered (iOS `chainsComplete`).
-     */
-    val chainsComplete: Boolean = false,
     /** Quick moment (D13): opened on the page, with no way back to the photo screen. */
     val startsAtMomentPage: Boolean = false,
     /** The onboarding hand-off's reason slug (#1510 D9); Part 8 reads it for the name field's prompt. */
@@ -151,40 +143,43 @@ data class CaptureFlowUiState(
     @StringRes val photoErrorRes: Int? = null,
     /** Who the moment is for. */
     val choice: SharingChoiceState = SharingChoiceState(),
-    val unshared: Unshared? = null,
     /** Restored from before its save was answered: the moment is kept, and this screen is only on its way out. */
     val isAlreadyKept: Boolean = false,
+    /** The photo or the voice that is a moment by itself, from the shot or the stop until it is kept or given up. */
+    val atOnce: AtOnce? = null,
     /** The photo open in the crop editor (#1659), drawn over the flow; null when the editor is closed. */
     val cropping: CropSession? = null,
 ) {
-    /**
-     * The button: something to keep, nothing blocking it, and a complete choice of who it is for. Once the moment is
-     * kept only the choice counts.
-     */
+    /** The button: something to keep, nothing blocking it, and a complete choice of who it is for. */
     val canSaveNow: Boolean
         get() =
             choice.isReady &&
                 !choice.isHeld &&
                 !choice.isUnchecked &&
-                if (flow.isKept) {
-                    !flow.isSaving && !flow.isSaved
-                } else {
-                    flow.canSave && snapBlockedMessageRes == null && voiceBlockedMessageRes == null
-                }
+                flow.canSave &&
+                snapBlockedMessageRes == null &&
+                voiceBlockedMessageRes == null
 
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
 
-    /**
-     * "Save & make it a pebble" cannot say who will see the moment, so it only keeps for the person. On Home's chain the
-     * one button names them and goes on to Complete.
-     */
-    val offersPebble: Boolean get() = !chainsComplete && choice.pick.isMe
+    /** Why [atOnce] is not kept yet; null while it is on its way. */
+    @get:StringRes
+    val atOnceFailureRes: Int?
+        get() =
+            when {
+                atOnce == null || flow.isFrozen -> null
+                (snap as? FormSnap.Pending)?.snap?.state == AttachedSnap.UploadState.FAILED -> R.string.home_camera_upload_failed
+                (voice as? FormVoice.Pending)?.voice?.state == AttachedVoice.UploadState.FAILED -> R.string.voice_not_kept
+                snapBlockedMessageRes != null || voiceBlockedMessageRes != null -> null
+                else -> flow.errorRes
+            }
 }
 
 /**
  * Capture: a photo or a voice and a moment page, saved with `save_moment` (A-2). The page is an unsaved preview
- * (D2): nothing is written until a save button. What `SavedStateHandle` holds (step, name, words, the
+ * (D2): nothing is written until a save button, but for a shot or a recording over a page with nothing on it, which is a
+ * moment by itself ([AtOnce]): kept as soon as it is in Storage, for the person alone, and never shown to anyone. What `SavedStateHandle` holds (step, name, words, the
  * date and where it came from, an uploaded photo's id, an uploaded voice) is Android's draft store: it covers process
  * death, where iOS needs its own autosaver (A-5).
  */
@@ -201,10 +196,10 @@ class CaptureFlowViewModel
         snapRepo: SnapWriteRepositing,
         private val haptics: HapticsPreference,
         private val photos: CameraPhotos,
-        private val achievements: AchievementsServicing,
         voices: VoiceFormControllerFactory,
         sharing: SharingChoiceFactory,
         private val keptForms: KeptForms,
+        private val pendingShares: PendingShares,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CaptureFlowEffect>(viewModelScope)
         val effects: Flow<CaptureFlowEffect> = effectsOut.flow
@@ -288,15 +283,8 @@ class CaptureFlowViewModel
         /** Who the moment is for: at Me each time this ViewModel is made, and never in saved state. */
         val choice: SharingChoice = sharing.create(viewModelScope)
 
-        /** The moment once its save was answered, and whether that save goes on to Complete. */
-        private var keptId: String? = null
-        private var keptThenComplete = false
-
         /** What the page held when it was made, to tell whether anything was written on it since. */
         private val madeWith = model.state.value.draft
-
-        /** The pick a sharing message was about: another one takes the message away. */
-        private var messagePick: Pick? = null
 
         /** Form-scoped (M42 D6), held by the ViewModel so a rotation mid-upload keeps the upload. */
         private val snaps = SnapUploadCoordinator(repo = snapRepo, initialSnap = restoredSnap)
@@ -307,7 +295,11 @@ class CaptureFlowViewModel
                 scope = viewModelScope,
                 userId = { userId },
                 isFrozen = { model.isFrozen },
-                onKept = { model.goTo(CaptureStep.MOMENT) },
+                keepsAtOnce = { isPageUntouched },
+                onKept = { atOnce ->
+                    model.goTo(CaptureStep.MOMENT)
+                    if (atOnce) beginAtOnce(AtOnce.VOICE)
+                },
             )
 
         /**
@@ -362,6 +354,9 @@ class CaptureFlowViewModel
         private val cropSource: CropSource?
             get() = madeFrom?.takeIf { (processed, _) -> processed === snaps.processedForRetry }?.second
 
+        /** The photo or voice of [CaptureFlowUiState.atOnce] is on its way: it is saved, once, when it lands. */
+        private var savesWhenLanded = false
+
         /** The latest pick's or shot's read, held so a discard can stop it. */
         private var loadJob: Job? = null
 
@@ -370,6 +365,7 @@ class CaptureFlowViewModel
 
         private fun publishPick() {
             _uiState.update { it.copy(isPicking = isPicking, canCrop = cropSource != null, snapBlockedMessageRes = blockedBySnap()) }
+            saveOnceLanded()
         }
 
         private fun restoredPath(snap: FormSnap?): String? {
@@ -429,10 +425,6 @@ class CaptureFlowViewModel
             }
             viewModelScope.launch {
                 choice.state.collect { now ->
-                    if (messagePick != null && now.pick != messagePick) {
-                        messagePick = null
-                        model.clearError()
-                    }
                     _uiState.update { it.copy(choice = now) }
                 }
             }
@@ -477,6 +469,7 @@ class CaptureFlowViewModel
                             snapBlockedMessageRes = blockedBySnap(),
                         )
                     }
+                    saveOnceLanded()
                 }
             }
             restoredVoice?.let(voiceForm::restoreUploaded)
@@ -487,6 +480,7 @@ class CaptureFlowViewModel
                     model.hasVoice = voice != null
                     if (persistsDraft) keepVoice(voice)
                     _uiState.update { it.copy(voice = voice, voiceBlockedMessageRes = voiceForm.block?.messageRes) }
+                    saveOnceLanded()
                 }
             }
         }
@@ -519,7 +513,6 @@ class CaptureFlowViewModel
          * (D13) lands on the page, unless a step was restored: then it stays where it was.
          */
         fun start(
-            chainsComplete: Boolean,
             startsAtMomentPage: Boolean = false,
             promptReason: String? = null,
         ) {
@@ -529,7 +522,6 @@ class CaptureFlowViewModel
             _uiState.update {
                 it.copy(
                     flow = model.state.value,
-                    chainsComplete = chainsComplete,
                     startsAtMomentPage = startsAtMomentPage,
                     promptReason = promptReason,
                     offersVoice = voiceForm.canRecord,
@@ -563,6 +555,7 @@ class CaptureFlowViewModel
                     return null
                 }
             savedState[KEY_SHOT] = shot
+            savedState[KEY_SHOT_JOINS] = !isPageUntouched
             return uri
         }
 
@@ -579,12 +572,15 @@ class CaptureFlowViewModel
         fun onCameraResult(taken: Boolean) {
             val shot = savedState.get<String>(KEY_SHOT) ?: return
             savedState.remove<String>(KEY_SHOT)
+            // Asked at the tap too: who the page was for does not come back after a kill, that it was for someone does.
+            val joins = savedState.remove<Boolean>(KEY_SHOT_JOINS) == true || !isPageUntouched
             if (!taken || model.isFrozen) {
                 photos.delete(shot)
                 return
             }
             // The shutter is when, not the camera's EXIF.
             val shutter = OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS)
+            if (!joins) beginAtOnce(AtOnce.PHOTO)
             bringPhoto(cleanup = { photos.delete(shot) }) { photos.cropSource(shot).copy(captureDate = shutter) }
         }
 
@@ -601,6 +597,7 @@ class CaptureFlowViewModel
         private fun dropShot() {
             savedState.get<String>(KEY_SHOT)?.let(photos::delete)
             savedState.remove<String>(KEY_SHOT)
+            savedState.remove<Boolean>(KEY_SHOT_JOINS)
         }
 
         /**
@@ -650,7 +647,47 @@ class CaptureFlowViewModel
 
         private fun showPhotoError(
             @StringRes messageRes: Int?,
-        ) = _uiState.update { it.copy(photoErrorRes = messageRes) }
+        ) {
+            _uiState.update { it.copy(photoErrorRes = messageRes) }
+            // The shot is not coming: the page is back, and says why.
+            if (messageRes != null) endAtOnce()
+        }
+
+        // MARK: - Kept at once
+
+        private fun beginAtOnce(what: AtOnce) {
+            savesWhenLanded = true
+            _uiState.update { it.copy(atOnce = what) }
+            saveOnceLanded()
+        }
+
+        private fun endAtOnce() {
+            savesWhenLanded = false
+            _uiState.update { it.copy(atOnce = null) }
+        }
+
+        /** Saves what is kept at once as soon as it is in Storage; not behind the close question, which may discard it. */
+        private fun saveOnceLanded() {
+            if (!savesWhenLanded || _uiState.value.isCloseConfirmPresented) return
+            val hasPhoto = snaps.pendingSnapForPayload() != null
+            val hasVoice = voiceForm.payload != null
+            if ((!hasPhoto && !hasVoice) || blockedBySnap() != null || voiceForm.block != null) return
+            // Now, and not when their collectors run.
+            model.hasSnap = hasPhoto
+            model.hasVoice = hasVoice
+            save()
+        }
+
+        /** Retry on what is kept at once: its upload if that is what failed, under the same id, then its save. */
+        fun onRetryAtOnce() {
+            if (_uiState.value.atOnce == null || model.isFrozen) return
+            savesWhenLanded = true
+            when {
+                snaps.hasFailed -> onRetryPhoto()
+                voiceForm.block == VoiceBlock.FAILED -> voiceForm.retryUpload()
+                else -> saveOnceLanded()
+            }
+        }
 
         /** "Crop" on the photo: the editor opens on the pick itself, so a second crop can take back what the first cut. */
         fun onCropRequested() {
@@ -772,15 +809,9 @@ class CaptureFlowViewModel
             publishPick()
         }
 
-        /** The one button: keep the moment, then show it to who it names. Once it is kept, only the second half is left. */
-        fun save(thenComplete: Boolean) {
+        /** The one button: keep the moment, then show it to who it names. Its own page takes over from there. */
+        fun save() {
             if (voiceForm.isSheetOpen || leaveIfKeptMeanwhile()) return
-            // The way to a pebble that names nobody shows nobody the moment, whatever the screen still draws.
-            if (thenComplete && !_uiState.value.chainsComplete && !choice.state.value.pick.isMe) return
-            if (model.state.value.isKept) {
-                shareKept(thenComplete)
-                return
-            }
             if (model.isFrozen) return
             val id = userId
             if (id == null) {
@@ -798,7 +829,9 @@ class CaptureFlowViewModel
             val draft = model.draft
             val snap = snaps.pendingSnapForPayload()?.let { PebbleSnapPayload(it.id, it.storagePrefix(id), 0) }
             val voice = voiceForm.payload
-            model.beginSave(thenComplete)
+            val atOnce = _uiState.value.atOnce != null
+            savesWhenLanded = false
+            model.beginSave()
             snaps.beginCommit()
             voiceForm.beginCommit()
             // The photo and the voice stay in saved state until the answer, under the ids the save sends: a draft
@@ -820,12 +853,9 @@ class CaptureFlowViewModel
                             clearDraft()
                             // The files now belong to the moment.
                             snaps.markCommitted()
-                            keptId = momentId
-                            keptThenComplete = thenComplete
-                            model.kept()
                             // Path shows the moment's week when it is next on screen (R14).
                             focusRequests.request(momentId)
-                            share(momentId, thenComplete)
+                            if (atOnce) leave(momentId, keptAtOnce = true) else share(momentId)
                         },
                         onFailure = {
                             val error = it.toDataError()
@@ -841,111 +871,30 @@ class CaptureFlowViewModel
             }
         }
 
-        /** The press after someone picked left: the moment is not saved again. */
-        private fun shareKept(thenComplete: Boolean) {
-            val state = _uiState.value
-            val id = keptId ?: return
-            if (state.flow.isSaved || model.state.value.isSaving || state.unshared != null) return
-            if (!choice.state.value.isReady || !choice.hold()) return
-            keptThenComplete = thenComplete
-            messagePick = null
-            model.beginSave(thenComplete)
-            viewModelScope.launch(start = CoroutineStart.ATOMIC) {
-                withContext(NonCancellable) { share(id, thenComplete) }
-            }
-        }
-
-        /** Shows the kept moment, then leaves; a share that did not go through keeps the page and says so. */
-        private suspend fun share(
-            momentId: String,
-            thenComplete: Boolean,
-        ) {
+        /** Shows the kept moment to who was picked, then leaves. A share that did not go through is said by the moment's page. */
+        private suspend fun share(momentId: String) {
             val outcome =
                 try {
                     choice.share(momentId)
                 } catch (e: CancellationException) {
-                    // The screen went while the share was on its way; it was sent, and nothing is left to show it on.
+                    // The screen went while the share was on its way; it was sent, and no page of the moment follows.
                     Log.i(TAG, "the screen went before its share was answered", e)
                     voiceForm.completeCommit()
                     return
                 }
-            when (outcome) {
-                ShareOutcome.Shared -> finish(momentId, thenComplete)
-                ShareOutcome.Refused, ShareOutcome.Unchecked -> {
-                    _uiState.update { it.copy(unshared = Unshared(isUnchecked = outcome == ShareOutcome.Unchecked)) }
-                    model.waitForSharing(null)
-                }
-                ShareOutcome.PersonGone -> askAgain()
-            }
+            // Before the effect: the moment's page looks for it as it opens. With nobody left it says so too.
+            if (outcome != ShareOutcome.Shared) pendingShares.set(momentId, PendingShare(choice.state.value))
+            leave(momentId, keptAtOnce = false)
         }
 
-        /** Someone picked is gone: the page says so, and its button names who is left. */
-        private fun askAgain() {
-            val pick = choice.state.value.pick
-            messagePick = pick
-            _uiState.update { it.copy(unshared = null) }
-            model.waitForSharing(if (pick.isMe) R.string.sharing_stays_with_you else R.string.sharing_someone_gone)
-        }
-
-        /**
-         * Shows the moment to who the line over the button names. When that line cannot name them, this tap only reads the
-         * people, and the next one shares.
-         */
-        fun onRetryShare() {
-            val unshared = _uiState.value.unshared ?: return
-            val id = keptId ?: return
-            if (unshared.isUnchecked || unshared.isSending) return
-            if (choice.state.value.mustReadPeople) {
-                _uiState.update { it.copy(unshared = unshared.copy(isSending = true)) }
-                viewModelScope.launch {
-                    choice.readPeople()
-                    if (choice.state.value.pick.isMe) askAgain() else _uiState.update { it.copy(unshared = unshared) }
-                }
-                return
-            }
-            if (!choice.hold()) return
-            _uiState.update { it.copy(unshared = unshared.copy(isSending = true)) }
-            viewModelScope.launch(start = CoroutineStart.ATOMIC) {
-                withContext(NonCancellable) { share(id, keptThenComplete) }
-            }
-        }
-
-        /** The moment stays seen by who the server says, and the screen goes where the save was taking it. */
-        fun onLeaveUnshared() {
-            val unshared = _uiState.value.unshared ?: return
-            val id = keptId ?: return
-            if (!unshared.isSending) leaveKept(id, keptThenComplete)
-        }
-
-        /** UNDISPATCHED: a second tap finds the screen already leaving. */
-        private fun leaveKept(
+        private suspend fun leave(
             momentId: String,
-            thenComplete: Boolean,
+            keptAtOnce: Boolean,
         ) {
-            viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                withContext(NonCancellable) { finish(momentId, thenComplete) }
-            }
-        }
-
-        /** Nothing left to do for the moment: the screen leaves. */
-        private suspend fun finish(
-            momentId: String,
-            thenComplete: Boolean,
-        ) {
-            _uiState.update { it.copy(unshared = null) }
             model.saved()
             // The files are the moment's: forget them without deleting.
             snaps.reset()
-            // A first moment ticks the checklist (the old quick sheet did). Not on the chained
-            // path: Complete fires it, and a celebration over the valence step would be wrong.
-            if (!thenComplete) achievements.fireCheck()
-            effectsOut.emit(
-                when {
-                    thenComplete -> CaptureFlowEffect.SavedThenComplete(momentId)
-                    _uiState.value.startsAtMomentPage -> CaptureFlowEffect.QuickSaved(momentId)
-                    else -> CaptureFlowEffect.Saved
-                },
-            )
+            effectsOut.emit(CaptureFlowEffect.Kept(momentId, keptAtOnce))
             // Last: it only drops the take's recording from this phone, which the screen need not wait
             // for. Nothing in Storage goes, since Capture never replaces a saved voice.
             voiceForm.completeCommit()
@@ -966,11 +915,6 @@ class CaptureFlowViewModel
          */
         fun onCloseRequested() {
             val state = model.state.value
-            // A kept moment waiting only for its sharing: leaving loses nothing.
-            keptId?.let { id ->
-                if (!state.isSaving && !state.isSaved && _uiState.value.unshared == null) leaveKept(id, thenComplete = false)
-                return
-            }
             if (state.isFrozen) return
             if (state.hasInput || isPicking || cropGate.isActive) {
                 tellChoice(state)
@@ -983,19 +927,23 @@ class CaptureFlowViewModel
 
         fun onKeepGoing() {
             _uiState.update { it.copy(isCloseConfirmPresented = false) }
+            saveOnceLanded()
         }
 
         fun onSaveFromClose() {
             _uiState.update { it.copy(isCloseConfirmPresented = false) }
-            save(thenComplete = false)
+            save()
         }
 
         fun onDiscard() {
+            // Pressed with Retry: the save is on its way.
+            if (model.isFrozen) return
             _uiState.update { it.copy(isCloseConfirmPresented = false) }
             discardAndClose()
         }
 
         private fun discardAndClose() {
+            savesWhenLanded = false
             // Before anything suspends: no collector may write the draft back after this point.
             advanceJob?.cancel()
             dropShot()
@@ -1043,8 +991,8 @@ class CaptureFlowViewModel
         fun onSystemBack() {
             when {
                 _uiState.value.cropping != null -> onCropCancelled()
-                keptId != null -> onCloseRequested()
                 model.isFrozen -> Unit
+                _uiState.value.atOnce != null -> onCloseRequested()
                 model.step.previous != null && !_uiState.value.startsAtMomentPage -> model.back()
                 else -> onCloseRequested()
             }

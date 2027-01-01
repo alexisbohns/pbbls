@@ -124,8 +124,9 @@ class HomeJourneyTest : AppUiTest() {
     }
 
     @Test
-    fun `Quick moment opens the moment page, whose button opens the moment on the Path`() {
+    fun `Quick moment opens the moment page, whose button keeps the moment and opens its page`() {
         writes.nextMomentId = "moment-quick"
+        path.moments = mapOf("moment-quick" to UiFixtures.momentDetail(id = "moment-quick", name = "Coffee with Mo", pebble = null))
         skipOnboarding()
         launch()
         signIn()
@@ -139,8 +140,35 @@ class HomeJourneyTest : AppUiTest() {
         compose.waitForIdle()
 
         assertEquals("Coffee with Mo", writes.saved.single().name)
-        onText(R.string.capture_moment_title).assertDoesNotExist()
-        onTab(R.string.tab_path).assertIsSelected()
+        onText(R.string.kept_more).assertIsDisplayed()
+        onText(R.string.kept_done).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
+        onText(R.string.kept_more).assertDoesNotExist()
+    }
+
+    /** One tap and one photo: the moment is kept, for the person alone, and its page opens over Home (F5). */
+    @Test
+    fun `Camera from Home keeps the photo and opens its page, whose Done lands back on Home`() {
+        writes.nextMomentId = "moment-shot"
+        path.moments = mapOf("moment-shot" to UiFixtures.momentDetail(id = "moment-shot", name = null, pebble = null))
+        skipOnboarding()
+        launch()
+        signIn()
+
+        onText(R.string.home_shortcut_camera).performClick()
+        answerCamera()
+        assertEquals(
+            1,
+            writes.saved
+                .single()
+                .snaps
+                ?.size,
+        )
+        compose.onNodeWithContentDescription(string(R.string.capture_field_name)).assertIsDisplayed()
+        onText(R.string.kept_done).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
     }
 
     @Test
@@ -163,7 +191,7 @@ class HomeJourneyTest : AppUiTest() {
     }
 
     @Test
-    fun `New pebble from Home offers one save, which chains Capture into Complete`() {
+    fun `New pebble from Home opens the kept moment's page, whose Done lands back on Home`() {
         writes.nextMomentId = "moment-new"
         skipOnboarding()
         launch()
@@ -172,14 +200,15 @@ class HomeJourneyTest : AppUiTest() {
         onText(R.string.home_shortcut_pebble).performClick()
         onText(R.string.capture_just_write).performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
-        onText(R.string.capture_save_and_pebble).assertDoesNotExist()
+        path.moments = mapOf("moment-new" to UiFixtures.momentDetail(id = "moment-new", name = "Walk", pebble = null))
         onText(R.string.sharing_keep_me).performClick()
-
-        onText(R.string.record_valence_title).assertIsDisplayed()
         assertEquals("Walk", writes.saved.single().name)
 
-        // Complete replaced Capture, so leaving it lands back on Home.
+        // Its pebble's flow opens over the page, and comes back to it.
+        onText(R.string.complete_cta).performClick()
+        onText(R.string.record_valence_title).assertIsDisplayed()
         pressBack()
+        onText(R.string.kept_done).performClick()
         compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
     }
 

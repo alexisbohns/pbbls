@@ -6,14 +6,19 @@ import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.postgrestException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Contract point 7, second rule: a label never says fewer people than the truth. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -26,11 +31,14 @@ class AudienceKnowledgeTest {
     private fun moment(sharing: MomentSharing) = UiFixtures.momentDetail(id = "m", sharing = sharing)
 
     /** A read that leaves now, and answers [sharing] when its gate opens. */
-    private fun TestScope.reading(sharing: MomentSharing): CompletableDeferred<Unit> {
+    private fun TestScope.reading(
+        sharing: MomentSharing,
+        isAsked: Boolean = false,
+    ): CompletableDeferred<Unit> {
         val gate = CompletableDeferred<Unit>()
         launch {
             runCatching {
-                known.read("m") {
+                known.read("m", isAsked) {
                     gate.await()
                     moment(sharing)
                 }
@@ -101,6 +109,58 @@ class AudienceKnowledgeTest {
             assertNull(now)
             open(reading(public))
             assertEquals(public, now)
+        }
+
+    @Test
+    fun `after a lost answer, a read of the app's own settles only by finding what was asked`() =
+        runTest {
+            fail(sending(public), IOException("lost"))
+            assertTrue("the person can ask", known.isUnsure("m"))
+            open(reading(me))
+            assertNull("the share may still land", now)
+            assertTrue(known.isUnsure("m"))
+            open(reading(public))
+            assertEquals(public, now)
+            assertFalse(known.isUnsure("m"))
+            open(reading(me))
+            assertEquals("the doubt is over", me, now)
+        }
+
+    @Test
+    fun `after a lost answer, a read the person asks for settles it either way`() =
+        runTest {
+            fail(sending(public), IOException("lost"))
+            open(reading(me, isAsked = true))
+            assertEquals(me, now)
+            assertFalse(known.isUnsure("m"))
+        }
+
+    @Test
+    fun `what was only read is not named once a newer read fails, and what was saved is`() =
+        runTest {
+            open(reading(public))
+            val older = reading(public)
+            fail(reading(me), IOException("offline"))
+            assertNull(now)
+            assertTrue(known.isUnsure("m"))
+            open(older)
+            assertNull("it left before the one that failed", now)
+            open(reading(public))
+            assertEquals(public, now)
+            open(sending(me))
+            fail(reading(me), IOException("offline"))
+            assertEquals(me, now)
+            assertFalse(known.isUnsure("m"))
+        }
+
+    @Test
+    fun `a read given up says nothing, and one out of time failed`() =
+        runTest {
+            open(reading(public))
+            fail(reading(me), CancellationException("replaced"))
+            assertEquals(public, now)
+            runCatching { withTimeout(10) { known.read("m", isAsked = false) { awaitCancellation() } } }
+            assertNull(now)
         }
 
     @Test

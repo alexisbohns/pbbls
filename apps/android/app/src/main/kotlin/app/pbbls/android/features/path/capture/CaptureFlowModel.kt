@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path.capture
 
-import androidx.annotation.StringRes
 import app.pbbls.android.core.common.takeSafely
 import app.pbbls.android.core.data.TapHaptic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,21 +68,7 @@ class CaptureFlowModel(
             }
         }
 
-    fun beginSave(thenComplete: Boolean = false) =
-        _state.update { it.copy(isSaving = true, savingThenComplete = thenComplete, errorRes = null) }
-
-    /** The save was answered; its sharing goes on. */
-    fun kept() = _state.update { it.copy(isKept = true) }
-
-    /** The moment is kept and its sharing needs the person: the page waits, [messageRes] saying why when it is there. */
-    fun waitForSharing(
-        @StringRes messageRes: Int?,
-    ) {
-        haptic(TapHaptic.WARNING)
-        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, savingThenComplete = false, errorRes = messageRes) }
-    }
-
-    fun clearError() = _state.update { it.copy(errorRes = null) }
+    fun beginSave() = _state.update { it.copy(isSaving = true, errorRes = null) }
 
     fun saved() {
         haptic(TapHaptic.SUCCESS)
@@ -97,7 +82,7 @@ class CaptureFlowModel(
     /** A save can start from the close dialog on any step, and its error shows on the page, so a failure lands there to be seen. */
     fun fail(messageRes: Int) {
         haptic(TapHaptic.WARNING)
-        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, savingThenComplete = false, errorRes = messageRes) }
+        _state.update { it.copy(step = CaptureStep.MOMENT, isSaving = false, errorRes = messageRes) }
     }
 
     companion object {

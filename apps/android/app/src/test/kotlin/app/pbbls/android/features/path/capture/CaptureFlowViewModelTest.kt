@@ -46,106 +46,52 @@ class CaptureFlowViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `saving sends a whole-second save_moment and dismisses`() =
+    fun `saving sends a whole-second save_moment and opens the moment's page`() =
         runTest {
             val h = Harness()
             val effects = recordEffects(h.viewModel.effects)
             h.viewModel.machine().setHappenedAt(OffsetDateTime.parse("2026-10-12T08:40:00.5+02:00"))
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim at dawn")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 MomentSavePayload(name = "Swim at dawn", happenedAt = OffsetDateTime.parse("2026-10-12T08:40:00.5+02:00")),
                 h.writes.saved.single(),
             )
-            assertEquals(listOf(CaptureFlowEffect.Saved), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
+            assertEquals(listOf(CaptureFlowEffect.Kept("moment-new")), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
             effects.stop()
         }
 
+    /** The page the flow opened on, or the dialog that saved, changes nothing to where a kept moment goes. */
     @Test
-    fun `a plain save checks achievements once, a chained save leaves it to Complete, a failed one checks nothing`() =
+    fun `every save hands the new moment's id to its page`() =
         runTest {
-            val plain = Harness()
-            plain.viewModel.machine().goTo(CaptureStep.MOMENT)
-            plain.viewModel.machine().setName("Walk")
-            plain.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertEquals(1, plain.achievements.fireCheckCount)
-
-            val chained = Harness()
-            chained.viewModel.machine().goTo(CaptureStep.MOMENT)
-            chained.viewModel.machine().setName("Walk")
-            chained.viewModel.save(thenComplete = true)
-            advanceUntilIdle()
-            assertEquals(0, chained.achievements.fireCheckCount)
-
-            val failing = Harness()
-            failing.writes.failNext = java.io.IOException("offline")
-            failing.viewModel.machine().goTo(CaptureStep.MOMENT)
-            failing.viewModel.machine().setName("Walk")
-            failing.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            assertEquals(0, failing.achievements.fireCheckCount)
-        }
-
-    @Test
-    fun `make it a pebble now saves, then hands over the new moment id`() =
-        runTest {
-            val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
-            h.writes.nextMomentId = "m-9"
-            h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = true)
-            advanceUntilIdle()
-            assertEquals(listOf(CaptureFlowEffect.SavedThenComplete("m-9")), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
-            effects.stop()
-        }
-
-    @Test
-    fun `a plain save by default does not chain into complete`() =
-        runTest {
-            val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start(chainsComplete = false)
-            h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = h.viewModel.uiState.value.chainsComplete)
-            advanceUntilIdle()
-            assertEquals(listOf(CaptureFlowEffect.Saved), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
-            effects.stop()
-        }
-
-    @Test
-    fun `opened as Home's new pebble, the primary save chains into complete`() =
-        runTest {
-            val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
-            h.writes.nextMomentId = "m-7"
-            h.viewModel.start(chainsComplete = true)
-            assertTrue(h.viewModel.uiState.value.chainsComplete)
-            h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = h.viewModel.uiState.value.chainsComplete)
-            advanceUntilIdle()
-            assertEquals(listOf(CaptureFlowEffect.SavedThenComplete("m-7")), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
-            effects.stop()
-        }
-
-    @Test
-    fun `opened as Home's new pebble, the close dialog's save is still a plain save`() =
-        runTest {
-            val h = Harness()
-            val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start(chainsComplete = true)
-            h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.machine().setName("Walk")
-            h.viewModel.onCloseRequested()
-            h.viewModel.onSaveFromClose()
-            advanceUntilIdle()
-            assertEquals(listOf(CaptureFlowEffect.Saved), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
-            effects.stop()
+            val ways =
+                listOf<(CaptureFlowViewModel) -> Unit>(
+                    { it.save() },
+                    {
+                        it.start(startsAtMomentPage = true)
+                        it.save()
+                    },
+                    {
+                        it.onCloseRequested()
+                        it.onSaveFromClose()
+                    },
+                )
+            for (keep in ways) {
+                val h = Harness()
+                h.writes.nextMomentId = "m-9"
+                val effects = recordEffects(h.viewModel.effects)
+                h.viewModel.machine().goTo(CaptureStep.MOMENT)
+                h.viewModel.machine().setName("Walk")
+                settle()
+                keep(h.viewModel)
+                advanceUntilIdle()
+                assertEquals(listOf(CaptureFlowEffect.Kept("m-9")), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
+                assertNull(h.pendingShares.get("m-9"))
+                effects.stop()
+            }
         }
 
     @Test
@@ -155,7 +101,7 @@ class CaptureFlowViewModelTest {
             h.writes.nextMomentId = "M-9"
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals("m-9", h.focusRequests.consume())
         }
@@ -167,7 +113,7 @@ class CaptureFlowViewModelTest {
             h.writes.failNext = postgrestException("moment_empty")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertNull(h.focusRequests.consume())
             assertEquals(R.string.moment_error_empty, h.viewModel.uiState.value.flow.errorRes)
@@ -194,7 +140,7 @@ class CaptureFlowViewModelTest {
             pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             val saved = h.writes.saved.single()
             assertNull(saved.name)
@@ -212,7 +158,7 @@ class CaptureFlowViewModelTest {
             settle()
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(R.string.moment_error_media_quota, h.viewModel.uiState.value.flow.errorRes)
             assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
@@ -268,7 +214,7 @@ class CaptureFlowViewModelTest {
                     .single()
                     .name,
             )
-            assertTrue(CaptureFlowEffect.Saved in effects.values)
+            assertTrue(CaptureFlowEffect.Kept("moment-new") in effects.values)
             effects.stop()
         }
 
@@ -319,7 +265,7 @@ class CaptureFlowViewModelTest {
             settle()
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.flow.errorRes)
             assertTrue(h.writes.saved.isEmpty())
@@ -380,7 +326,7 @@ class CaptureFlowViewModelTest {
             pickPhoto(h.viewModel)
             settle()
             h.viewModel.machine().goTo(CaptureStep.PHOTO)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             val flow = h.viewModel.uiState.value.flow
             assertEquals(CaptureStep.MOMENT, flow.step)
@@ -394,12 +340,11 @@ class CaptureFlowViewModelTest {
             val effects = recordEffects(h.viewModel.effects)
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Walk")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertFalse(h.viewModel.uiState.value.canSaveNow)
 
-            h.viewModel.save(thenComplete = false)
-            h.viewModel.save(thenComplete = true)
+            h.viewModel.save()
             h.viewModel.onCloseRequested()
             h.viewModel.onSystemBack()
             h.viewModel.machine().back()
@@ -408,7 +353,7 @@ class CaptureFlowViewModelTest {
             settle()
 
             assertEquals(1, h.writes.saved.size)
-            assertEquals(listOf(CaptureFlowEffect.Saved), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
+            assertEquals(listOf(CaptureFlowEffect.Kept("moment-new")), effects.values.filterNot { it is CaptureFlowEffect.Haptic })
             assertFalse(h.viewModel.uiState.value.isCloseConfirmPresented)
             assertEquals(CaptureStep.MOMENT, h.viewModel.uiState.value.flow.step)
             assertTrue(h.snapRepo.uploaded.isEmpty())
@@ -471,7 +416,7 @@ class CaptureFlowViewModelTest {
             settle()
             assertEquals(R.string.pebble_save_error_photo_uploading, h.viewModel.uiState.value.snapBlockedMessageRes)
             assertFalse(h.viewModel.uiState.value.canSaveNow)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(h.writes.saved.isEmpty())
         }
@@ -570,7 +515,7 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().setDescription("Words")
             advanceUntilIdle()
             assertEquals("Words", handle.get<String>("capture-words"))
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertNull(handle.get<String>("capture-words"))
             assertNull(handle.get<String>("capture-name"))
@@ -582,7 +527,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             h.viewModel.machine().setName("Walk")
             h.viewModel.machine().setDescription("  Along the canal.  ")
-            h.viewModel.save(thenComplete = true)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 "Along the canal.",
@@ -600,7 +545,7 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().setDescription("We sat by the canal.")
             settle()
             assertFalse(h.viewModel.uiState.value.canSaveNow)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(h.writes.saved.isEmpty())
             h.viewModel.onCloseRequested()
@@ -609,26 +554,11 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
-    fun `a quick moment's save hands its id over to open it`() =
-        runTest {
-            val h = Harness()
-            h.writes.nextMomentId = "m-quick"
-            val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
-            h.viewModel.machine().setName("Swim at dawn")
-            h.viewModel.save(thenComplete = false)
-            advanceUntilIdle()
-            val saved = effects.values.filterIsInstance<CaptureFlowEffect.QuickSaved>().single()
-            assertEquals("m-quick", saved.momentId)
-            effects.stop()
-        }
-
-    @Test
     fun `a quick moment opens on the page with no way back to the photo`() =
         runTest {
             val h = Harness()
             val effects = recordEffects(h.viewModel.effects)
-            h.viewModel.start(chainsComplete = false, startsAtMomentPage = true, promptReason = "remember")
+            h.viewModel.start(startsAtMomentPage = true, promptReason = "remember")
             assertEquals(CaptureStep.MOMENT, h.viewModel.uiState.value.flow.step)
             assertEquals("remember", h.viewModel.uiState.value.promptReason)
             h.viewModel.onSystemBack()
@@ -644,13 +574,13 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val first = Harness(handle)
-            first.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            first.viewModel.start(startsAtMomentPage = true)
             first.viewModel.machine().back()
             advanceUntilIdle()
             assertEquals(CaptureStep.PHOTO, first.viewModel.uiState.value.flow.step)
 
             val second = Harness(handle)
-            second.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            second.viewModel.start(startsAtMomentPage = true)
             assertEquals(CaptureStep.PHOTO, second.viewModel.uiState.value.flow.step)
             assertEquals(CaptureStep.PHOTO, second.viewModel.machine().step)
         }
@@ -659,11 +589,11 @@ class CaptureFlowViewModelTest {
     fun `a fresh quick moment goes to the page, once`() =
         runTest {
             val h = Harness()
-            h.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            h.viewModel.start(startsAtMomentPage = true)
             assertEquals(CaptureStep.MOMENT, h.viewModel.uiState.value.flow.step)
             h.viewModel.machine().back()
             // A second start (the key's remember recomputed) must not drag it forward again.
-            h.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            h.viewModel.start(startsAtMomentPage = true)
             assertEquals(CaptureStep.PHOTO, h.viewModel.machine().step)
         }
 
@@ -705,7 +635,7 @@ class CaptureFlowViewModelTest {
             val snapId = first.snapRepo.uploaded.single()
 
             val second = Harness(handle)
-            second.viewModel.save(thenComplete = false)
+            second.viewModel.save()
             advanceUntilIdle()
             val sent =
                 second.writes.saved
@@ -723,7 +653,7 @@ class CaptureFlowViewModelTest {
             settle()
             h.viewModel.machine().setName("Walk")
             h.writes.failNext = postgrestException("moment_empty")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
             h.viewModel.onCloseRequested()
@@ -741,7 +671,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             pickPhoto(h.viewModel)
             settle()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             settle()
             assertTrue(h.viewModel.uiState.value.snap is FormSnap.Pending)
@@ -896,6 +826,7 @@ class CaptureFlowViewModelTest {
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
+            h.viewModel.machine().setName("Swim")
             h.viewModel.onCameraRequested()
             shoot(h.viewModel)
             advanceUntilIdle()
@@ -1140,14 +1071,14 @@ class CaptureFlowViewModelTest {
             h.writes.gate = gate
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertEquals(id, handle.get<String>("capture-snap-id"))
             gate.complete(Unit)
             advanceUntilIdle()
             settle()
             assertEquals(id, handle.get<String>("capture-snap-id"))
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             settle()
             assertNull(handle.get<String>("capture-snap-id"))
@@ -1321,7 +1252,7 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim")
             h.supabase.session = null
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             h.media.failNextRead = IllegalStateException("not an image")
             pickPhoto(h.viewModel)
             advanceUntilIdle()
@@ -1416,7 +1347,7 @@ class CaptureFlowViewModelTest {
             recordAndKeep(h)
             assertTrue(h.viewModel.uiState.value.canSaveNow)
             val voice = h.pendingVoice
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             val saved = h.writes.saved.single()
             assertEquals(VoiceSavePayload(voice.id, voice.storagePath, 5_000), saved.voice)
@@ -1442,7 +1373,7 @@ class CaptureFlowViewModelTest {
             advanceTimeBy(2_001)
             assertEquals(AttachedVoice.UploadState.FAILED, h.pendingVoice.state)
 
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertTrue(h.writes.saved.isEmpty())
             assertEquals(R.string.voice_save_error_failed, h.viewModel.uiState.value.flow.errorRes)
@@ -1458,7 +1389,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             h.voices.repo.onUpload = { CompletableDeferred<Unit>().await() }
             recordAndKeep(h)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(h.writes.saved.isEmpty())
             assertEquals(R.string.voice_save_error_uploading, h.viewModel.uiState.value.flow.errorRes)
@@ -1486,7 +1417,7 @@ class CaptureFlowViewModelTest {
             assertEquals(listOf(voice.storagePath), after.voices.repo.signedUrlRequests)
             after.voiceForm.closeListening()
 
-            after.viewModel.save(thenComplete = false)
+            after.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 voice.id,
@@ -1530,7 +1461,7 @@ class CaptureFlowViewModelTest {
             val gate = CompletableDeferred<Unit>()
             h.writes.gate = gate
             h.writes.failNext = postgrestException("media_quota_exceeded")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertEquals(voice.id, handle.get<String>("capture-voice-id"))
 
@@ -1542,7 +1473,7 @@ class CaptureFlowViewModelTest {
                 h.voices.repo.deletedPaths
                     .isEmpty(),
             )
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 voice.id,
@@ -1588,7 +1519,7 @@ class CaptureFlowViewModelTest {
             val voice = h.pendingVoice
             val gate = CompletableDeferred<Unit>()
             h.writes.gate = gate
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             h.voiceForm.openListening()
             h.voiceForm.openRecorder()
@@ -1609,7 +1540,7 @@ class CaptureFlowViewModelTest {
             val h = Harness()
             h.viewModel.machine().setName("Walk")
             recordTake(h)
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertFalse(
                 h.viewModel.uiState.value.flow.isSaving,
@@ -1617,12 +1548,12 @@ class CaptureFlowViewModelTest {
             h.voiceForm.keep()
             runCurrent()
             h.voiceForm.openListening()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(h.writes.saved.isEmpty())
 
             h.voiceForm.closeListening()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(1, h.writes.saved.size)
         }
@@ -1636,7 +1567,7 @@ class CaptureFlowViewModelTest {
             settle()
             recordAndKeep(h)
             val voice = h.pendingVoice
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             clear(h.viewModel)
             advanceUntilIdle()
             assertEquals(
@@ -1662,7 +1593,7 @@ class CaptureFlowViewModelTest {
                 recordAndKeep(h)
                 val voice = h.pendingVoice
                 h.writes.failNext = failure
-                h.viewModel.save(thenComplete = false)
+                h.viewModel.save()
                 clear(h.viewModel)
                 advanceUntilIdle()
                 assertEquals("$failure", if (deletes) listOf(voice.storagePath) else emptyList<String>(), h.voices.repo.deletedPaths)
@@ -1693,14 +1624,14 @@ class CaptureFlowViewModelTest {
     fun `the moment page offers a voice too, a phone without a microphone never does`() =
         runTest {
             val full = Harness()
-            full.viewModel.start(chainsComplete = false)
+            full.viewModel.start()
             assertTrue(full.viewModel.uiState.value.offersVoice)
             val quick = Harness()
-            quick.viewModel.start(chainsComplete = false, startsAtMomentPage = true)
+            quick.viewModel.start(startsAtMomentPage = true)
             assertTrue(quick.viewModel.uiState.value.offersVoice)
             val deaf = Harness()
             deaf.voices.microphone.exists = false
-            deaf.viewModel.start(chainsComplete = false)
+            deaf.viewModel.start()
             assertFalse(deaf.viewModel.uiState.value.offersVoice)
         }
 
@@ -1729,7 +1660,7 @@ class CaptureFlowViewModelTest {
         recordAndKeep(h)
         h.viewModel.machine().setName("Swim")
         server.faults += Fault.LostAnswer
-        h.viewModel.save(thenComplete = false)
+        h.viewModel.save()
         advanceUntilIdle()
         settle()
         assertEquals(1, server.moments.size)
@@ -1742,7 +1673,7 @@ class CaptureFlowViewModelTest {
             val h = Harness(server = server)
             loseTheAnswer(h)
             h.viewModel.machine().setName("Swim at dawn")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals("Swim at dawn", server.moments.single().name)
             assertTrue(h.viewModel.uiState.value.flow.isSaved)
@@ -1792,14 +1723,14 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim")
             server.faults += Fault.LostAnswer
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertTrue(handle.contains("capture-unanswered"))
 
             // What the system keeps is the state's own bundle, not the live object.
             val again = Harness(bundleOf(handle), server)
             again.viewModel.machine().setName("Swim at dawn")
-            again.viewModel.save(thenComplete = false)
+            again.viewModel.save()
             advanceUntilIdle()
             assertEquals("Swim at dawn", server.moments.single().name)
         }
@@ -1812,12 +1743,12 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim")
             server.faults += Fault.LostAnswer
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
 
             val gate = CompletableDeferred<Unit>()
             server.gate = gate
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(handle.contains("capture-unanswered"))
             gate.complete(Unit)
@@ -1834,7 +1765,7 @@ class CaptureFlowViewModelTest {
             val gate = CompletableDeferred<Unit>()
             server.gate = gate
             server.faults += Fault.NeverArrived
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             assertTrue(handle.contains("capture-unanswered"))
             assertTrue(handle.get<String>("capture-snap-id") != null)
@@ -1857,7 +1788,7 @@ class CaptureFlowViewModelTest {
         val gate = CompletableDeferred<Unit>()
         server.gate = gate
         server.faults += fault
-        h.viewModel.save(thenComplete = false)
+        h.viewModel.save()
         runCurrent()
         val stopped = bundleOf(handle)
         gate.complete(Unit)
@@ -1881,7 +1812,7 @@ class CaptureFlowViewModelTest {
                 val sent = server.moments.single()
 
                 again.viewModel.machine().setName("Swim at dawn")
-                again.viewModel.save(thenComplete = false)
+                again.viewModel.save()
                 advanceUntilIdle()
                 val kept = server.moments.single()
                 assertEquals("Swim at dawn", kept.name)
@@ -1903,7 +1834,7 @@ class CaptureFlowViewModelTest {
                 h.viewModel.machine().setName("Swim")
                 val again = killedMidSave(handle, h, fault)
                 again.viewModel.machine().goTo(CaptureStep.MOMENT)
-                again.viewModel.save(thenComplete = false)
+                again.viewModel.save()
                 advanceUntilIdle()
                 assertEquals("$fault", "Swim", server.moments.single().name)
             }
@@ -1927,7 +1858,7 @@ class CaptureFlowViewModelTest {
 
             pickPhoto(again.viewModel)
             settle()
-            again.viewModel.save(thenComplete = false)
+            again.viewModel.save()
             advanceUntilIdle()
             val now =
                 server.moments
@@ -1950,7 +1881,7 @@ class CaptureFlowViewModelTest {
             h.viewModel.machine().setName("Swim")
             val again = killedMidSave(handle, h, Fault.NeverArrived)
             assertTrue(server.moments.isEmpty())
-            again.viewModel.save(thenComplete = false)
+            again.viewModel.save()
             advanceUntilIdle()
             assertEquals(
                 h.snapRepo.uploaded,
@@ -1980,7 +1911,7 @@ class CaptureFlowViewModelTest {
                 val again = killedMidSave(handle, h)
 
                 again.viewModel.machine().setName("Swim at dawn")
-                again.viewModel.save(thenComplete = false)
+                again.viewModel.save()
                 advanceUntilIdle()
                 val kept = server.moments.single()
                 assertEquals("Swim at dawn", kept.name)
@@ -1999,17 +1930,16 @@ class CaptureFlowViewModelTest {
             server.gate = gate
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.machine().setName("Swim")
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             runCurrent()
             gate.complete(Unit)
             advanceUntilIdle()
-            h.viewModel.save(thenComplete = false)
+            h.viewModel.save()
             advanceUntilIdle()
             assertEquals(1, server.saves.size)
-            assertEquals(1, effects.values.count { it == CaptureFlowEffect.Saved })
-            assertEquals(1, h.achievements.fireCheckCount)
+            assertEquals(1, effects.values.count { it is CaptureFlowEffect.Kept })
             effects.stop()
         }
 

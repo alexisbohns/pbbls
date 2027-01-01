@@ -686,6 +686,18 @@
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
     <string name="complete_cta">En faire un galet</string>
+    <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
+    <string name="kept_leave">Quitter</string>
+    <string name="kept_keep_editing">Continuer à modifier</string>
+    <string name="kept_done">Terminé</string>
+    <string name="kept_more">Et si tu veux</string>
+    <string name="kept_people_detail">Pour toi seulement, personne n\'est prévenu</string>
+    <string name="kept_pebble_detail">Une phrase à compléter, et ta pierre apparaît</string>
+    <string name="kept_voice_detail">Elle reste à toi, toujours</string>
+    <string name="kept_photo_title">Ta photo</string>
+    <string name="kept_voice_title">Ta voix</string>
+    <string name="kept_check_again">Vérifier à nouveau</string>
+    <string name="kept_not_added">%1$s ne voit pas encore ce moment</string>
     <string name="capture_close_title">Tu gardes ce moment ?</string>
     <string name="capture_moment_title">Ton moment</string>
     <string name="capture_new_title">Nouveau moment</string>
@@ -698,7 +710,6 @@
     <string name="capture_just_write">Juste écrire</string>
     <string name="capture_take_photo_a11y">Prendre une photo</string>
     <string name="capture_library">Galerie</string>
-    <string name="capture_save_and_pebble">Enregistrer et en faire un galet</string>
     <string name="capture_when_a11y">Quand</string>
     <string name="capture_when_sheet_title">C\'était quand ?</string>
     <string name="capture_when_today">Aujourd’hui</string>
@@ -1044,9 +1055,6 @@
     <string name="home_camera_unavailable">Pas encore d\'appareil photo</string>
     <string name="home_camera_unavailable_body">Cet appareil n\'a pas d\'appareil photo. Utilise un moment rapide.</string>
     <string name="home_camera_upload_failed">La photo n\'a pas été envoyée. Rien n\'a été enregistré.</string>
-    <!-- The snackbar after a camera moment (#1383 D7, iOS home.toast.*): "Moment saved · 14:32", the time in the locale's short form. -->
-    <string name="home_toast_saved">Moment enregistré · %1$s</string>
-    <string name="home_toast_name">Modifier</string>
     <!-- Your first five on Home (#1383 D11, iOS home.firstFive.* and home.task.*.title/line). -->
     <string name="home_first_five_title">Tes cinq premières fois</string>
     <string name="home_first_five_done">Fait</string>
@@ -1335,6 +1343,8 @@
     <string name="voice_remove">Retirer la voix</string>
     <string name="voice_remove_title">Retirer cette voix ? Elle ne pourra pas être récupérée.</string>
     <string name="voice_remove_confirm">Retirer</string>
+    <string name="voice_prompt_at_once">Parle, je garde.</string>
+    <string name="voice_not_kept">Ta voix n\'est pas encore gardée.</string>
     <string name="voice_save_error_uploading">La voix est encore en cours d\'envoi.</string>
     <string name="voice_save_error_failed">L\'envoi de la voix a échoué. Réessaie ou retire-la.</string>
     <string name="path_objects_name_classic">Carte</string>

@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
-import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CameraPhotos
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
@@ -19,7 +18,6 @@ import app.pbbls.android.features.home.camera.CameraMoment
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import java.time.OffsetDateTime
 import javax.inject.Inject
 
 /** What Home does once one of its own flows has written a moment (#1383 D7). */
@@ -37,15 +35,17 @@ sealed interface HomeMomentEffect {
         val uri: Uri,
     ) : HomeMomentEffect
 
-    /** A camera moment saved: Home reloads, and the snackbar offers to name it. */
-    data class CameraLanded(
+    /** The photo is a moment, for the person alone: its page opens, and Home reads itself again. */
+    data class CameraKept(
         val momentId: String,
-        val shutter: OffsetDateTime,
     ) : HomeMomentEffect
 }
 
 /** Where the shot out at the camera app waits across a process death. */
 private const val KEY_CAMERA_SHOT = "home-camera-shot"
+
+/** The photo sent and not known to be a moment yet, as JSON. */
+private const val KEY_CAMERA_SENT = "home-camera-sent"
 
 /**
  * The writes Home starts itself (#1383 D7): the camera moment. Scoped to Home's entry like
@@ -65,7 +65,6 @@ class HomeMomentsViewModel
         savedState: SavedStateHandle,
         writes: MomentWriteServicing,
         reads: MomentReadServicing,
-        achievements: AchievementsServicing,
         private val supabase: SupabaseServicing,
         snapRepo: SnapWriteRepositing,
         private val photos: CameraPhotos,
@@ -81,13 +80,14 @@ class HomeMomentsViewModel
                 photos = photos,
                 writes = writes,
                 reads = reads,
-                achievements = achievements,
                 userId = { supabase.session?.user?.id },
                 // A fresh coordinator per shot (iOS `makeSnaps`), so one capture never leaks into the next.
                 makeSnaps = { SnapUploadCoordinator(repo = snapRepo) },
-                onLanded = { id, shutter -> effectsOut.emit(HomeMomentEffect.CameraLanded(id, shutter)) },
+                onKept = { effectsOut.emit(HomeMomentEffect.CameraKept(it)) },
                 initialPendingShot = savedState[KEY_CAMERA_SHOT],
                 onPendingShot = { savedState[KEY_CAMERA_SHOT] = it },
+                initialSent = savedState[KEY_CAMERA_SENT],
+                onSent = { savedState[KEY_CAMERA_SENT] = it },
             )
 
         /** The camera piece's tap: the launch, the "No camera yet" alert, or nothing while one is out or saving. */

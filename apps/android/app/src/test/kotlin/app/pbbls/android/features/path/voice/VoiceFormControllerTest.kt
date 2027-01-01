@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,7 +45,15 @@ class VoiceFormControllerTest {
         var isFrozen = false
         var keeps = 0
         var asks = 0
-        val controller = forms.controllers.create(scope, { userId }, { isFrozen }, { keeps += 1 })
+
+        /** The page is empty: a take would be a moment by itself. */
+        var keepsAtOnce = false
+        val keptAtOnce = mutableListOf<Boolean>()
+        val controller =
+            forms.controllers.create(scope, { userId }, { isFrozen }, { keepsAtOnce }) {
+                keeps += 1
+                keptAtOnce += it
+            }
 
         init {
             scope.launch { controller.microphoneRequests.collect { asks += 1 } }
@@ -580,6 +589,28 @@ class VoiceFormControllerTest {
         }
 
     @Test
+    fun `the page may ask to remove its voice with no sheet up, and the sheet's own key only over the sheet`() =
+        voiceTest { rig ->
+            rig.controller.askToRemoveFromPage()
+            assertNull("no voice, nothing to ask", rig.question)
+            rig.keepTake()
+            rig.controller.askToRemove()
+            assertNull("a sheet on its way down", rig.question)
+
+            rig.controller.askToRemoveFromPage()
+            assertEquals(VoiceQuestion.REMOVE, rig.question)
+            rig.controller.dismissQuestion()
+            assertNotNull(rig.voice)
+            assertNull(rig.question)
+
+            rig.controller.askToRemoveFromPage()
+            rig.controller.confirmQuestion()
+            runCurrent()
+            assertNull(rig.voice)
+            assertTrue(rig.forms.filesOnDisk.isEmpty())
+        }
+
+    @Test
     fun `a failed upload blocks the save and a retry unblocks it`() =
         voiceTest { rig ->
             rig.repo.uploadResults += listOf(IOException("offline"), IOException("offline"))
@@ -686,5 +717,94 @@ class VoiceFormControllerTest {
             runCurrent()
             assertTrue(rig.forms.filesOnDisk.isEmpty())
             assertEquals(VoiceRecorderState.Idle, rig.controller.recorder.state.value)
+        }
+
+    // ---- Kept at once ----
+
+    @Test
+    fun `a take that is a moment by itself is kept as it stops, whatever stops it`() =
+        voiceTest { rig ->
+            val stops =
+                mapOf<String, () -> Unit>(
+                    "the key" to { rig.controller.recorderMachine.send(VoiceMachineIntent.STOP) },
+                    "the app leaving" to { rig.controller.onStopped() },
+                    "two quick stops" to {
+                        rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                        rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                    },
+                    "a stop and a cancel" to {
+                        rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                        rig.controller.cancelRecorder()
+                    },
+                    "a stop and a swipe" to {
+                        rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                        if (rig.controller.mayLeaveRecorder()) rig.controller.closeRecorder()
+                    },
+                )
+            rig.keepsAtOnce = true
+            for ((how, stop) in stops) {
+                rig.keptAtOnce.clear()
+                val before = rig.repo.uploads.size
+                rig.controller.openRecorder()
+                runCurrent()
+                assertTrue(how, rig.controller.state.value.keepsAtOnce)
+                rig.record()
+                stop()
+                runCurrent()
+                assertNull(how, rig.sheet)
+                assertNull(how, rig.question)
+                assertEquals(how, listOf(true), rig.keptAtOnce)
+                assertEquals(how, before + 1, rig.repo.uploads.size)
+            }
+        }
+
+    @Test
+    fun `a take that joins something is reviewed first`() =
+        voiceTest { rig ->
+            rig.recordTake()
+            assertFalse(rig.controller.state.value.keepsAtOnce)
+            assertEquals(VoiceSheet.RECORDER, rig.sheet)
+            assertTrue(rig.repo.uploads.isEmpty())
+            rig.controller.keep()
+            assertEquals(listOf(false), rig.keptAtOnce)
+        }
+
+    /** Someone was picked, or a photo came, while the sheet was up. */
+    @Test
+    fun `a page that is empty no more at the stop gives the review back`() =
+        voiceTest { rig ->
+            rig.keepsAtOnce = true
+            rig.controller.openRecorder()
+            runCurrent()
+            rig.record()
+            rig.keepsAtOnce = false
+            rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+            runCurrent()
+            assertEquals(VoiceRecorderStage.REVIEW, rig.stage)
+            assertFalse(rig.controller.state.value.keepsAtOnce)
+            assertTrue(rig.repo.uploads.isEmpty())
+        }
+
+    @Test
+    fun aNoteUnderOneSecondIsThrownAway() =
+        voiceTest { rig ->
+            for (atOnce in listOf(true, false)) {
+                rig.keepsAtOnce = atOnce
+                rig.controller.openRecorder()
+                runCurrent()
+                rig.forms.machines.capture.recordedMs = 999
+                rig.controller.recorderMachine.send(VoiceMachineIntent.RECORD)
+                advanceTimeBy(900)
+                rig.controller.recorderMachine.send(VoiceMachineIntent.STOP)
+                runCurrent()
+                assertEquals("the sheet waits for another", VoiceSheet.RECORDER, rig.sheet)
+                assertEquals(VoiceRecorderStage.READY, rig.stage)
+                assertNull(rig.voice)
+                assertEquals(0, rig.keeps)
+                assertTrue(rig.repo.uploads.isEmpty())
+                assertTrue(rig.forms.filesOnDisk.isEmpty())
+                rig.controller.closeRecorder()
+                runCurrent()
+            }
         }
 }

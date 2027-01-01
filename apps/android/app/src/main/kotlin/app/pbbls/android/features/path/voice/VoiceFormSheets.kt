@@ -72,6 +72,7 @@ fun VoiceFormSheets(
                 controller = controller,
                 stage = state.stage,
                 takeMs = state.takeMs,
+                keepsAtOnce = state.keepsAtOnce,
                 isLeaving = state.sheet != sheet,
                 onGone = { shown = null },
                 hapticsOn = hapticsOn,
@@ -90,6 +91,7 @@ private fun VoiceSheetWindow(
     controller: VoiceFormController,
     stage: VoiceRecorderStage,
     takeMs: Int?,
+    keepsAtOnce: Boolean,
     isLeaving: Boolean,
     onGone: () -> Unit,
     hapticsOn: () -> Boolean,
@@ -134,6 +136,7 @@ private fun VoiceSheetWindow(
                 VoiceRecorderSheetContent(
                     stage = stage,
                     takeMs = takeMs,
+                    keepsAtOnce = keepsAtOnce,
                     onCancel = controller::cancelRecorder,
                     onKeep = controller::keep,
                     onOpenSettings = context::openAppSettings,

@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -75,6 +76,9 @@ sealed interface PebbleDetailUiState {
          * "You started this" and offers Continue (record-flow D14). Read at each load and resume, never per frame.
          */
         val hasDraft: Boolean = false,
+        /** Nobody can say who sees the moment, and a read could: the page says so and offers it ([PebbleDetailViewModel.checkAudience]). */
+        val isAudienceUnsure: Boolean = false,
+        val isCheckingAudience: Boolean = false,
     ) : PebbleDetailUiState
 }
 
@@ -206,6 +210,7 @@ class PebbleDetailViewModel
         private var hasFailed = false
         private var isLoaded = false
         private var loadJob: Job? = null
+        private var checkJob: Job? = null
         private var resumeCount = 0
 
         /** A completion the screen has not shown yet; cleared by [onCompletionShown]. */
@@ -236,14 +241,23 @@ class PebbleDetailViewModel
             }
             // Only the audience of what is drawn: a loaded moment still warming up is not published early.
             viewModelScope.launch {
-                audiences.named.collect {
-                    _uiState.update { if (it is PebbleDetailUiState.Content) it.copy(detail = it.detail.asKnown()) else it }
+                merge(audiences.named, audiences.unsure).collect {
+                    _uiState.update {
+                        if (it is PebbleDetailUiState.Content) {
+                            it.copy(detail = it.detail.asKnown(), isAudienceUnsure = audiences.isUnsure(it.detail.id))
+                        } else {
+                            it
+                        }
+                    }
                 }
             }
         }
 
-        /** Load [id], unless it is the one already loaded. */
-        fun start(id: String) {
+        /** Load [id], unless it is the one already loaded. [isAsked]: the person opened it, the app did not land there. */
+        fun start(
+            id: String,
+            isAsked: Boolean = true,
+        ) {
             if (momentId == id) return
             momentId = id
             completing = false
@@ -252,7 +266,7 @@ class PebbleDetailViewModel
             player.clear()
             // A pebble's block draws fibre whatever the moment says, so its tile does not wait for the load.
             viewModelScope.launch(defaultDispatcher) { ObjectGrainTiles.prewarm(setOf(ObjectGrain.FIBRE)) }
-            load()
+            load(isAsked)
         }
 
         /**
@@ -267,7 +281,16 @@ class PebbleDetailViewModel
         /** Every way out of the page, whatever the player is doing; a load in flight is cancelled. */
         fun stopVoice() = player.stop()
 
-        fun retry() = load()
+        fun retry() = load(isAsked = true)
+
+        /** "Check again": reads the moment, for who sees it. */
+        fun checkAudience() {
+            if (checkJob?.isActive == true) return
+            reload(isAsked = true)
+            checkJob = loadJob
+            loadJob?.invokeOnCompletion { publish() }
+            publish()
+        }
 
         /** The mark has printed onto its object (or the page landed there): the page is at rest. */
         fun onCompletionShown() {
@@ -307,19 +330,20 @@ class PebbleDetailViewModel
                     ?.id
                     ?.let { owner -> snapshots.load(moment.id, owner) } != null
 
-        private fun load() {
+        /** @param isAsked by the person, not by the page itself: see [AudienceKnowledge.read]. */
+        private fun load(isAsked: Boolean = false) {
             val id = momentId ?: return
             loadJob?.cancel()
             _uiState.value = PebbleDetailUiState.Loading
             isLoaded = false
-            loadJob = viewModelScope.launch { fetch(id) }
+            loadJob = viewModelScope.launch { fetch(id, isAsked) }
         }
 
         /** Refresh after a resume, keeping the content that is already on screen. */
-        private fun reload() {
+        private fun reload(isAsked: Boolean = false) {
             val id = momentId ?: return
             loadJob?.cancel()
-            loadJob = viewModelScope.launch { fetch(id) }
+            loadJob = viewModelScope.launch { fetch(id, isAsked) }
         }
 
         /** Until the load under way has answered, or the one that replaced it (a resume during the wait). */
@@ -330,9 +354,12 @@ class PebbleDetailViewModel
             } while (job !== loadJob)
         }
 
-        private suspend fun fetch(id: String) {
+        private suspend fun fetch(
+            id: String,
+            isAsked: Boolean,
+        ) {
             peopleWrites.awaitIdle(id)
-            runCatchingCancellable { audiences.read(id) { moments.loadMoment(id) } }
+            runCatchingCancellable { audiences.read(id, isAsked) { moments.loadMoment(id) } }
                 .fold(
                     onSuccess = {
                         // Only a refresh of the same moment can complete it: a
@@ -408,7 +435,14 @@ class PebbleDetailViewModel
                 when {
                     hasFailed -> PebbleDetailUiState.Error
                     !isLoaded || current == null -> PebbleDetailUiState.Loading
-                    else -> PebbleDetailUiState.Content(current.asKnown(), completing = completing, hasDraft = hasDraft)
+                    else ->
+                        PebbleDetailUiState.Content(
+                            detail = current.asKnown(),
+                            completing = completing,
+                            hasDraft = hasDraft,
+                            isAudienceUnsure = audiences.isUnsure(current.id),
+                            isCheckingAudience = checkJob?.isActive == true,
+                        )
                 }
         }
 

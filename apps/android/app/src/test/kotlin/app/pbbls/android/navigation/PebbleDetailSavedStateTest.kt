@@ -6,6 +6,7 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +29,17 @@ class PebbleDetailSavedStateTest {
         // As phones hold it: the face was written as its Int ordinal, and 1 was the verso.
         value.putInt("face", 1)
         value.putInt("request", 3)
+
+        assertEquals(PebblesKey.PebbleDetail("m1"), decodeFromSavedState(NavKeySerializer<PebblesKey>(), saved))
+    }
+
+    /** Before `isLanding` existed the bundle had no such entry. */
+    @Test
+    fun aDetailKeySavedBeforeLandingsStillRestores() {
+        val saved = encodeToSavedState(NavKeySerializer<PebblesKey>(), PebblesKey.PebbleDetail("m1", isLanding = true))
+        val value = saved.getBundle("value")!!
+        assertTrue("the entry this test takes away", value.getBoolean("isLanding"))
+        value.remove("isLanding")
 
         assertEquals(PebblesKey.PebbleDetail("m1"), decodeFromSavedState(NavKeySerializer<PebblesKey>(), saved))
     }

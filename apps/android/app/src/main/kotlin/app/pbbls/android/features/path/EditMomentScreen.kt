@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,11 +31,14 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
+import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.features.path.create.PebbleForm
 import app.pbbls.android.features.path.crop.PhotoCropEditor
-import app.pbbls.android.features.path.sharing.PhotoAnswerGroup
+import app.pbbls.android.features.path.sharing.PhotoAnswer
+import app.pbbls.android.features.path.sharing.PhotoQuestion
+import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.voice.VoiceFormSheets
 
 /**
@@ -108,6 +112,12 @@ fun EditMomentScreen(
     if ((uiState as? EditMomentUiState.Content)?.photoShareFailed == true) {
         PhotoShareFailedDialog(onRetry = viewModel::retryPhotoShare, onSkip = viewModel::skipPhotoShare)
     }
+    (uiState as? EditMomentUiState.Content)?.takeIf { it.asksPhotoAgain }?.audience?.let { audience ->
+        PhotoAskedAgainDialog(
+            audience = sharingSummary(audience, (uiState as EditMomentUiState.Content).connections),
+            onAnswer = viewModel::answerPhotoAgain,
+        )
+    }
     VoiceFormSheets(viewModel.voiceForm, hapticsOn = { viewModel.hapticsOn })
 }
 
@@ -177,10 +187,15 @@ fun EditMomentContent(
                         onRemovePending = onRemovePhoto,
                         onRemoveExistingSnap = onRemoveExistingSnap,
                         photoSharing =
-                            if (state.asksPhoto) {
-                                { PhotoAnswerGroup(state.photoAnswer, enabled = !state.isSaving, onAnswer = onPhotoAnswer, header = null) }
-                            } else {
-                                null
+                            state.audience?.takeIf { state.asksPhoto }?.let { audience ->
+                                {
+                                    NewPhotoQuestion(
+                                        audience = sharingSummary(audience, state.connections),
+                                        answer = state.photoAnswer,
+                                        enabled = !state.isSaving,
+                                        onAnswer = onPhotoAnswer,
+                                    )
+                                }
                             },
                         voice = state.voice,
                         offersVoice = state.offersVoice,
@@ -199,6 +214,42 @@ fun EditMomentContent(
                 }
         }
     }
+}
+
+/** A new photo on a moment others see: who they are, then whether they see the photo too. */
+@Composable
+private fun NewPhotoQuestion(
+    audience: String,
+    answer: PhotoAnswer,
+    enabled: Boolean,
+    onAnswer: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.xs)) {
+        Text(stringResource(R.string.richer_who_can_see), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Text(audience, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+        PhotoQuestion(answer, enabled = enabled, onAnswer = onAnswer, asksEachTime = true)
+    }
+}
+
+/** The moment is saved, and more people see it than the question named: the photo stays private until they answer. */
+@Composable
+internal fun PhotoAskedAgainDialog(
+    audience: String,
+    onAnswer: (Boolean) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text(stringResource(R.string.richer_who_can_see)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.md)) {
+                Text(audience, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.sharing_photo_too))
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.sharing_photo_yes)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.sharing_photo_no)) } },
+    )
 }
 
 /** The moment is saved; only its new photo is not shared yet. */

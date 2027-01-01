@@ -89,7 +89,6 @@ class MomentPageTest {
                         uiState = CaptureFlowUiState(flow = flow, snap = snap, voice = voice, canCrop = true, choice = choice),
                         model = model,
                         onSave = { calls += "save" },
-                        onSaveThenComplete = {},
                         onBack = {},
                         onClose = {},
                         onSaveFromClose = {},

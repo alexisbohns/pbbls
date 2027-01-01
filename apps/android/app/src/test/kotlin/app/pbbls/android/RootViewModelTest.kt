@@ -7,6 +7,9 @@ import app.pbbls.android.core.data.AchievementNotificationService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.ProfileRow
+import app.pbbls.android.features.path.kept.PendingShare
+import app.pbbls.android.features.path.kept.PendingShares
+import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeProfileService
 import app.pbbls.android.testing.FakeRecordFlowMemory
@@ -81,6 +84,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -106,6 +110,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -131,6 +136,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -162,6 +168,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 memory,
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -192,6 +199,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -221,6 +229,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -246,6 +255,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -271,6 +281,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -295,6 +306,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     handle,
                 )
 
@@ -313,6 +325,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     handle,
                 )
             assertEquals("tok-1", restored.uiState.value.pendingInvite)
@@ -333,6 +346,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
             vm.onInviteTokenReceived("tok-1")
@@ -360,6 +374,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
             supabase.emitResolved(session = session(userId = "u1"))
@@ -390,6 +405,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -422,6 +438,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -452,6 +469,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
             achievementNotify.present(listOf(card("first-soul"), card("first-glyph")))
@@ -485,6 +503,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
             achievementNotify.present(listOf(card("first-soul"), card("first-glyph")))
@@ -523,6 +542,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -554,6 +574,7 @@ class RootViewModelTest {
                     FakeStonePictureStore(),
                     FakeRecordFlowMemory(),
                     haptics(),
+                    PendingShares(),
                     SavedStateHandle(),
                 )
 
@@ -581,6 +602,7 @@ class RootViewModelTest {
                 FakeStonePictureStore(),
                 FakeRecordFlowMemory(),
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -614,6 +636,7 @@ class RootViewModelTest {
                 stoneStore,
                 FakeRecordFlowMemory(),
                 haptics(),
+                PendingShares(),
                 SavedStateHandle(),
             )
 
@@ -649,6 +672,7 @@ class RootViewModelTest {
             stoneStore,
             FakeRecordFlowMemory(),
             haptics(),
+            PendingShares(),
             SavedStateHandle(),
         )
         return users.map { user ->
@@ -681,5 +705,38 @@ class RootViewModelTest {
     fun `the same person coming back keeps their stones`() =
         runTest(rule.dispatcher) {
             assertEquals(listOf(0, 1, 1), stoneClearings("a", null, "a"))
+        }
+
+    /** Whether the share that failed is still held, once each of [users] was resolved in turn. Null is nobody. */
+    private suspend fun TestScope.heldShares(vararg users: String?): List<Boolean> {
+        val supabase = FakeSupabaseService()
+        val shares = PendingShares()
+        shares.set("m-1", PendingShare(SharingChoiceState()))
+        RootViewModel(
+            supabase,
+            FakeProfileService(),
+            karma(),
+            achievements(),
+            FakeCompleteSnapshotStore(),
+            FakeWrapDiskCache(),
+            FakeStonePictures(),
+            FakeStonePictureStore(),
+            FakeRecordFlowMemory(),
+            haptics(),
+            shares,
+            SavedStateHandle(),
+        )
+        return users.map { user ->
+            supabase.emitResolved(session = user?.let(::session))
+            advanceUntilIdle()
+            shares.get("m-1") != null
+        }
+    }
+
+    @Test
+    fun `signing out, or someone else signing in, forgets who a failed share was for`() =
+        runTest(rule.dispatcher) {
+            assertEquals(listOf(true, false), heldShares("a", null))
+            assertEquals(listOf(true, false), heldShares("a", "b"))
         }
 }

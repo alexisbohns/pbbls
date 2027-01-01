@@ -107,11 +107,18 @@ private fun PagePreview(
     printProgress: Float? = null,
     voiceUnavailable: Boolean = false,
     hasDraft: Boolean = false,
+    isAudienceUnsure: Boolean = false,
 ) {
     val print = remember(printProgress) { printProgress?.let { MarkPrintState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
         PebbleDetailContent(
-            uiState = PebbleDetailUiState.Content(detail, completing = print != null, hasDraft = hasDraft),
+            uiState =
+                PebbleDetailUiState.Content(
+                    detail,
+                    completing = print != null,
+                    hasDraft = hasDraft,
+                    isAudienceUnsure = isAudienceUnsure,
+                ),
             palette =
                 detail.pebble
                     ?.emotion
@@ -511,6 +518,20 @@ private val momentWithPeople: MomentDetail =
 @Composable
 fun PebbleDetail_WhoWasThere() {
     PebblesTheme { PagePreview(detail = momentWithPeople) }
+}
+
+/** Nobody can say who sees the moment: the row says so and offers to read it again. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1000, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, locale = "fr", fontScale = 2f)
+@Composable
+fun PebbleDetail_AudienceUnsure() {
+    PebblesTheme {
+        PagePreview(
+            detail = momentWithPeople.copy(audience = null, audienceConnectionIds = emptyList()),
+            isAudienceUnsure = true,
+        )
+    }
 }
 
 /** Large text and many people: the names wrap in their row. */

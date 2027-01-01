@@ -7,14 +7,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import app.pbbls.android.core.data.Connection
+import app.pbbls.android.core.data.ConnectionPeer
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.designsystem.PebblesTheme
+import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionPalette
 import app.pbbls.android.core.model.EmotionWithPalette
+import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
+import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -24,6 +30,8 @@ import app.pbbls.android.features.path.EditMomentContent
 import app.pbbls.android.features.path.EditMomentUiState
 import app.pbbls.android.features.path.EditPebbleContent
 import app.pbbls.android.features.path.EditPebbleUiState
+import app.pbbls.android.features.path.PhotoAskedAgainDialog
+import app.pbbls.android.features.path.sharing.PhotoAnswer
 import com.android.tools.screenshot.PreviewTest
 import java.time.OffsetDateTime
 
@@ -257,6 +265,47 @@ fun EditMoment_Voice() {
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** A new photo on a moment Léa and Tom see: who they are, then the photo. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Composable
+fun EditMoment_NewPhotoQuestion() {
+    PebblesTheme {
+        EditMomentContent(
+            hapticsOn = { true },
+            uiState =
+                EditMomentUiState.Content(
+                    draft = draftWith(Valence.HIGHLIGHT_MEDIUM),
+                    snap =
+                        FormSnap.Pending(
+                            AttachedSnap(id = "snap-new", localThumb = ByteArray(0), state = AttachedSnap.UploadState.UPLOADED),
+                        ),
+                    audience = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-lea", "c-tom")),
+                    connections =
+                        listOf(
+                            Connection("c-lea", "2026-10-01T00:00:00Z", ConnectionPeer(displayName = "Léa")),
+                            Connection("c-tom", "2026-10-02T00:00:00Z", ConnectionPeer(displayName = "Tom")),
+                        ),
+                    photoAnswer = PhotoAnswer(usual = PhotoAnswer.Usual.Known(null)),
+                ),
+            onDraftChange = {},
+            onCancel = {},
+            onSave = {},
+            onRetry = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** The moment has more people by the time it is saved. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 500, locale = "fr")
+@Composable
+fun EditMoment_PhotoAskedAgain() {
+    PebblesTheme { PhotoAskedAgainDialog(audience = "Léa, Tom +1", onAnswer = {}) }
 }
 
 /** A blank name, no photo and no voice: Save disabled, the hint shown (R6). */

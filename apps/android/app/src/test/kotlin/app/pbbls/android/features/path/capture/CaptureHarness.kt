@@ -9,10 +9,10 @@ import app.pbbls.android.core.data.KeptForms
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
-import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeComposerMedia
 import app.pbbls.android.testing.FakeConnectionsService
@@ -36,17 +36,21 @@ internal class Harness(
     /** A server that keeps what it is sent and can lose an answer; without one, [writes] takes the saves. */
     server: FakeMomentServer? = null,
     prefs: InMemoryPrefs = InMemoryPrefs(),
+    val photos: FakeCameraPhotos = FakeCameraPhotos(),
+    val snapRepo: FakeSnapWriteRepository = FakeSnapWriteRepository(),
 ) {
     val writes = FakeMomentWriteService()
-    val snapRepo = FakeSnapWriteRepository().apply { if (server != null) momentOf = server::momentIdOfSnap }
     val media = FakeComposerMedia().apply { processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
     val focusRequests = PathFocusRequests()
-    val photos = FakeCameraPhotos()
-    val achievements = FakeAchievementsService()
+    val pendingShares = PendingShares()
     val voices = FakeVoiceForms().apply { if (server != null) repo.momentOf = server::momentIdOfVoice }
     val connections = FakeConnectionsService()
     val profiles = FakeProfileService()
     val supabase = FakeSupabaseService(session = testSession("user-1"))
+
+    init {
+        if (server != null) snapRepo.momentOf = server::momentIdOfSnap
+    }
 
     /** Made on first use, so a test can arm the fakes it reads at once. */
     val viewModel by lazy {
@@ -60,10 +64,10 @@ internal class Harness(
             snapRepo = snapRepo,
             haptics = HapticsPreference(inMemorySettings()),
             photos = photos,
-            achievements = achievements,
             voices = voices.controllers,
             sharing = SharingChoiceFactory(connections, profiles, server ?: writes, AudienceKnowledge()),
             keptForms = KeptForms(prefs),
+            pendingShares = pendingShares,
         )
     }
     val voiceForm get() = viewModel.voiceForm
@@ -79,8 +83,9 @@ internal fun TestScope.recordAndKeep(h: Harness) {
     runCurrent()
 }
 
+/** A take to review. It joins the page, which has something on it by then: over an empty one it is kept at its stop. */
 internal fun TestScope.recordTake(h: Harness) {
-    h.viewModel // Made on first use, with its machines.
+    if (h.viewModel.isPageUntouched) h.viewModel.machine().run { setHappenedAt(draft.happenedAt) }
     h.voices.machines.capture.recordedMs = 5_000
     h.voiceForm.openRecorder()
     h.voiceForm.recorderMachine.send(VoiceMachineIntent.RECORD)

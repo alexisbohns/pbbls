@@ -18,6 +18,7 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
 import app.pbbls.android.core.data.stones.StonePictureStoring
 import app.pbbls.android.core.data.stones.StonePicturing
+import app.pbbls.android.features.path.kept.PendingShares
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +104,7 @@ class RootViewModel
         private val stoneStore: StonePictureStoring,
         private val recordFlowMemory: RecordFlowMemorying,
         private val haptics: HapticsPreference,
+        private val pendingShares: PendingShares,
         private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val _uiState =
@@ -198,9 +200,14 @@ class RootViewModel
                 clearStones()
                 // Which domains someone tagged is private journal content at rest too; the help flag is harmless and stays.
                 recordFlowMemory.clearDomains()
+                // Who a failed share was for (F12): people's names, in memory only.
+                pendingShares.clearAll()
             }
             if (!isInitializing && userId != null) {
-                if (lastSignedInUserId != null && lastSignedInUserId != userId) clearStones()
+                if (lastSignedInUserId != null && lastSignedInUserId != userId) {
+                    clearStones()
+                    pendingShares.clearAll()
+                }
                 lastSignedInUserId = userId
             }
             // Only a resolved status updates hasHadSession — Unresolved must

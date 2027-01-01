@@ -4,7 +4,6 @@ import app.pbbls.android.R
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
-import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentServer
@@ -34,8 +33,8 @@ class CameraMomentTest {
     private val photos = FakeCameraPhotos()
     private val snapRepo = FakeSnapWriteRepository()
     private val writes = FakeMomentWriteService()
-    private val achievements = FakeAchievementsService()
-    private val landed = mutableListOf<Pair<String, OffsetDateTime>>()
+    private val landed = mutableListOf<String>()
+    private val sent = mutableListOf<String?>()
     private val pendingWrites = mutableListOf<String?>()
     private var user: String? = "user-1"
     private val shutterClock = OffsetDateTime.parse("2026-10-31T14:32:07.861+01:00")
@@ -44,18 +43,20 @@ class CameraMomentTest {
 
     private fun TestScope.camera(
         initialPendingShot: String? = null,
+        initialSent: String? = null,
         server: FakeMomentServer? = null,
     ) = CameraMoment(
         scope = this,
         photos = photos,
         writes = server ?: writes,
         reads = server ?: FakeMomentReadService(),
-        achievements = achievements,
         userId = { user },
         makeSnaps = { SnapUploadCoordinator(repo = snapRepo, retryDelayMillis = 10, onLog = { _, _ -> }) },
-        onLanded = { id, shutter -> landed += id to shutter },
+        onKept = { landed += it },
         initialPendingShot = initialPendingShot,
         onPendingShot = { pendingWrites += it },
+        initialSent = initialSent,
+        onSent = { sent += it },
         now = { shutterClock },
     )
 
@@ -78,8 +79,7 @@ class CameraMomentTest {
                 writes.saved.single(),
             )
             assertNull(writes.saved.single().name)
-            assertEquals(listOf("m-1" to OffsetDateTime.parse("2026-10-31T14:32:07+01:00")), landed)
-            assertEquals(1, achievements.fireCheckCount)
+            assertEquals(listOf("m-1"), landed)
             // The uploaded files are the moment's: nothing deleted from Storage.
             assertTrue(snapRepo.deletedSnapIds.isEmpty())
             assertEquals(listOf(shot), photos.deleted)
@@ -147,7 +147,6 @@ class CameraMomentTest {
             assertEquals(CameraMomentUiState(errorRes = R.string.home_camera_upload_failed, canRetry = true), camera.state.value)
             assertEquals(listOf(shot), photos.deleted)
             assertTrue(photos.onDisk.isEmpty())
-            assertEquals(0, achievements.fireCheckCount)
 
             snapRepo.failUploads = null
             camera.retry()
@@ -221,7 +220,7 @@ class CameraMomentTest {
             camera.retry()
             advanceUntilIdle()
             assertEquals(1, server.moments.size)
-            assertEquals(listOf("moment-1"), landed.map { it.first })
+            assertEquals(listOf("moment-1"), landed)
             assertEquals(CameraMomentUiState(), camera.state.value)
         }
 
@@ -394,5 +393,81 @@ class CameraMomentTest {
 
             assertTrue(writes.saved.isEmpty())
             assertTrue(photos.deleted.isEmpty())
+        }
+
+    // ---- A process that dies (iOS case 3) ----
+
+    /** The save landed, or did not: its answer was never heard, and the photo is found by its id. */
+    @Test
+    fun aKillDuringTheSaveFindsTheMomentByItsPhoto() =
+        runTest {
+            for (fault in listOf(Fault.LostAnswer, Fault.NeverArrived)) {
+                sent.clear()
+                val server = FakeMomentServer().apply { faults += fault }
+                val first = camera(server = server)
+                first.start()
+                first.onResult(taken = true)
+                advanceUntilIdle()
+                val copy = requireNotNull(sent.last())
+                val photo = snapRepo.uploaded.last()
+
+                landed.clear()
+                val again = camera(server = server, initialSent = copy)
+                assertEquals(CameraMomentUiState(errorRes = R.string.moment_error_unchecked, canRetry = true), again.state.value)
+                val uploads = snapRepo.uploaded.size
+                again.retry()
+                advanceUntilIdle()
+                assertEquals("$fault", listOf(server.moments.single().id), landed)
+                assertEquals(
+                    photo,
+                    server.moments
+                        .single()
+                        .snaps
+                        .single()
+                        .id,
+                )
+                assertEquals("in Storage already", uploads, snapRepo.uploaded.size)
+                assertNull("nothing left to find", sent.last())
+            }
+        }
+
+    @Test
+    fun `a photo found again can be given up, unless a moment uses it`() =
+        runTest {
+            for ((fault, goes) in listOf(Fault.LostAnswer to false, Fault.NeverArrived to true)) {
+                sent.clear()
+                snapRepo.deletedSnapIds.clear()
+                val server = FakeMomentServer().apply { faults += fault }
+                snapRepo.momentOf = server::momentIdOfSnap
+                val first = camera(server = server)
+                first.start()
+                first.onResult(taken = true)
+                advanceUntilIdle()
+                val again = camera(server = server, initialSent = sent.last())
+                again.discard()
+                advanceUntilIdle()
+                assertEquals("$fault", if (goes) listOf(snapRepo.uploaded.last()) else emptyList<String>(), snapRepo.deletedSnapIds)
+                assertNull(sent.last())
+                assertEquals(CameraMomentUiState(), again.state.value)
+            }
+        }
+
+    /** Its bytes were only in memory. */
+    @Test
+    fun `a photo that never reached Storage is not kept for another process`() =
+        runTest {
+            snapRepo.failUploads = IOException("offline")
+            val camera = camera()
+            camera.start()
+            camera.onResult(taken = true)
+            advanceUntilIdle()
+            assertTrue(camera.state.value.canRetry)
+            assertTrue(sent.all { it == null })
+        }
+
+    @Test
+    fun `what another process left unreadable is nothing to retry`() =
+        runTest {
+            assertEquals(CameraMomentUiState(), camera(initialSent = "{}").state.value)
         }
 }

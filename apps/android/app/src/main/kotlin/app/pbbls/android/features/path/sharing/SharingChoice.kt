@@ -128,7 +128,8 @@ class SharingChoiceFactory
  * and the kept page each own one; the sheet has its own state ([SharingViewModel]).
  *
  * It starts at Me with no photo answer, always. A share is never restored, so nothing here may go to disk or to the
- * saved state: a page that comes back makes a new one.
+ * saved state: a page that comes back makes a new one. A share that did not go through is handed to the kept page in
+ * memory alone ([resume]).
  *
  * The page calls [load] once it is up, [contentChanged] whenever its moment changes, [hold] at the press, then [share]
  * once the moment is kept, or [release] when it could not be. After [ShareOutcome.Unchecked] it reads the moment and
@@ -180,7 +181,8 @@ class SharingChoice internal constructor(
         mutableState.update {
             it.copy(hasPhoto = hasPhoto, hasText = !name.isNullOrBlank() || !words.isNullOrBlank(), hasVoice = hasVoice)
         }
-        if (hasPhoto && askingUsual == null) {
+        // Known already: the choice was taken up, and keeps the answer it was pressed with.
+        if (hasPhoto && askingUsual == null && state.value.photo.usual !is PhotoAnswer.Usual.Known) {
             askingUsual =
                 scope.launch {
                     val usual = profiles.readUsualPhotoAnswer()
@@ -196,6 +198,33 @@ class SharingChoice internal constructor(
     fun momentRead(sharing: MomentSharing?) {
         if (sharing == null || state.value.isHeld) return
         mutableState.update { it.copy(saved = sharing, isUnchecked = false) }
+    }
+
+    /**
+     * Takes up a share that did not go through where another page left it: who it was for, the photo's answer, the names
+     * known then, and whether its answer was lost. Pressed without a photo, it stays without one that came since. Only
+     * the memory of this process may bring one.
+     */
+    fun resume(pending: SharingChoiceState) {
+        if (state.value.isHeld) return
+        mutableState.value =
+            pending.copy(isHeld = false, photo = if (pending.hasPhoto) pending.photo else PhotoAnswer(current = false))
+    }
+
+    /** Shows the moment to [added] too, beside [seenBy], who see it now with the photo or without: that stays theirs. */
+    fun resumeAdding(
+        added: String,
+        seenBy: MomentSharing,
+    ) {
+        if (state.value.isHeld) return
+        mutableState.update {
+            it.copy(
+                pick = Pick(MomentAudience.PEOPLE, (seenBy.connectionIds + added).toList()),
+                photo = if (seenBy.isShared) it.photo.copy(current = seenBy.photosShared, picked = null) else it.photo,
+                saved = seenBy,
+                isUnchecked = false,
+            )
+        }
     }
 
     // ---- What the person taps ----

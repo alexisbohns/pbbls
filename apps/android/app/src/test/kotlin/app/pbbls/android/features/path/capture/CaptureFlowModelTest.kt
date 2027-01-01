@@ -66,7 +66,6 @@ class CaptureFlowModelTest {
         assertFalse(untouched(CaptureFlowState(hasSnap = true)))
         assertFalse(untouched(CaptureFlowState(hasVoice = true)))
         assertFalse(untouched(CaptureFlowState(hasEditedDate = true)))
-        assertFalse(untouched(CaptureFlowState(isKept = true)))
         assertFalse(untouched(photoIsComing = true))
         assertFalse(untouched(hasUnansweredSave = true))
         assertFalse(untouched(pick = Pick(MomentAudience.PEOPLE, listOf("c-1"))))
@@ -150,14 +149,6 @@ class CaptureFlowModelTest {
         assertEquals(CaptureStep.MOMENT, model.step)
         assertFalse(model.state.value.canSave)
         assertEquals(listOf(TapHaptic.SUCCESS), haptics)
-    }
-
-    @Test
-    fun `the save in flight says which button is spinning`() {
-        model.beginSave(thenComplete = true)
-        assertTrue(model.state.value.savingThenComplete)
-        model.fail(R.string.moment_error_empty)
-        assertFalse(model.state.value.savingThenComplete)
     }
 
     @Test

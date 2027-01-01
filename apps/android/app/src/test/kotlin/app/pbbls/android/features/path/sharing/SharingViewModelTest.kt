@@ -332,6 +332,19 @@ class SharingViewModelTest {
             assertEquals(MomentAudience.PUBLIC, opening.sheet.value!!.level)
         }
 
+    /** The row that names nobody opens the sheet: the person asks. */
+    @Test
+    fun `opening the sheet ends the doubt of a sharing lost before`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            val opening = fakeSharing(connections, profiles, reads, writes, audiences)
+            reads.moments = mapOf("moment-1" to detail(hasPhoto = false))
+            runCatching { audiences.send("moment-1", MomentSharing.of(MomentAudience.PUBLIC)) { throw IOException("lost") } }
+            opening.open("moment-1", SharingPage.CHOICES)
+            advanceUntilIdle()
+            assertEquals(MomentSharing.ONLY_ME, opening.sheet.value!!.saved)
+        }
+
     @Test
     fun `a sharing without an answer leaves the sheet nothing to start from`() =
         runTest {

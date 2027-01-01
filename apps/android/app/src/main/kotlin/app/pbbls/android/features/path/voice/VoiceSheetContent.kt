@@ -46,7 +46,7 @@ private val MinTarget = 48.dp
 /**
  * The recorder sheet without the sheet, so the previews render it (a `ModalBottomSheet` does not render there): Cancel
  * and the title, the machine, why it cannot record, and Keep, which is the only way a take joins the form (ports iOS
- * `VoiceRecorderContent`).
+ * `VoiceRecorderContent`). A take that [keepsAtOnce] has no Keep: its stop is enough, and the sheet says so.
  */
 @Composable
 fun VoiceRecorderSheetContent(
@@ -57,6 +57,8 @@ fun VoiceRecorderSheetContent(
     modifier: Modifier = Modifier,
     /** The length of the take under review, for TalkBack. */
     takeMs: Int? = null,
+    /** Stop keeps the take: there is no Keep to press. */
+    keepsAtOnce: Boolean = false,
     machine: @Composable (Modifier) -> Unit,
 ) {
     // A dark screen would end the take.
@@ -76,6 +78,8 @@ fun VoiceRecorderSheetContent(
         val buttonModifier = Modifier.padding(horizontal = Spacing.lg)
         if (stage == VoiceRecorderStage.DENIED) {
             PebblesPrimaryButton(stringResource(R.string.voice_open_settings), onClick = onOpenSettings, modifier = buttonModifier)
+        } else if (keepsAtOnce) {
+            VoiceSheetMessage(stringResource(R.string.voice_prompt_at_once), style = MaterialTheme.typography.bodyLarge)
         } else {
             PebblesPrimaryButton(
                 text = stringResource(R.string.voice_keep),

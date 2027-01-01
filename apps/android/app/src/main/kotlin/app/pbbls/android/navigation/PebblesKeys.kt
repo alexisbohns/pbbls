@@ -133,6 +133,8 @@ sealed interface PebblesKey : NavKey {
         /** A moment id. Serialized under its pre-split name so a restored back stack still decodes. */
         @SerialName("pebbleId")
         val momentId: String,
+        /** The app landed here by itself, after "Looks good": nobody asked to read the moment. */
+        val isLanding: Boolean = false,
     ) : PebblesKey,
         BarKey
 
@@ -148,8 +150,9 @@ sealed interface PebblesKey : NavKey {
 
     /**
      * Capture: the start page, then the moment page (#1048, #1515). What New pebble opens.
-     * [chainsComplete] is Home's New pebble (#1383 D7, iOS `CaptureFlowView(chainsComplete:)`): keeping the moment
-     * goes straight on to [CompletePebble]. Defaulted, so a stack saved while this was a `data object` still decodes.
+     * Keeping the moment opens [Kept] in its place. [chainsComplete] is Home's New pebble (#1383 D7) and only says where
+     * the flow started ([CompleteOrigin.HOME_NEW_PEBBLE]). Defaulted, so a stack saved while this was a `data object`
+     * still decodes.
      */
     @Serializable
     data class Capture(
@@ -158,6 +161,18 @@ sealed interface PebblesKey : NavKey {
         val startsAtMomentPage: Boolean = false,
         /** The onboarding hand-off's reason, a stable slug: picks the name field's prompt (#1510 D9). */
         val promptReason: String? = null,
+    ) : PebblesKey
+
+    /**
+     * The page of a moment just kept, over the screen its flow started from. [origin] is that flow, for the pebble made
+     * from here; [keptAtOnce] is a shot or a voice kept with no page before it: its fields are here. A share that failed is
+     * not in the key: names and ids of people never go to saved state.
+     */
+    @Serializable
+    data class Kept(
+        val momentId: String,
+        val origin: CompleteOrigin = CompleteOrigin.CAPTURE,
+        val keptAtOnce: Boolean = false,
     ) : PebblesKey
 
     /** Edit pebble: the pebble fields of [momentId]'s pebble, written with `complete_pebble` (R5). */

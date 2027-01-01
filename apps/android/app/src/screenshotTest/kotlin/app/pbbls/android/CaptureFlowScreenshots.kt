@@ -17,13 +17,13 @@ import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentAudience
+import app.pbbls.android.features.path.capture.AtOnce
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.capture.CaptureFlowState
 import app.pbbls.android.features.path.capture.CaptureFlowUiState
 import app.pbbls.android.features.path.capture.CaptureStep
-import app.pbbls.android.features.path.capture.Unshared
 import app.pbbls.android.features.path.flow.steps.MomentField
 import app.pbbls.android.features.path.flow.steps.MomentMediaActions
 import app.pbbls.android.features.path.sharing.PeoplePhase
@@ -37,9 +37,9 @@ import java.time.OffsetDateTime
 
 /**
  * Previews for Capture (#1048, #1515), one per step through the stateless
- * [CaptureFlowContent]: the photo step, the moment page empty, filled, uploading, failed and
- * chaining into Complete, and the close dialog with and without Save moment (R2). A fixed
- * date: no clock in the screenshot path.
+ * [CaptureFlowContent]: the photo step, the moment page empty, filled, uploading and failed,
+ * and the close dialog with and without Save moment (R2). A fixed date: no clock in the
+ * screenshot path.
  *
  * Render-to-view, not a regression gate — see `apps/android/CLAUDE.md`.
  */
@@ -93,16 +93,15 @@ private fun CapturePreview(
     @StringRes errorRes: Int? = null,
     @StringRes blockedRes: Int? = null,
     closeConfirm: Boolean = false,
-    chainsComplete: Boolean = false,
     cameraAvailable: Boolean = false,
     isPicking: Boolean = false,
     voice: FormVoice? = null,
     offersVoice: Boolean = true,
     choice: SharingChoiceState = SharingChoiceState(connections = people, people = PeoplePhase.LOADED),
     typing: MomentField? = null,
-    unshared: Unshared? = null,
     @StringRes photoErrorRes: Int? = null,
     startsAtMomentPage: Boolean = false,
+    atOnce: AtOnce? = null,
 ) {
     val flow =
         CaptureFlowState(
@@ -122,7 +121,6 @@ private fun CapturePreview(
                 snap = snap,
                 snapBlockedMessageRes = blockedRes,
                 isCloseConfirmPresented = closeConfirm,
-                chainsComplete = chainsComplete,
                 cameraAvailable = cameraAvailable,
                 isPicking = isPicking,
                 voice = voice,
@@ -134,16 +132,15 @@ private fun CapturePreview(
                     },
                 offersVoice = offersVoice,
                 startsAtMomentPage = startsAtMomentPage,
+                atOnce = atOnce,
                 photo = (snap as? FormSnap.Pending)?.snap?.localThumb?.takeIf { it.isNotEmpty() },
                 canCrop = snap != null && !isPicking,
                 photoErrorRes = photoErrorRes,
                 choice = choice.copy(hasText = name.isNotBlank() || words.isNotBlank(), hasPhoto = snap != null, hasVoice = voice != null),
-                unshared = unshared,
             ),
         model = model,
         onBack = {},
         onSave = {},
-        onSaveThenComplete = {},
         onClose = {},
         onSaveFromClose = {},
         onKeepGoing = {},
@@ -334,16 +331,6 @@ fun Capture_MomentVoiceFailed() {
             voice = pendingVoice(AttachedVoice.UploadState.FAILED),
         )
     }
-}
-
-/** Home's New pebble (#1383 D7): one button, and no second one under it. */
-@PreviewTest
-@Preview(showBackground = true, heightDp = 720)
-@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
-@Preview(showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun Capture_MomentChainsComplete() {
-    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", chainsComplete = true) }
 }
 
 /** A refused save stays on the page with the R10 copy. */
@@ -560,18 +547,42 @@ fun Capture_MomentPhotoUnreadable() {
     }
 }
 
-/** Kept, and refused to Léa. */
+/** Kept at once: a photo on its way, then one that did not go through, and the same for a voice. */
 @PreviewTest
-@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
 @Composable
-fun Capture_Unshared() {
-    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Dimanche", choice = picked("c-0"), unshared = Unshared(isUnchecked = false)) }
+fun Capture_AtOncePhotoGoing() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, snap = pendingSnap(AttachedSnap.UploadState.UPLOADING), atOnce = AtOnce.PHOTO) }
 }
 
-/** Kept, and nobody knows who sees it. */
 @PreviewTest
-@Preview(name = "fr", showBackground = true, heightDp = 780, locale = "fr")
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
 @Composable
-fun Capture_Unchecked() {
-    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Dimanche", choice = picked("c-0"), unshared = Unshared(isUnchecked = true)) }
+fun Capture_AtOncePhotoFailed() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, snap = pendingSnap(AttachedSnap.UploadState.FAILED), atOnce = AtOnce.PHOTO) }
+}
+
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 780, locale = "fr")
+@Preview(
+    name = "fr fs2 night",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "fr",
+    fontScale = 2f,
+    uiMode = UI_MODE_NIGHT_YES,
+)
+@Composable
+fun Capture_AtOnceVoiceFailed() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, voice = pendingVoice(AttachedVoice.UploadState.FAILED), atOnce = AtOnce.VOICE) }
 }

@@ -135,6 +135,16 @@ class SharingTest : AppUiTest() {
     }
 
     @Test
+    fun `after a lost answer the page says it cannot tell, and Check again tells`() {
+        sharePublicly { writes.failOnAudience = IOException("timed out") }
+        // The sheet is still up over the page.
+        drawnRows().assertCountEquals(0)
+        onText(R.string.kept_check_again).performScrollTo().performClick()
+        compose.waitForIdle()
+        row(string(R.string.sharing_only_you)).assertExists()
+    }
+
+    @Test
     fun `a shared pebble opened again from a row that has not caught up says who sees it from the first frame`() {
         sharePublicly { moments.moments = mapOf("moment-1" to UiFixtures.momentDetail(name = "Swim", sharing = public)) }
         pressBack()

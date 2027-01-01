@@ -86,6 +86,7 @@ class VoiceFormSheetsTest {
     private lateinit var controllers: VoiceFormControllerFactory
     private lateinit var activity: ActivityController<ComponentActivity>
     private lateinit var form: VoiceFormController
+    private var keepsAtOnce = false
 
     @Before
     fun launch() {
@@ -112,7 +113,7 @@ class VoiceFormSheetsTest {
         activity.create()
         val holder = ViewModelProvider(activity.get())[FormHolder::class.java]
         if (!::form.isInitialized) {
-            form = controllers.create(holder.viewModelScope, { "user-1" }, { false })
+            form = controllers.create(holder.viewModelScope, { "user-1" }, { false }, { keepsAtOnce })
             holder.controller = form
         }
         activity.get().setContent {
@@ -344,5 +345,18 @@ class VoiceFormSheetsTest {
         key(R.string.voice_key_record).performClick()
         pass(2)
         assertEquals(VoiceRecorderStage.RECORDING, form.state.value.stage)
+    }
+
+    @Test
+    fun `a take kept at once has no Keep, says that it is kept, and its stop closes the sheet`() {
+        keepsAtOnce = true
+        record()
+        text(R.string.voice_keep).assertDoesNotExist()
+        text(R.string.voice_prompt_at_once).assertExists()
+        key(R.string.voice_key_stop).performClick()
+        pass(1)
+        assertNull(form.state.value.sheet)
+        text(R.string.voice_recorder_title).assertDoesNotExist()
+        assertEquals(1, repo.uploads.size)
     }
 }

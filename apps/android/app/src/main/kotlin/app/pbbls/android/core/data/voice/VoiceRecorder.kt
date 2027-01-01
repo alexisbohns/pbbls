@@ -123,6 +123,9 @@ class VoiceRecorder(
         if (mutableState.value == VoiceRecorderState.Denied) mutableState.value = VoiceRecorderState.Idle
     }
 
+    /** The take was stopped and its file is still closing: [state] says Recording until it is known to be long enough. */
+    val isEnding: Boolean get() = mutableState.value is VoiceRecorderState.Recording && current?.ending?.isCompleted == true
+
     /** Ends the take and keeps it, unless it is under a second. */
     fun stop() {
         if (mutableState.value is VoiceRecorderState.Recording) current?.ending?.complete(Ending.STOPPED)

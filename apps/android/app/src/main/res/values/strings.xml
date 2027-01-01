@@ -690,6 +690,18 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
+    <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
+    <string name="kept_leave">Leave</string>
+    <string name="kept_keep_editing">Keep editing</string>
+    <string name="kept_done">Done</string>
+    <string name="kept_more">If you like</string>
+    <string name="kept_people_detail">Just for you, nobody is told</string>
+    <string name="kept_pebble_detail">A sentence to complete, and your stone appears</string>
+    <string name="kept_voice_detail">It stays yours, always</string>
+    <string name="kept_photo_title">Your photo</string>
+    <string name="kept_voice_title">Your voice</string>
+    <string name="kept_check_again">Check again</string>
+    <string name="kept_not_added">%1$s can’t see this moment yet</string>
     <string name="capture_close_title">Keep this moment?</string>
     <string name="capture_moment_title">Your moment</string>
     <string name="capture_new_title">New moment</string>
@@ -702,7 +714,6 @@
     <string name="capture_just_write">Just write</string>
     <string name="capture_take_photo_a11y">Take a photo</string>
     <string name="capture_library">Library</string>
-    <string name="capture_save_and_pebble">Save &amp; make it a pebble</string>
     <string name="capture_when_a11y">When</string>
     <string name="capture_when_sheet_title">When did it happen?</string>
     <string name="capture_when_today">Today</string>
@@ -1044,9 +1055,6 @@
     <string name="home_camera_unavailable">No camera yet</string>
     <string name="home_camera_unavailable_body">This device has no camera. Use a quick moment instead.</string>
     <string name="home_camera_upload_failed">The photo didn\'t upload. Nothing was saved.</string>
-    <!-- The snackbar after a camera moment (#1383 D7, iOS home.toast.*): "Moment saved · 14:32", the time in the locale's short form. -->
-    <string name="home_toast_saved">Moment saved · %1$s</string>
-    <string name="home_toast_name">Edit</string>
     <!-- Your first five on Home (#1383 D11, iOS home.firstFive.* and home.task.*.title/line). -->
     <string name="home_first_five_title">Your first five</string>
     <string name="home_first_five_done">Done</string>
@@ -1326,6 +1334,8 @@
     <string name="voice_remove">Remove voice</string>
     <string name="voice_remove_title">Remove this voice? It can\'t be recovered.</string>
     <string name="voice_remove_confirm">Remove</string>
+    <string name="voice_prompt_at_once">Speak, I\'ll keep it.</string>
+    <string name="voice_not_kept">Your voice isn\'t kept yet.</string>
     <string name="voice_save_error_uploading">Voice is still uploading.</string>
     <string name="voice_save_error_failed">Voice upload failed. Retry or remove it.</string>
     <string name="path_objects_name_classic">Card</string>

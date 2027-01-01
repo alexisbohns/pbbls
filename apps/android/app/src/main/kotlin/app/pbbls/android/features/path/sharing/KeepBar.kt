@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -77,8 +76,8 @@ internal fun SharingChoiceState.words(): SaveWords =
     saveWords(pick, faceNames(pick.people, connections.orEmpty(), stringResource(R.string.connections_unnamed_peer)))
 
 /**
- * The one button that keeps a moment and shows it to who it names (F8), under the faces that choose them. Over the
- * keyboard it is one line (F11): its left part, or the button while the photo question waits, calls [onUnfold], which
+ * The one button that keeps a moment ([verb] SHOW: one already kept) and shows it to who it names (F8), under the faces
+ * that choose them. Over the keyboard it is one line (F11): its left part, or the button while the photo question waits, calls [onUnfold], which
  * puts the keyboard away. [holdsFaces] is false when the page has too little room and draws [WhoSeesIt] itself:
  * [onUnfold] then brings it into view.
  */
@@ -98,11 +97,12 @@ internal fun KeepBar(
     /** The page's own line, before anything the choice has to say. */
     note: KeepNote? = null,
     holdsFaces: Boolean = true,
-    secondary: @Composable ColumnScope.() -> Unit = {},
+    /** SHOW for a moment already kept. */
+    verb: SaveVerb = SaveVerb.KEEP,
 ) {
     val words = choice.words()
     val said = note ?: nothingWords(choice, words)?.let { KeepNote(it.text(LocalResources.current)) }
-    val label = words.text(LocalResources.current, SaveVerb.KEEP)
+    val label = words.text(LocalResources.current, verb)
     val reduceMotion = rememberReduceMotion()
     // The question is out of sight: the button leads to it.
     val asks = choice.waitsForPhotoAnswer && (isFolded || !holdsFaces)
@@ -138,10 +138,7 @@ internal fun KeepBar(
             } else {
                 if (holdsFaces) WhoSeesIt(choice, actions, onPhotoAnswer, nameOnly)
                 said?.let { NoteLine(it) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    button(Modifier)
-                    secondary()
-                }
+                button(Modifier)
             }
         }
     }
@@ -210,13 +207,14 @@ internal fun WhoSeesIt(
     }
 }
 
-/** "The photo too?": two answers with none given the first time, a switch after. */
+/** "The photo too?": two answers with none given the first time, a switch after; always the two when [asksEachTime]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PhotoQuestion(
+internal fun PhotoQuestion(
     answer: PhotoAnswer,
     enabled: Boolean,
     onAnswer: (Boolean) -> Unit,
+    asksEachTime: Boolean = false,
 ) {
     val question = stringResource(R.string.sharing_photo_too)
     val label: @Composable (Modifier) -> Unit = { at ->
@@ -228,7 +226,7 @@ private fun PhotoQuestion(
                 label(Modifier.weight(1f))
                 LoadingIndicator(Modifier.size(MIN_TARGET))
             }
-        answer.mustPick ->
+        answer.mustPick || asksEachTime ->
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

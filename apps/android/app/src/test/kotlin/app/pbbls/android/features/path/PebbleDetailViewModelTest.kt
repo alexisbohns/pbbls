@@ -1685,4 +1685,68 @@ class PebbleDetailViewModelTest {
             advanceUntilIdle()
             assertEquals(public, page.label)
         }
+
+    /** The page is there and says nobody: it offers to check. */
+    private val Opened.offersToCheck get() = (viewModel.uiState.value as PebbleDetailUiState.Content).isAudienceUnsure
+
+    @Test
+    fun `after a lost sharing the page's own reads leave the doubt, and Check again ends it`() =
+        runTest {
+            val page = opened()
+            assertFalse(page.offersToCheck)
+            runCatching { page.audiences.send("moment-1", public) { throw IOException("lost") } }
+            page.viewModel.onAudienceUnknown()
+            advanceUntilIdle()
+            assertNull("it may still land", page.label)
+            assertTrue(page.offersToCheck)
+            page.viewModel.onResumed()
+            advanceUntilIdle()
+            assertNull(page.label)
+            page.viewModel.checkAudience()
+            assertTrue((page.viewModel.uiState.value as PebbleDetailUiState.Content).isCheckingAudience)
+            advanceUntilIdle()
+            assertEquals(MomentSharing.ONLY_ME, page.label)
+            assertFalse(page.offersToCheck)
+            assertFalse((page.viewModel.uiState.value as PebbleDetailUiState.Content).isCheckingAudience)
+        }
+
+    @Test
+    fun `opening the moment ends the doubt of a sharing lost before`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            runCatching { audiences.send("moment-1", public) { throw IOException("lost") } }
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)))
+            val page = Opened(service, audiences, detailViewModel(service, FakeCompleteSnapshotStore(), audiences))
+            page.viewModel.start("moment-1")
+            advanceUntilIdle()
+            assertEquals(MomentSharing.ONLY_ME, page.label)
+        }
+
+    @Test
+    fun `a page the app landed on leaves the doubt of a lost sharing, and offers to check`() =
+        runTest {
+            val audiences = AudienceKnowledge()
+            runCatching { audiences.send("moment-1", public) { throw IOException("lost") } }
+            val service = FakeMomentReadService(moments = mapOf("moment-1" to UiFixtures.momentDetail(sharing = MomentSharing.ONLY_ME)))
+            val page = Opened(service, audiences, detailViewModel(service, FakeCompleteSnapshotStore(), audiences))
+            page.viewModel.start("moment-1", isAsked = false)
+            advanceUntilIdle()
+            assertNull(page.label)
+            assertTrue(page.offersToCheck)
+        }
+
+    @Test
+    fun `an audience only read is not named once a newer read fails, and the page offers to check`() =
+        runTest {
+            val page = opened()
+            page.service.failMoment = IOException("offline")
+            page.viewModel.onResumed()
+            advanceUntilIdle()
+            assertNull(page.label)
+            assertTrue(page.offersToCheck)
+            page.service.failMoment = null
+            page.viewModel.checkAudience()
+            advanceUntilIdle()
+            assertEquals(MomentSharing.ONLY_ME, page.label)
+        }
 }

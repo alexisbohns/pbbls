@@ -32,6 +32,18 @@ data class MomentSharing private constructor(
 ) {
     val isShared: Boolean get() = level != MomentAudience.SECRET
 
+    /** Nobody sees the moment who would not under [other]: the people are compared one by one, never counted. */
+    fun reachesNoMoreThan(other: MomentSharing): Boolean =
+        when (level) {
+            MomentAudience.SECRET -> true
+            MomentAudience.PEOPLE ->
+                other.level == MomentAudience.PUBLIC ||
+                    other.level == MomentAudience.CONNECTIONS ||
+                    other.connectionIds.containsAll(connectionIds)
+            MomentAudience.CONNECTIONS -> other.level == MomentAudience.CONNECTIONS || other.level == MomentAudience.PUBLIC
+            MomentAudience.PUBLIC -> other.level == MomentAudience.PUBLIC
+        }
+
     companion object {
         val ONLY_ME = of(MomentAudience.SECRET)
 

@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -21,9 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
@@ -160,10 +167,40 @@ internal fun PebblePageBlocks(
 /** Who can see the moment, on one line that opens the sharing sheet (iOS `MomentPageBlocks.sharingRow`). */
 @Composable
 private fun SharingRow(sharing: SharingLine) {
+    if (sharing.level == null) {
+        UnsureRow(sharing)
+        return
+    }
     val spoken =
         stringResource(R.string.sharing_row_a11y, sharing.label) +
             if (sharing.photoStaysPrivate) " " + stringResource(R.string.sharing_photo_stays_private) else ""
     PageRow(sharing.level.glyph, sharing.label, spoken, sharing.onTap)
+}
+
+/** Nobody can say who sees the moment: the line says it, with the button that reads the moment. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UnsureRow(sharing: SharingLine) {
+    val colors = PebblesTheme.spine.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V)) {
+        Text(
+            text = sharing.label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.ink,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (sharing.isChecking) {
+            LoadingIndicator(Modifier.align(Alignment.End).size(ROW_MIN_HEIGHT))
+        } else {
+            TextButton(
+                onClick = { sharing.onTap?.invoke() },
+                enabled = sharing.onTap != null,
+                modifier = Modifier.align(Alignment.End).heightIn(min = ROW_MIN_HEIGHT),
+            ) {
+                Text(sharing.check.orEmpty(), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
 }
 
 /** Who was there, or the question, on one line that opens the chooser. */
