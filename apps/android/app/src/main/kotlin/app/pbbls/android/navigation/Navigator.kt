@@ -119,13 +119,16 @@ class Navigator(
         return true
     }
 
-    /** Closes the open detail of [momentId], if it is the one on top. */
+    /**
+     * Closes the open detail of [momentId] in every tab where it is the one on top, shown or not: a tab pressed while
+     * the delete is on its way would otherwise leave the page of a deleted moment open in the tab just left.
+     */
     fun closeMomentDetail(momentId: String) {
-        val stack = state.currentStack
-        if (stack.size <= 1) return
-        val last = stack.last()
-        if (last is PebblesKey.PebbleDetail && last.momentId == momentId) {
-            stack.removeAt(stack.lastIndex)
+        state.backStacks.values.forEach { stack ->
+            val last = stack.lastOrNull()
+            if (stack.size > 1 && last is PebblesKey.PebbleDetail && last.momentId == momentId) {
+                stack.removeAt(stack.lastIndex)
+            }
         }
     }
 

@@ -60,4 +60,28 @@ class NavigatorCloseMomentDetailTest {
 
         assertEquals(listOf<NavKey>(PebblesKey.Path), state.backStacks[PebblesKey.Path]!!.toList())
     }
+
+    @Test
+    fun `closes the detail in its own tab when another tab is showing`() {
+        val (navigator, state) = navigatorOn(PebblesKey.Path, PebblesKey.PebbleDetail("m1"))
+        navigator.navigate(PebblesKey.Home)
+
+        navigator.closeMomentDetail("m1")
+
+        assertEquals(listOf<NavKey>(PebblesKey.Path), state.backStacks[PebblesKey.Path]!!.toList())
+        assertEquals(listOf<NavKey>(PebblesKey.Home), state.backStacks[PebblesKey.Home]!!.toList())
+        assertEquals(PebblesKey.Home, state.topLevelRoute)
+    }
+
+    @Test
+    fun `closes the detail of that moment in every tab that has it open`() {
+        val (navigator, state) = navigatorOn(PebblesKey.Path, PebblesKey.PebbleDetail("m1"))
+        navigator.navigate(PebblesKey.People)
+        navigator.navigate(PebblesKey.PebbleDetail("m1"))
+
+        navigator.closeMomentDetail("m1")
+
+        assertEquals(listOf<NavKey>(PebblesKey.Path), state.backStacks[PebblesKey.Path]!!.toList())
+        assertEquals(listOf<NavKey>(PebblesKey.People), state.backStacks[PebblesKey.People]!!.toList())
+    }
 }
