@@ -29,4 +29,10 @@ class DayDatesTest {
         assertEquals("Monday, October 5", DayDates.longDay(LocalDate.of(2026, 10, 5), en))
         assertEquals("lundi 5 octobre", DayDates.longDay(LocalDate.of(2026, 10, 5), fr))
     }
+
+    @Test
+    fun `a day of another year`() {
+        assertEquals("Monday, October 5, 2026", DayDates.longDayAndYear(LocalDate.of(2026, 10, 5), en))
+        assertEquals("lundi 5 octobre 2026", DayDates.longDayAndYear(LocalDate.of(2026, 10, 5), fr))
+    }
 }

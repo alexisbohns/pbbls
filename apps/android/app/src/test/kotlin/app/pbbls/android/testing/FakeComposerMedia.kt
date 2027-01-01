@@ -6,6 +6,7 @@ import app.pbbls.android.core.data.CropSource
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.crop.CropGeometry
 import app.pbbls.android.features.path.ComposerMedia
+import app.pbbls.android.features.path.ReadPhoto
 import kotlinx.coroutines.CompletableDeferred
 import java.time.OffsetDateTime
 
@@ -43,6 +44,17 @@ class FakeComposerMedia : ComposerMedia {
 
     /** The geometry each Done rendered, in order. */
     val renderedGeometries = mutableListOf<CropGeometry>()
+
+    /** The dates of the photos read several at once, by their `Uri`; one that is not there has none. */
+    val takenAt = mutableMapOf<Uri, OffsetDateTime>()
+
+    /** Every photo read several at once, in order. */
+    val severalRead = mutableListOf<Uri>()
+
+    override suspend fun read(uri: Uri): ReadPhoto {
+        severalRead += uri
+        return ReadPhoto(processed ?: error("the photo path is not armed: set processed first"), takenAt[uri])
+    }
 
     override suspend fun cropSource(uri: Uri): CropSource {
         if (processed == null) error("the photo path is not armed: set processed first")

@@ -34,12 +34,15 @@ class FakeSnapWriteRepository : SnapWriteRepositing {
     /** Holds an upload in flight until completed, for "still uploading" cases. */
     var uploadGate: CompletableDeferred<Unit>? = null
 
+    /** One gate per upload, taken in order ahead of [uploadGate]: the first of several can land while the others wait. */
+    val uploadGates = ArrayDeque<CompletableDeferred<Unit>>()
+
     override suspend fun uploadProcessed(
         processed: ProcessedImage,
         snapId: String,
         userId: String,
     ) {
-        uploadGate?.await()
+        (uploadGates.removeFirstOrNull() ?: uploadGate)?.await()
         uploaded += snapId
         failUploads?.let { throw it }
         armed.fire()

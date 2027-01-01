@@ -27,6 +27,11 @@ sealed interface PathChange {
         override val momentId: String,
     ) : PathChange
 
+    /** Moments landed after the flow that keeps them was left: [momentId] is one of them, or empty when nobody knows which. */
+    data class Kept(
+        override val momentId: String,
+    ) : PathChange
+
     /** "Delete the pebble only": the moment stays, as a blank stone. */
     data class PebbleDeleted(
         override val momentId: String,

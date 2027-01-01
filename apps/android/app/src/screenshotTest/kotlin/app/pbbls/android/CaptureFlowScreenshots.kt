@@ -102,6 +102,7 @@ private fun CapturePreview(
     @StringRes photoErrorRes: Int? = null,
     startsAtMomentPage: Boolean = false,
     atOnce: AtOnce? = null,
+    isSeveralRefused: Boolean = false,
 ) {
     val flow =
         CaptureFlowState(
@@ -136,6 +137,7 @@ private fun CapturePreview(
                 photo = (snap as? FormSnap.Pending)?.snap?.localThumb?.takeIf { it.isNotEmpty() },
                 canCrop = snap != null && !isPicking,
                 photoErrorRes = photoErrorRes,
+                isSeveralRefused = isSeveralRefused,
                 choice = choice.copy(hasText = name.isNotBlank() || words.isNotBlank(), hasPhoto = snap != null, hasVoice = voice != null),
             ),
         model = model,
@@ -222,6 +224,40 @@ fun Capture_PhotoReplacing() {
 fun Capture_PhotoUploading() {
     PebblesTheme {
         CapturePreview(CaptureStep.PHOTO, cameraAvailable = true, snap = pendingSnap(AttachedSnap.UploadState.UPLOADING, withThumb = true))
+    }
+}
+
+/** "Several" over a photo on its way: the page says what it waits for. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@PreviewLargeFontTall
+@Composable
+fun Capture_SeveralWaits() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.PHOTO,
+            cameraAvailable = true,
+            snap = pendingSnap(AttachedSnap.UploadState.UPLOADING, withThumb = true),
+            blockedRes = R.string.pebble_save_error_photo_uploading,
+            isSeveralRefused = true,
+        )
+    }
+}
+
+/** "Several" over a voice that failed. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun Capture_SeveralFailed() {
+    PebblesTheme {
+        CapturePreview(
+            CaptureStep.PHOTO,
+            cameraAvailable = true,
+            name = "Walk",
+            voice = FormVoice.Pending(AttachedVoice("v-1", "user-1/v-1", null, 5_000, AttachedVoice.UploadState.FAILED)),
+            isSeveralRefused = true,
+        )
     }
 }
 

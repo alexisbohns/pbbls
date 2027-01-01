@@ -160,6 +160,26 @@ class PathChangesTest {
             assertEquals(loads + 1, read.loadPathCount)
         }
 
+    /** A batch left while its photos go: they land under a Path that is already on screen. */
+    @Test
+    fun `moments that land after their page was left are read, known or not`() =
+        runTest {
+            val read = FakeMomentReadService(path = listOf(moment("a", skin = "tag")))
+            val changes = PathChanges()
+            val viewModel = viewModel(read, changes)
+            advanceUntilIdle()
+            val loads = read.loadPathCount
+            read.path = listOf(moment("a", skin = "tag"), moment("b"))
+
+            changes.send(PathChange.Kept("b"))
+            advanceUntilIdle()
+            assertEquals(listOf("a", "b"), viewModel.rows().map { it.id }.sorted())
+
+            changes.send(PathChange.Kept(""))
+            advanceUntilIdle()
+            assertEquals(loads + 2, read.loadPathCount)
+        }
+
     /** A path read that answers [first] when [gate] opens, then [later] at once: the read in flight began before the change. */
     private class StaleThenFresh(
         private val first: List<PathMoment>,

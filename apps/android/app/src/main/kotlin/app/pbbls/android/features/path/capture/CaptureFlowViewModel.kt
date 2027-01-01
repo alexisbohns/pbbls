@@ -35,6 +35,7 @@ import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.momentKeepErrorRes
 import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.crop.CropPickGate
 import app.pbbls.android.features.path.crop.CropSession
 import app.pbbls.android.features.path.kept.PendingShare
@@ -93,6 +94,9 @@ private const val KEY_SHOT = "capture-shot"
 /** The camera was opened from a page with something on it, who it is for included: its shot joins that page. */
 private const val KEY_SHOT_JOINS = "capture-shot-joins"
 
+/** A batch was opened over this page, and it has not been back on screen since. */
+private const val KEY_SEVERAL = "capture-several"
+
 /** How long a pick stays visible on the photo screen before the page takes over (D3). */
 private const val PHOTO_ADVANCE_BEAT_MS = 400L
 
@@ -106,6 +110,11 @@ sealed interface CaptureFlowEffect {
         val momentId: String,
         /** A photo or a voice by itself: its page has the fields. */
         val keptAtOnce: Boolean = false,
+    ) : CaptureFlowEffect
+
+    /** Several photos were picked: the host opens the batch over this page, which stays after it if it holds something. */
+    data class Several(
+        val keepsPage: Boolean,
     ) : CaptureFlowEffect
 
     data object Dismiss : CaptureFlowEffect
@@ -141,6 +150,8 @@ data class CaptureFlowUiState(
     val canCrop: Boolean = false,
     /** Why the last pick is not here. Apart from the save's own error, which it must not hide. */
     @StringRes val photoErrorRes: Int? = null,
+    /** "Several" was asked for while a photo or a voice was on its way, or had failed. */
+    val isSeveralRefused: Boolean = false,
     /** Who the moment is for. */
     val choice: SharingChoiceState = SharingChoiceState(),
     /** Restored from before its save was answered: the moment is kept, and this screen is only on its way out. */
@@ -162,6 +173,11 @@ data class CaptureFlowUiState(
 
     /** The close dialog's button is the bar's own: never offered when that one cannot be pressed (R2). */
     val closeOffersSave: Boolean get() = canSaveNow
+
+    /** The start page's line: why "Several" was refused, while it still holds, else why the last pick is not here. */
+    @get:StringRes
+    val startLineRes: Int?
+        get() = (snapBlockedMessageRes ?: voiceBlockedMessageRes).takeIf { isSeveralRefused } ?: photoErrorRes
 
     /** Why [atOnce] is not kept yet; null while it is on its way. */
     @get:StringRes
@@ -200,6 +216,7 @@ class CaptureFlowViewModel
         sharing: SharingChoiceFactory,
         private val keptForms: KeptForms,
         private val pendingShares: PendingShares,
+        private val batches: BatchHandOver,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CaptureFlowEffect>(viewModelScope)
         val effects: Flow<CaptureFlowEffect> = effectsOut.flow
@@ -212,6 +229,9 @@ class CaptureFlowViewModel
          * starts: that collector writes the step at once, and would make every start look restored.
          */
         private val hasRestoredStep: Boolean = savedState.contains(KEY_STEP)
+
+        /** The process died under a batch, or under a moment opened from it: what [BatchHandOver.left] said went with it. */
+        private var wasLeftUnderBatch: Boolean = savedState.contains(KEY_SEVERAL)
 
         /** The key's step is applied once, and never over a restored one. */
         private var hasAppliedKeyStep = false
@@ -433,6 +453,7 @@ class CaptureFlowViewModel
                     tellChoice(flow)
                     // Leaving the photo step by any road (Just write, back, a discard) cancels a pending advance.
                     if (flow.step != CaptureStep.PHOTO || flow.isFrozen) advanceJob?.cancel()
+                    if (flow.step != CaptureStep.PHOTO) _uiState.update { it.copy(isSeveralRefused = false) }
                     if (persistsDraft) {
                         savedState[KEY_STEP] = flow.step.name
                         savedState[KEY_NAME] = flow.draft.name
@@ -509,7 +530,7 @@ class CaptureFlowViewModel
         fun machine(): CaptureFlowModel = model
 
         /**
-         * The key's arguments, from the screen before its first frame. Idempotent. A quick moment
+         * The key's arguments, from the screen before its first frame, each time it comes back. Idempotent. A quick moment
          * (D13) lands on the page, unless a step was restored: then it stays where it was.
          */
         fun start(
@@ -518,6 +539,11 @@ class CaptureFlowViewModel
         ) {
             if (startsAtMomentPage && !hasRestoredStep && !hasAppliedKeyStep) model.goTo(CaptureStep.MOMENT)
             hasAppliedKeyStep = true
+            // After a batch: what was written is on the moment page, and the start page would look like a new moment.
+            val isLeft = batches.takeLeft() || wasLeftUnderBatch
+            wasLeftUnderBatch = false
+            savedState.remove<Boolean>(KEY_SEVERAL)
+            if (isLeft && !isPageUntouched) model.goTo(CaptureStep.MOMENT)
             // The flow too, now: its collector runs a beat later, and the first frame must already be the page.
             _uiState.update {
                 it.copy(
@@ -534,6 +560,41 @@ class CaptureFlowViewModel
             if (model.isFrozen) return
             // The EXIF date is read before the decode, which writes no metadata (M58 D7).
             bringPhoto { media.cropSource(uri) }
+        }
+
+        /**
+         * What the page waits for: a photo or a voice being read or sent, or one that failed. A batch over it would leave it
+         * behind, and only what is already in Storage outlives the process.
+         */
+        private val waitingFor: Int? get() = blockedBySnap() ?: voiceForm.block?.messageRes
+
+        /** The "Several" button (F6): whether to open the picker. Refused, the page says why. */
+        fun onSeveralRequested(): Boolean {
+            if (model.isFrozen) return false
+            val isRefused = waitingFor != null
+            // What it waits for too, now: the collectors may be a beat behind.
+            _uiState.update {
+                it.copy(
+                    isSeveralRefused = isRefused,
+                    snapBlockedMessageRes = blockedBySnap(),
+                    voiceBlockedMessageRes = voiceForm.block?.messageRes,
+                )
+            }
+            return !isRefused
+        }
+
+        /** What "Several" brought back: a batch of its own (F6), or an ordinary moment when it is one photo. */
+        fun onSeveralPicked(photos: List<Uri>) {
+            when {
+                // Asked again: the picker was in front for a while.
+                photos.isEmpty() || !onSeveralRequested() -> Unit
+                photos.size == 1 -> onPhotoPicked(photos.single())
+                else -> {
+                    batches.give(photos)
+                    savedState[KEY_SEVERAL] = true
+                    effectsOut.emit(CaptureFlowEffect.Several(keepsPage = !isPageUntouched))
+                }
+            }
         }
 
         /**
@@ -617,6 +678,7 @@ class CaptureFlowViewModel
                 return
             }
             showPhotoError(null)
+            _uiState.update { it.copy(isSeveralRefused = false) }
             val token = cropGate.begin()
             publishPick()
             // A later pick supersedes this one's read: its result would be dropped anyway.
@@ -644,6 +706,8 @@ class CaptureFlowViewModel
                     }
                 }
         }
+
+        private val isPhotoOnItsWay: Boolean get() = isPicking || cropGate.isActive || snaps.isUploading
 
         private fun showPhotoError(
             @StringRes messageRes: Int?,
@@ -819,7 +883,7 @@ class CaptureFlowViewModel
                 model.fail(R.string.record_signed_out_error)
                 return
             }
-            (blockedBySnap() ?: voiceForm.block?.messageRes)?.let {
+            waitingFor?.let {
                 model.fail(it)
                 return
             }
@@ -903,7 +967,7 @@ class CaptureFlowViewModel
         @StringRes
         private fun blockedBySnap(): Int? =
             when {
-                isPicking || cropGate.isActive || snaps.isUploading -> R.string.pebble_save_error_photo_uploading
+                isPhotoOnItsWay -> R.string.pebble_save_error_photo_uploading
                 snaps.hasFailed -> R.string.pebble_save_error_photo_failed
                 else -> null
             }

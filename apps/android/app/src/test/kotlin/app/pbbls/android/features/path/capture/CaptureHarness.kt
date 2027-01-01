@@ -9,6 +9,7 @@ import app.pbbls.android.core.data.KeptForms
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.PathFocusRequests
+import app.pbbls.android.features.path.batch.BatchHandOver
 import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
@@ -43,6 +44,7 @@ internal class Harness(
     val media = FakeComposerMedia().apply { processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
     val focusRequests = PathFocusRequests()
     val pendingShares = PendingShares()
+    val handOver = BatchHandOver()
     val voices = FakeVoiceForms().apply { if (server != null) repo.momentOf = server::momentIdOfVoice }
     val connections = FakeConnectionsService()
     val profiles = FakeProfileService()
@@ -68,6 +70,7 @@ internal class Harness(
             sharing = SharingChoiceFactory(connections, profiles, server ?: writes, AudienceKnowledge()),
             keptForms = KeptForms(prefs),
             pendingShares = pendingShares,
+            batches = handOver,
         )
     }
     val voiceForm get() = viewModel.voiceForm

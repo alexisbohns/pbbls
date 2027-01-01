@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import app.pbbls.android.core.model.ReportTarget
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.util.UUID
 
 /**
  * The only writer of [NavigationState] (#852).
@@ -95,6 +96,27 @@ class Navigator(
         if (target is ReportTarget.Invite && below is PebblesKey.AcceptInvite && below.token == target.token && stack.size > 1) {
             stack.removeAt(stack.lastIndex)
         }
+    }
+
+    /** A batch of its own at each pick; one at a time. */
+    fun openBatch(keepsPage: Boolean) {
+        if (state.currentStack.lastOrNull() !is PebblesKey.Batch) {
+            navigate(PebblesKey.Batch(keepsPage, id = UUID.randomUUID().toString()))
+        }
+    }
+
+    /**
+     * Closes a finished batch, and the start page it was opened from unless that one still holds a moment. Idempotent,
+     * as [closeReport]; true when it closed something.
+     */
+    fun closeBatch(key: PebblesKey.Batch): Boolean {
+        val stack = state.currentStack
+        if (stack.size <= 1 || stack.last() != key) return false
+        stack.removeAt(stack.lastIndex)
+        if (!key.keepsPage && stack.size > 1 && (stack.last() is PebblesKey.Capture || stack.last() is PebblesKey.QuickMoment)) {
+            stack.removeAt(stack.lastIndex)
+        }
+        return true
     }
 
     /** Closes the open detail of [momentId], if it is the one on top. */

@@ -11,6 +11,7 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeServicing
 import app.pbbls.android.core.data.HomeShortcut
 import app.pbbls.android.core.data.HomeShortcutsPreference
+import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.TabIntent
@@ -66,6 +67,8 @@ class HomeViewModel
         private val achievements: AchievementsServicing,
         /** `path_moments`, for the pebble task's newest bare moment (D11). */
         private val moments: MomentReadServicing,
+        /** Photos of a batch left on their way land with Home already in front. */
+        landed: LandedMoments,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState(shortcuts = shortcutsStyle()))
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -84,6 +87,14 @@ class HomeViewModel
             viewModelScope.launch {
                 snapshotFlow { shortcutsStyle() }
                     .collect { style -> _uiState.update { it.copy(shortcuts = style) } }
+            }
+            viewModelScope.launch {
+                landed.flow.collect {
+                    readMonthAgain()
+                    // Without the check: it shows nothing, and would take the news the batch has yet to celebrate.
+                    launch { readChecklist() }
+                    retryWraps()
+                }
             }
         }
 
@@ -127,9 +138,13 @@ class HomeViewModel
          * revision bump. The first five read again too, so a first moment ticks its row at once.
          */
         fun onMomentSaved() {
+            readMonthAgain()
+            viewModelScope.launch { loadChecklist() }
+        }
+
+        private fun readMonthAgain() {
             monthJob?.cancel()
             monthJob = viewModelScope.launch { loadMonth() }
-            viewModelScope.launch { loadChecklist() }
         }
 
         // MARK: - Your first five (D11)
@@ -139,11 +154,14 @@ class HomeViewModel
 
         /**
          * The retroactive check first, so a veteran's history is already ticked, then the catalog and the
-         * unlocks side by side (iOS `HomeModel.loadChecklist`). A failed read keeps the last checklist.
+         * unlocks side by side (iOS `HomeModel.loadChecklist`).
          */
-        private suspend fun loadChecklist() {
+        private suspend fun loadChecklist() = readChecklist { achievements.checkIgnoringFailure() }
+
+        /** A failed read keeps the last checklist. [first] runs before it, inside the same generation. */
+        private suspend fun readChecklist(first: suspend () -> Unit = {}) {
             val generation = ++checklistGeneration
-            achievements.checkIgnoringFailure()
+            first()
             runCatchingCancellable {
                 coroutineScope {
                     val catalog = async { achievements.loadCatalog() }

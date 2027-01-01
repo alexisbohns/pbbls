@@ -4,6 +4,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -301,5 +303,40 @@ class NavigatorTest {
         navigator.closeWithKept("m")
 
         assertEquals(PebblesKey.Kept("other"), state.backStacks[PebblesKey.Home]!!.last())
+    }
+
+    @Test
+    fun `each batch is one of its own, and only one is open at a time`() {
+        navigator.navigate(PebblesKey.Capture())
+        navigator.openBatch(keepsPage = true)
+        val first = navigator.state.currentStack.last()
+        navigator.openBatch(keepsPage = false)
+        assertEquals(first, navigator.state.currentStack.last())
+        assertTrue(navigator.closeBatch(first as PebblesKey.Batch))
+        navigator.openBatch(keepsPage = true)
+        assertNotEquals(first, navigator.state.currentStack.last())
+    }
+
+    @Test
+    fun `leaving a batch closes the start page under it, once`() {
+        navigator.navigate(PebblesKey.SoulForm(null))
+        navigator.navigate(PebblesKey.Capture())
+        navigator.navigate(PebblesKey.Batch())
+
+        assertTrue(navigator.closeBatch(PebblesKey.Batch()))
+        assertFalse(navigator.closeBatch(PebblesKey.Batch()))
+
+        assertEquals(listOf<NavKey>(PebblesKey.Home, PebblesKey.SoulForm(null)), state.currentStack.toList())
+    }
+
+    @Test
+    fun `a start page that holds a moment is not closed with the batch over it`() {
+        val batch = PebblesKey.Batch(keepsPage = true)
+        navigator.navigate(PebblesKey.Capture())
+        navigator.navigate(batch)
+
+        assertTrue(navigator.closeBatch(batch))
+
+        assertEquals(listOf<NavKey>(PebblesKey.Home, PebblesKey.Capture()), state.currentStack.toList())
     }
 }

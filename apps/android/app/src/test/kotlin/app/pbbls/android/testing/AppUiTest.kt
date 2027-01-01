@@ -1,6 +1,7 @@
 package app.pbbls.android.testing
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -231,6 +232,22 @@ abstract class AppUiTest {
         compose.runOnUiThread {
             val shadow = shadowOf(activity)
             shadow.receiveResult(shadow.nextStartedActivityForResult.intent, Activity.RESULT_OK, null)
+        }
+        compose.waitForIdle()
+    }
+
+    /** The photo picker, in front since the last tap, answers with [photos]. */
+    protected fun answerPhotoPicker(photos: List<Uri>) {
+        val activity = checkNotNull(controller) { "launch() first" }.get()
+        val picked = ClipData.newRawUri(null, photos.first())
+        photos.drop(1).forEach { picked.addItem(ClipData.Item(it)) }
+        compose.runOnUiThread {
+            val shadow = shadowOf(activity)
+            shadow.receiveResult(
+                shadow.nextStartedActivityForResult.intent,
+                Activity.RESULT_OK,
+                Intent().apply { clipData = picked },
+            )
         }
         compose.waitForIdle()
     }

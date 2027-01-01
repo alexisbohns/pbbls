@@ -7,6 +7,7 @@ import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapProcessor
 import app.pbbls.android.core.model.crop.CropGeometry
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +26,12 @@ import javax.inject.Singleton
  */
 interface ComposerMedia {
     /**
+     * One photo of several (#1915), straight to its upload renditions: no image is held, so twenty can follow each other.
+     * Throws when the photo does not decode, or its `Uri` no longer answers.
+     */
+    suspend fun read(uri: Uri): ReadPhoto
+
+    /**
      * A pick or a shot, read (#1659): the working image and its EXIF capture date, read
      * before the decode drops the metadata. Throws when the photo does not decode.
      */
@@ -40,6 +47,12 @@ interface ComposerMedia {
     ): ProcessedImage
 }
 
+/** What is sent of a photo, and when it was taken, if it says so. */
+class ReadPhoto(
+    val processed: ProcessedImage,
+    val takenAt: OffsetDateTime?,
+)
+
 /** [ComposerMedia] over the real processors, holding the one application context. */
 @Singleton
 class AndroidComposerMedia
@@ -48,6 +61,12 @@ class AndroidComposerMedia
         @ApplicationContext private val context: Context,
         private val snapProcessor: SnapProcessor,
     ) : ComposerMedia {
+        override suspend fun read(uri: Uri): ReadPhoto {
+            // Before the pipeline, which writes no metadata.
+            val takenAt = snapProcessor.captureDate(context, uri)
+            return ReadPhoto(snapProcessor.process(context, uri), takenAt)
+        }
+
         override suspend fun cropSource(uri: Uri): CropSource = snapProcessor.cropSource(context, uri)
 
         override suspend fun processWhole(source: CropSource): ProcessedImage = snapProcessor.processWhole(source)
