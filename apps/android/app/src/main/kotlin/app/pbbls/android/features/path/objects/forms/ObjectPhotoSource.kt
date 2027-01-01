@@ -10,6 +10,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.LocalSnapURLCache
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
+import app.pbbls.android.core.data.logFailure
 import coil3.compose.LocalPlatformContext
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
@@ -60,7 +61,7 @@ internal object ObjectPhotoSource {
             return null
         }
         return runCatchingCancellable { cache.signedUrls(storagePath) }
-            .onFailure { if (firstTime("failed|$storagePath")) Log.e(TAG, "photo not signed", it) }
+            .onFailure { if (firstTime("failed|$storagePath")) logFailure(TAG, "photo not signed", it) }
             .getOrNull()
     }
 

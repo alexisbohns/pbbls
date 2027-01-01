@@ -11,6 +11,7 @@ import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.data.OnboardingHandoffNote
 import app.pbbls.android.core.data.OnboardingServicing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.ConsentGateLogic
 import app.pbbls.android.core.model.ConsentKind
 import app.pbbls.android.core.model.Glyph
@@ -62,7 +63,7 @@ class OnboardingViewModel internal constructor(
             runCatchingCancellable { service.promiseLetter() }
                 .onSuccess { letter -> _uiState.update { it.copy(letter = letter, letterUnavailable = letter == null) } }
                 .onFailure { e ->
-                    Log.e(TAG, "promise letter failed", e)
+                    logFailure(TAG, "promise letter failed", e)
                     _uiState.update { it.copy(letterUnavailable = true) }
                 }
         }
@@ -75,7 +76,7 @@ class OnboardingViewModel internal constructor(
                 .onSuccess { active ->
                     val missing = ConsentGateLogic.missing(active).toSet()
                     _uiState.update { it.copy(consent = it.consent.copy(recorded = ConsentKind.entries.toSet() - missing)) }
-                }.onFailure { Log.e(TAG, "consent read failed; every act will be asked", it) }
+                }.onFailure { logFailure(TAG, "consent read failed; every act will be asked", it) }
         }
     }
 
@@ -84,7 +85,7 @@ class OnboardingViewModel internal constructor(
             .onSuccess { glyphs ->
                 if (glyphs.isEmpty()) Log.e(TAG, "system glyphs came back empty")
                 _uiState.update { it.copy(systemGlyphs = glyphs) }
-            }.onFailure { Log.e(TAG, "system glyphs failed", it) }
+            }.onFailure { logFailure(TAG, "system glyphs failed", it) }
     }
 
     // MARK: - Stepping
@@ -166,7 +167,7 @@ class OnboardingViewModel internal constructor(
                     runCatchingCancellable { consents.record(kind, ConsentGateLogic.versionFor(kind), ConsentGateLogic.SOURCE) }
                         .onSuccess { _uiState.update { it.copy(consent = it.consent.copy(recorded = it.consent.recorded + kind)) } }
                         .onFailure { e ->
-                            Log.e(TAG, "record consent failed", e)
+                            logFailure(TAG, "record consent failed", e)
                             failed = true
                         }
                 }
@@ -308,7 +309,7 @@ class OnboardingViewModel internal constructor(
                     )
                     _uiState.update { it.copy(isCompleting = false, isDone = true) }
                 }.onFailure { e ->
-                    Log.e(TAG, "complete_onboarding failed", e)
+                    logFailure(TAG, "complete_onboarding failed", e)
                     _uiState.update { it.copy(isCompleting = false, errorRes = R.string.onboarding_complete_error) }
                 }
             }

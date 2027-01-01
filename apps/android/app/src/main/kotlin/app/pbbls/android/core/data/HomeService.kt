@@ -65,7 +65,7 @@ class HomeService
                     ?.trim()
                     .orEmpty()
             }.getOrElse {
-                Log.w(TAG, "display name read failed; greeting without a name", it)
+                logFailure(TAG, "display name read failed; greeting without a name", it, Log.WARN)
                 ""
             }
 
@@ -75,7 +75,7 @@ class HomeService
                     .rpc("home_wraps", buildJsonObject { put("p_tz", zone.id) })
                     .data
             return decodeHomeWraps(body) { index, cause ->
-                Log.w(TAG, "home_wraps: dropped month $index the client could not decode", cause)
+                logFailure(TAG, "home_wraps: dropped month $index the client could not decode", cause, Log.WARN)
             }
         }
 
@@ -104,7 +104,7 @@ class HomeService
                         order("sort_order", Order.ASCENDING)
                     }.data
             return decodeGuides(body) { index, cause ->
-                Log.e(TAG, "skipped guide row $index", cause)
+                logFailure(TAG, "skipped guide row $index", cause)
             }
         }
 

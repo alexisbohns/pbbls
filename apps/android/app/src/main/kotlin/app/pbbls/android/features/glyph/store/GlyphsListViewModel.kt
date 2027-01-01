@@ -1,6 +1,5 @@
 package app.pbbls.android.features.glyph.store
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -14,6 +13,7 @@ import app.pbbls.android.core.data.GlyphServicing
 import app.pbbls.android.core.data.PathStatsServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphGridItem
 import app.pbbls.android.core.model.GlyphShelf
@@ -219,7 +219,7 @@ class GlyphsListViewModel
                                 if (target == GlyphTab.COMMU) items.filter { it.id !in purchasedIds } else items
                         },
                         onFailure = {
-                            Log.e(TAG, "glyph tab load failed: $target", it)
+                            logFailure(TAG, "glyph tab load failed: $target", it)
                             // A stale cache keeps rendering; only an empty tab
                             // becomes the error state.
                             if (itemsByTab[target].isNullOrEmpty()) hasFailed = true
@@ -286,7 +286,7 @@ class GlyphsListViewModel
                                     }
                             },
                             onFailure = {
-                                Log.e(TAG, "glyph rename failed", it)
+                                logFailure(TAG, "glyph rename failed", it)
                                 itemsByTab[GlyphTab.MINE] = original
                                 _covers.update { covers -> covers.copy(didRenameFail = true) }
                             },

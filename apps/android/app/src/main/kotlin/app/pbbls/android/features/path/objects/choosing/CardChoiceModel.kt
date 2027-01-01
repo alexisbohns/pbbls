@@ -1,9 +1,9 @@
 package app.pbbls.android.features.path.objects.choosing
 
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.SnapAspectCache
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.PebbleCompletePayload
@@ -163,7 +163,7 @@ class CardChoiceModel(
                     true
                 },
                 onFailure = { error ->
-                    Log.e(TAG, "card choice save failed", error)
+                    logFailure(TAG, "card choice save failed", error)
                     // A refusal changed nothing; anything else may be a lost answer to a write that landed.
                     mutable.update { it.copy(phase = CardChoicePhase.FAILED, storedUnknown = it.storedUnknown || !refused(error)) }
                     false

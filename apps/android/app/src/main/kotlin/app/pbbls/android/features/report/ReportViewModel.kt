@@ -1,6 +1,5 @@
 package app.pbbls.android.features.report
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.ReportServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.reportErrorMessage
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.ReportReason
@@ -104,7 +104,7 @@ class ReportViewModel
                         .fold(
                             onSuccess = { _phase.value = ReportPhase.Sent(didBlock = block) },
                             onFailure = {
-                                Log.e(TAG, "report failed", it)
+                                logFailure(TAG, "report failed", it)
                                 _phase.value = ReportPhase.Failed(reportErrorMessage(it.toDataError()))
                             },
                         )

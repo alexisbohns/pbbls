@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -11,6 +10,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CollectionsServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Collection
 import app.pbbls.android.core.model.CollectionMode
 import app.pbbls.android.core.model.Glyph
@@ -163,7 +163,7 @@ class CollectionFormViewModel
                                 )
                         },
                         onFailure = {
-                            Log.e(TAG, "collection load failed", it)
+                            logFailure(TAG, "collection load failed", it)
                             if (startedFor != id) return@fold
                             _uiState.value =
                                 CollectionFormUiState(collectionId = id, loadErrorRes = R.string.collection_form_load_error)
@@ -226,7 +226,7 @@ class CollectionFormViewModel
                     effectsOut.emit(CollectionFormEffect.Saved)
                 },
                 onFailure = {
-                    Log.e(TAG, "collection save failed", it)
+                    logFailure(TAG, "collection save failed", it)
                     _uiState.update { current -> current.copy(isSaving = false, didSaveFail = true) }
                 },
             )

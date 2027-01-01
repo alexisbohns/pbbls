@@ -1,6 +1,5 @@
 package app.pbbls.android.features.connections
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +8,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.connectionsErrorMessage
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -129,7 +129,7 @@ class ConnectionsViewModel
                         isLoaded = true
                     },
                     onFailure = {
-                        Log.e(TAG, "connections load failed", it)
+                        logFailure(TAG, "connections load failed", it)
                         // A failed reconcile keeps the list that is already up.
                         if (!isLoaded) hasFailed = true
                     },
@@ -188,7 +188,7 @@ class ConnectionsViewModel
             runCatchingCancellable {
                 service.remove(connectionId = target.connectionId, block = block)
             }.onFailure {
-                Log.e(TAG, "connection removal failed", it)
+                logFailure(TAG, "connection removal failed", it)
                 val res = connectionsErrorMessage(it.toDataError())
                 _covers.update { covers -> covers.copy(removeErrorRes = res) }
                 // `fetch()` directly, not `reload()`: reload launches a

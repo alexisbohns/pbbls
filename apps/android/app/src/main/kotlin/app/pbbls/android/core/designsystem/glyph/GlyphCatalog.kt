@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pbbls.android.R
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphState
 import java.io.InputStream
@@ -63,7 +64,7 @@ object GlyphCatalog {
         val indexed = index()
         val decoded =
             runCatching { indexed.decode(name) }
-                .onFailure { Log.e(TAG, "glyph $name did not decode", it) }
+                .onFailure { logFailure(TAG, "glyph $name did not decode", it) }
                 .getOrNull()
         if (decoded == null) {
             if (indexed !== GlyphIndex.EMPTY) Log.e(TAG, "no data for glyph $name")
@@ -101,7 +102,7 @@ object GlyphCatalog {
     fun readIndex(open: () -> InputStream): GlyphIndex =
         runCatching { GlyphIndex.parse(open().bufferedReader(Charsets.UTF_8).use { it.readText() }) }
             .getOrElse { error ->
-                Log.e(TAG, "pbbls_glyphs.json did not index", error)
+                logFailure(TAG, "pbbls_glyphs.json did not index", error)
                 GlyphIndex.EMPTY
             }
 }

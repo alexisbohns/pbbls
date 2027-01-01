@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.HomeServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.home.Guide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +64,7 @@ class GuideViewModel
                             }
                         },
                         onFailure = { error ->
-                            Log.e(TAG, "guides read for '$slug' failed", error)
+                            logFailure(TAG, "guides read for '$slug' failed", error)
                             GuideUiState.Missing
                         },
                     )

@@ -3,7 +3,6 @@ package app.pbbls.android
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,6 +28,7 @@ import app.pbbls.android.core.data.SettingsStore
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.parseInviteToken
 import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StonePicturing
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
         val appContext = applicationContext
         ioScope.launch {
             runCatchingCancellable { GlyphCatalog.load(appContext) }
-                .onFailure { Log.e("PbblsGlyphs", "glyph catalog did not load", it) }
+                .onFailure { logFailure("PbblsGlyphs", "glyph catalog did not load", it) }
         }
         enableEdgeToEdge()
         supabaseClientOwner.client.handleDeeplinks(intent)

@@ -247,7 +247,7 @@ class AchievementsService
             val bySlug =
                 runCatchingCancellable { loadCatalog().associateBy { it.slug } }
                     .getOrElse {
-                        Log.w(TAG, "catalog fetch for the unlock moment failed", it)
+                        logFailure(TAG, "catalog fetch for the unlock moment failed", it, Log.WARN)
                         emptyMap()
                     }
             return results
@@ -271,7 +271,7 @@ class AchievementsService
         override suspend fun checkIgnoringFailure() {
             runCatchingCancellable { check() }
                 .onFailure {
-                    Log.w(TAG, "achievement check on screen open failed (self-heals on next call)", it)
+                    logFailure(TAG, "achievement check on screen open failed (self-heals on next call)", it, Log.WARN)
                 }
         }
 
@@ -303,7 +303,7 @@ class AchievementsService
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            Log.w(TAG, "catalog fetch for the unlock moment failed", e)
+                            logFailure(TAG, "catalog fetch for the unlock moment failed", e, Log.WARN)
                             emptyMap()
                         }
                     val cards =
@@ -324,7 +324,7 @@ class AchievementsService
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "achievement check failed (self-heals on next call)", e)
+                    logFailure(TAG, "achievement check failed (self-heals on next call)", e, Log.WARN)
                 } finally {
                     checksInFlight.decrementAndGet()
                 }
@@ -368,7 +368,7 @@ class AchievementsService
                 decodeAchievementsPage(body)
             } catch (e: IllegalArgumentException) {
                 // SerializationException included: it is an IllegalArgumentException.
-                Log.w(TAG, "kept achievements page no longer decodes, read as a miss", e)
+                logFailure(TAG, "kept achievements page no longer decodes, read as a miss", e, Log.WARN)
                 null
             }
         }
@@ -384,7 +384,14 @@ class AchievementsService
             scope.launch {
                 runCatchingCancellable {
                     supabase.client.postgrest.rpc("mark_achievements_seen", buildJsonObject { put("p_card", card.slug) })
-                }.onFailure { Log.w(TAG, "mark_achievements_seen(${card.slug}) failed; the marks stay until the next look", it) }
+                }.onFailure {
+                    logFailure(
+                        TAG,
+                        "mark_achievements_seen(${card.slug}) failed; the marks stay until the next look",
+                        it,
+                        Log.WARN,
+                    )
+                }
             }
         }
 

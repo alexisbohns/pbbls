@@ -1,12 +1,12 @@
 package app.pbbls.android.features.glyph.carve
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.GlyphServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -129,7 +129,7 @@ class GlyphCarveViewModel
                             effectsOut.emit(GlyphCarveEffect.Saved(glyph))
                         },
                         onFailure = {
-                            Log.e(TAG, "glyph save failed", it)
+                            logFailure(TAG, "glyph save failed", it)
                             _uiState.update { current -> current.copy(isSaving = false, didSaveFail = true) }
                         },
                     )

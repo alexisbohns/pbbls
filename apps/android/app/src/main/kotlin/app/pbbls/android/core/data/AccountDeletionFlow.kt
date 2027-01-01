@@ -1,6 +1,5 @@
 package app.pbbls.android.core.data
 
-import android.util.Log
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
@@ -127,7 +126,7 @@ class AccountDeletionFlow(
                     profileService.deleteAccount()
                     supabase.signOut()
                 }.onFailure {
-                    Log.e(TAG, "account deletion failed", it)
+                    logFailure(TAG, "account deletion failed", it)
                     if (it.isReauthRequired()) {
                         startReauth(ReauthPurpose.DELETE)
                     } else {
@@ -211,7 +210,7 @@ class AccountDeletionFlow(
         reauth: ReauthUi,
         error: Throwable,
     ) {
-        Log.e(TAG, "re-auth failed", error)
+        logFailure(TAG, "re-auth failed", error)
         if (error is ReauthAccountMismatchException) {
             // That other account was signed out; the session is gone and the
             // authed NavHost unmounts. Nothing further to run.

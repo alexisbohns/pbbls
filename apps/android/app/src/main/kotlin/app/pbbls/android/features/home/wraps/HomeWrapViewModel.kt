@@ -14,6 +14,7 @@ import app.pbbls.android.core.data.HomeServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.home.HomeWrapMonth
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.features.home.HomeSection
@@ -133,7 +134,7 @@ class HomeWrapViewModel
                 runCatchingCancellable { home.reveal(folded.month.month, zone) }.fold(
                     onSuccess = { at -> show(folded.month.copy(revealedAt = at)) },
                     onFailure = { error ->
-                        Log.e(TAG, "reveal_wrap for ${folded.month.month} failed", error)
+                        logFailure(TAG, "reveal_wrap for ${folded.month.month} failed", error)
                         _uiState.value = folded.copy(unfold = Unfold.FAILED)
                     },
                 )
@@ -161,7 +162,7 @@ class HomeWrapViewModel
                             }
                         },
                         onFailure = { error ->
-                            Log.e(TAG, "home_wraps for the sheet failed", error)
+                            logFailure(TAG, "home_wraps for the sheet failed", error)
                             _uiState.value = HomeWrapUiState.Error(R.string.home_wraps_error)
                         },
                     )
@@ -187,7 +188,7 @@ class HomeWrapViewModel
                     runCatchingCancellable { wraps.monthWrap(month, zone) }.fold(
                         onSuccess = { setDeck(HomeSection.Ready(it)) },
                         onFailure = { error ->
-                            Log.e(TAG, "path_month_wrap for $month failed", error)
+                            logFailure(TAG, "path_month_wrap for $month failed", error)
                             if (shownDeck() !is HomeSection.Ready) setDeck(HomeSection.Failed)
                         },
                     )

@@ -1,13 +1,13 @@
 package app.pbbls.android.core.ui.render
 
 import android.graphics.Picture
-import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import app.pbbls.android.core.data.logFailure
 import com.caverock.androidsvg.SVG
 
 private const val TAG = "pebble-svg"
@@ -74,6 +74,6 @@ private fun parseToPicture(markup: String): Picture? =
     try {
         SVG.getFromString(markup).renderToPicture()
     } catch (e: Exception) {
-        Log.e(TAG, "SVG parse/render failed — rendering nothing", e)
+        logFailure(TAG, "SVG parse/render failed — rendering nothing", e)
         null
     }

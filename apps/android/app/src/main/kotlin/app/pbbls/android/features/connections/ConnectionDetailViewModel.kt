@@ -1,6 +1,5 @@
 package app.pbbls.android.features.connections
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +8,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.DataError
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.SharedMoment
 import app.pbbls.android.core.model.SharedPhoto
@@ -94,7 +94,7 @@ class ConnectionDetailViewModel
                                 ConnectionDetailUiState.Content(connection, page.moments, nextPage(page.hasMore, page.moments))
                             } ?: ConnectionDetailUiState.Gone
                     }.onFailure {
-                        Log.e(TAG, "connection page failed", it)
+                        logFailure(TAG, "connection page failed", it)
                         val error = it.toDataError()
                         _uiState.update { state ->
                             when {
@@ -125,7 +125,7 @@ class ConnectionDetailViewModel
                                     next = nextPage(page.hasMore, page.moments),
                                 )
                         }.onFailure {
-                            Log.e(TAG, "next shared moments failed", it)
+                            logFailure(TAG, "next shared moments failed", it)
                             _uiState.value =
                                 if (it.toDataError() == DataError.NotFound) {
                                     ConnectionDetailUiState.Gone
@@ -141,7 +141,7 @@ class ConnectionDetailViewModel
             val result =
                 photos[photo.id]
                     ?: runCatchingCancellable { service.sharedPhoto(photo.storagePath) }
-                        .onFailure { Log.e(TAG, "shared photo failed", it) }
+                        .onFailure { logFailure(TAG, "shared photo failed", it) }
                         .also { photos[photo.id] = it }
             return result.getOrNull()
         }

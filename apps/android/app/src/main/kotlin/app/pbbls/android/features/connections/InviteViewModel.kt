@@ -1,6 +1,5 @@
 package app.pbbls.android.features.connections
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,6 +7,7 @@ import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.ConnectionInvite
 import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.connectionsErrorMessage
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -108,7 +108,7 @@ class InviteViewModel
                         .fold(
                             onSuccess = { _uiState.value = InviteUiState.Content(it) },
                             onFailure = {
-                                Log.e(TAG, "invite load failed", it)
+                                logFailure(TAG, "invite load failed", it)
                                 _uiState.value = InviteUiState.Error(connectionsErrorMessage(it.toDataError()))
                             },
                         )
@@ -134,7 +134,7 @@ class InviteViewModel
                         .fold(
                             onSuccess = { _uiState.value = InviteUiState.Content(it) },
                             onFailure = {
-                                Log.e(TAG, "invite rotation failed", it)
+                                logFailure(TAG, "invite rotation failed", it)
                                 val res = connectionsErrorMessage(it.toDataError())
                                 // The old invite is still what the server has, so
                                 // keep showing it rather than dropping to Error.

@@ -7,6 +7,7 @@ import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.LogsServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.Log
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -93,7 +94,7 @@ class AnnouncementDetailViewModel
                                 }
                             },
                             onFailure = {
-                                AndroidLog.e(TAG, "announcement load failed", it)
+                                logFailure(TAG, "announcement load failed", it)
                                 if (logId != id) return@fold
                                 _uiState.value = AnnouncementDetailUiState.Error(announcementErrorMessage(it.toDataError()))
                             },

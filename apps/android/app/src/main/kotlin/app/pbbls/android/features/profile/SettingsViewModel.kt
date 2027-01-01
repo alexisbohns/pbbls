@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -26,6 +25,7 @@ import app.pbbls.android.core.data.ReauthUi
 import app.pbbls.android.core.data.SettingsLinksServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.isReauthRequired
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
@@ -301,7 +301,7 @@ class SettingsViewModel
                 runCatchingCancellable { profileService.usualPhotoAnswer() }
                     .onSuccess { answer ->
                         _uiState.update { it.copy(photoSharing = PhotoSharingSetting(isOn = answer == true, isEnabled = true)) }
-                    }.onFailure { Log.e(TAG, "usual photo answer read failed", it) }
+                    }.onFailure { logFailure(TAG, "usual photo answer read failed", it) }
             }
         }
 
@@ -313,7 +313,7 @@ class SettingsViewModel
                 withContext(NonCancellable) {
                     val saved =
                         runCatchingCancellable { profileService.setUsualPhotoAnswer(value) }
-                            .onFailure { Log.e(TAG, "usual photo answer write failed", it) }
+                            .onFailure { logFailure(TAG, "usual photo answer write failed", it) }
                             .isSuccess
                     _uiState.update {
                         it.copy(
@@ -340,7 +340,7 @@ class SettingsViewModel
                     .fold(
                         onSuccess = { onProfileLoaded(it) },
                         onFailure = {
-                            Log.e(TAG, "settings load failed", it)
+                            logFailure(TAG, "settings load failed", it)
                             _uiState.update { state ->
                                 state.copy(isLoading = false, loadErrorRes = R.string.settings_load_error)
                             }
@@ -360,7 +360,7 @@ class SettingsViewModel
                     runCatchingCancellable { consents.healthData() }.fold(
                         onSuccess = { it?.let(HealthConsentStatus::Given) ?: HealthConsentStatus.NotRecorded },
                         onFailure = {
-                            Log.e(TAG, "health consent load failed", it)
+                            logFailure(TAG, "health consent load failed", it)
                             HealthConsentStatus.Unavailable
                         },
                     )
@@ -385,7 +385,7 @@ class SettingsViewModel
             val glyphStrokes =
                 profile.glyphId?.let { id ->
                     runCatchingCancellable { profileService.loadGlyphStrokes(id) }
-                        .onFailure { Log.e(TAG, "glyph fetch failed", it) }
+                        .onFailure { logFailure(TAG, "glyph fetch failed", it) }
                         .getOrNull()
                 }
             val initial =
@@ -510,7 +510,7 @@ class SettingsViewModel
                 val claimed = state.normalizedHandle.takeIf { it.isNotEmpty() }
                 val failure = runCatchingCancellable { profileService.setHandle(claimed) }.exceptionOrNull()
                 if (failure != null) {
-                    Log.e(TAG, "set_handle failed", failure)
+                    logFailure(TAG, "set_handle failed", failure)
                     val code = handleErrorStringRes(failure.toDataError())
                     _uiState.update {
                         it.copy(
@@ -559,7 +559,7 @@ class SettingsViewModel
                     )
                 },
                 onFailure = {
-                    Log.e(TAG, "settings save failed", it)
+                    logFailure(TAG, "settings save failed", it)
                     if (it.isReauthRequired()) {
                         // The server's clock or the #977 switch disagrees with ours.
                         // The handle (if any) is already stored and re-sending it
@@ -597,7 +597,7 @@ class SettingsViewModel
             viewModelScope.launch {
                 runCatchingCancellable { supabase.signOut(everywhere = true) }
                     .onFailure {
-                        Log.e(TAG, "global sign-out failed", it)
+                        logFailure(TAG, "global sign-out failed", it)
                         _uiState.update { state -> state.copy(signOutEverywhere = SignOutEverywhereState.FAILED) }
                     }
             }

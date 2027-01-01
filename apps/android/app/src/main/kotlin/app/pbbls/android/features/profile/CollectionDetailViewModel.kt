@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +11,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Collection
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.PathMoment
@@ -155,7 +155,7 @@ class CollectionDetailViewModel
                     isLoaded = true
                 },
                 onFailure = {
-                    Log.e(TAG, "collection detail load failed", it)
+                    logFailure(TAG, "collection detail load failed", it)
                     // As the soul detail: a failed post-write refresh keeps the
                     // content already on screen.
                     if (!isLoaded) hasFailed = true
@@ -201,7 +201,7 @@ class CollectionDetailViewModel
                     }.fold(
                         onSuccess = { reload() },
                         onFailure = {
-                            Log.e(TAG, "delete ($choice) failed", it)
+                            logFailure(TAG, "delete ($choice) failed", it)
                             _covers.update { covers -> covers.copy(didDeleteFail = true) }
                         },
                     )

@@ -38,6 +38,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pbbls.android.R
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.PebblesScreen
 import app.pbbls.android.core.designsystem.PebblesSectionHeader
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -263,6 +264,6 @@ private suspend fun <T> fetchOrNull(
     try {
         fetch()
     } catch (e: Exception) {
-        android.util.Log.e(TAG, "lab $label fetch failed", e)
+        logFailure(TAG, "lab $label fetch failed", e)
         null
     }

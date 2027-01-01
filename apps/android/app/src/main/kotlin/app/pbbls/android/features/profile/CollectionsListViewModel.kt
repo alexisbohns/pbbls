@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +11,7 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.Collection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -153,7 +153,7 @@ class CollectionsListViewModel
                         isLoaded = true
                     },
                     onFailure = {
-                        Log.e(TAG, "collections fetch failed", it)
+                        logFailure(TAG, "collections fetch failed", it)
                         // A failed refresh keeps the list that is already up.
                         // The screen this replaces cleared its error flag at the
                         // top of every fetch, so a pull-to-refresh that lost the
@@ -217,7 +217,7 @@ class CollectionsListViewModel
                     }.fold(
                         onSuccess = { reload() },
                         onFailure = {
-                            Log.e(TAG, "delete collection failed", it)
+                            logFailure(TAG, "delete collection failed", it)
                             _covers.update { covers -> covers.copy(didDeleteFail = true) }
                         },
                     )

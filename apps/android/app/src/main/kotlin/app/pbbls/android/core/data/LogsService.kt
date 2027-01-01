@@ -158,7 +158,7 @@ class LogsService
                     .from("log_reactions")
                     .insert(ReactionWrite(logId = logId, userId = me))
             } catch (e: Exception) {
-                android.util.Log.e(TAG, "react failed", e)
+                logFailure(TAG, "react failed", e)
                 throw e
             }
         }
@@ -176,7 +176,7 @@ class LogsService
                         }
                     }
             } catch (e: Exception) {
-                android.util.Log.e(TAG, "unreact failed", e)
+                logFailure(TAG, "unreact failed", e)
                 throw e
             }
         }
@@ -193,7 +193,7 @@ class LogsService
                     .select(request = builder)
                     .data
             return LossyLogList.decode(raw) { index, cause ->
-                android.util.Log.e(TAG, "skipped log row $index", cause)
+                logFailure(TAG, "skipped log row $index", cause)
             }
         }
 

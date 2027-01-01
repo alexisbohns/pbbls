@@ -15,6 +15,7 @@ import app.pbbls.android.core.data.PathStatsServicing
 import app.pbbls.android.core.data.ProfileRow
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.RippleSummary
 import app.pbbls.android.core.model.achievements.AchievementsPage
@@ -202,7 +203,7 @@ class ProfileViewModel
                         isLoaded = true
                     },
                     onFailure = {
-                        Log.e(TAG, "profile fetch failed", it)
+                        logFailure(TAG, "profile fetch failed", it)
                         if (!isLoaded) hasFailed = true
                     },
                 )
@@ -213,7 +214,7 @@ class ProfileViewModel
                     .fold(
                         onSuccess = { glyphStrokes = it },
                         // Decoration, not the screen: the banner renders without it.
-                        onFailure = { Log.e(TAG, "glyph fetch failed", it) },
+                        onFailure = { logFailure(TAG, "glyph fetch failed", it) },
                     )
                 publish()
             }
@@ -239,7 +240,7 @@ class ProfileViewModel
             read: suspend () -> T,
         ): T? =
             runCatchingCancellable { read() }
-                .onFailure { Log.e(TAG, "lab $label read failed; its block keeps what is shown", it) }
+                .onFailure { logFailure(TAG, "lab $label read failed; its block keeps what is shown", it) }
                 .getOrNull()
 
         /**
@@ -254,7 +255,7 @@ class ProfileViewModel
             // The kept copy every time, not only the first: the page may have read a newer one
             // since, and the shelf then shows it without asking the server.
             runCatchingCancellable { achievementsService.cachedPage(zone) }
-                .onFailure { Log.w(TAG, "the kept achievements page could not be read", it) }
+                .onFailure { logFailure(TAG, "the kept achievements page could not be read", it, Log.WARN) }
                 .getOrNull()
                 ?.let {
                     shelfPage = it
@@ -274,7 +275,7 @@ class ProfileViewModel
                 runCatchingCancellable { achievementsService.page(zone) }
                     .fold(
                         onSuccess = { shelfPage = it },
-                        onFailure = { Log.e(TAG, "achievements shelf read failed; keeping what is shown", it) },
+                        onFailure = { logFailure(TAG, "achievements shelf read failed; keeping what is shown", it) },
                     )
                 publish()
             }
@@ -283,7 +284,7 @@ class ProfileViewModel
                 runCatchingCancellable { achievementsService.loadCatalog() }
                     .fold(
                         onSuccess = { rows -> catalogBySlug = rows.distinctBy { it.slug }.associateBy { it.slug } },
-                        onFailure = { Log.e(TAG, "achievements catalog read failed; the shelf shows the served rows", it) },
+                        onFailure = { logFailure(TAG, "achievements catalog read failed; the shelf shows the served rows", it) },
                     )
                 publish()
             }

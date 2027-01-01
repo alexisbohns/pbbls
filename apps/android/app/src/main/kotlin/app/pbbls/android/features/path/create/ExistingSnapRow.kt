@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
 import app.pbbls.android.core.data.LocalSnapURLCache
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.rememberPbblsGlyphPainter
 import coil3.compose.AsyncImage
@@ -61,7 +62,7 @@ fun ExistingSnapRow(
         try {
             thumbUrl = snapUrls.signedUrls(storagePath).thumb
         } catch (e: Exception) {
-            Log.w(TAG, "thumb URL fetch failed for $storagePath", e)
+            logFailure(TAG, "thumb URL fetch failed", e, Log.WARN)
         }
     }
 
