@@ -22,6 +22,9 @@ import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCameraPhotos
 import app.pbbls.android.testing.FakeComposerMedia
+import app.pbbls.android.testing.FakeMomentReadService
+import app.pbbls.android.testing.FakeMomentServer
+import app.pbbls.android.testing.FakeMomentServer.Fault
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeSnapWriteRepository
 import app.pbbls.android.testing.FakeSupabaseService
@@ -61,18 +64,21 @@ class CaptureFlowViewModelTest {
 
     private class Harness(
         handle: SavedStateHandle = SavedStateHandle(),
+        /** A server that keeps what it is sent and can lose an answer; without one, [writes] takes the saves. */
+        server: FakeMomentServer? = null,
     ) {
         val writes = FakeMomentWriteService()
-        val snapRepo = FakeSnapWriteRepository()
+        val snapRepo = FakeSnapWriteRepository().apply { if (server != null) momentOf = server::momentIdOfSnap }
         val media = FakeComposerMedia().apply { processed = ProcessedImage(original = byteArrayOf(1), thumb = byteArrayOf(2)) }
         val focusRequests = PathFocusRequests()
         val photos = FakeCameraPhotos()
         val achievements = FakeAchievementsService()
-        val voices = FakeVoiceForms()
+        val voices = FakeVoiceForms().apply { if (server != null) repo.momentOf = server::momentIdOfVoice }
         val viewModel =
             CaptureFlowViewModel(
                 savedState = handle,
-                writes = writes,
+                writes = server ?: writes,
+                reads = server ?: FakeMomentReadService(),
                 supabase = FakeSupabaseService(session = testSession("user-1")),
                 media = media,
                 focusRequests = focusRequests,
@@ -1213,8 +1219,9 @@ class CaptureFlowViewModelTest {
             assertNull(h.viewModel.uiState.value.snap)
         }
 
+    /** The photo's id is the same for every attempt, a restored one included; only the answer ends the draft. */
     @Test
-    fun `a save takes the photo reference out of saved state, and a failure puts it back`() =
+    fun `the photo's reference stays in saved state through a save, and goes once it is kept`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
@@ -1222,17 +1229,18 @@ class CaptureFlowViewModelTest {
             settle()
             val id = handle.get<String>("capture-snap-id")
             assertTrue(id != null)
+            val gate = CompletableDeferred<Unit>()
+            h.writes.gate = gate
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.machine().goTo(CaptureStep.MOMENT)
             h.viewModel.save(thenComplete = false)
-            // Synchronously, before the write is answered: a kill now must not restore it.
-            assertNull(handle.get<String>("capture-snap-id"))
+            runCurrent()
+            assertEquals(id, handle.get<String>("capture-snap-id"))
+            gate.complete(Unit)
             advanceUntilIdle()
             settle()
             assertEquals(id, handle.get<String>("capture-snap-id"))
-            // The retry works, and the files stay the moment's.
             h.viewModel.save(thenComplete = false)
-            assertNull(handle.get<String>("capture-snap-id"))
             advanceUntilIdle()
             settle()
             assertNull(handle.get<String>("capture-snap-id"))
@@ -1514,7 +1522,7 @@ class CaptureFlowViewModelTest {
         }
 
     @Test
-    fun `a kill during the save does not bring its voice back, and a refused save keeps it`() =
+    fun `the voice's reference stays in saved state through a save, and a refused save keeps it`() =
         runTest {
             val handle = SavedStateHandle()
             val h = Harness(handle)
@@ -1525,7 +1533,7 @@ class CaptureFlowViewModelTest {
             h.writes.failNext = postgrestException("media_quota_exceeded")
             h.viewModel.save(thenComplete = false)
             runCurrent()
-            assertNull(handle.get<String>("capture-voice-id"))
+            assertEquals(voice.id, handle.get<String>("capture-voice-id"))
 
             gate.complete(Unit)
             advanceUntilIdle()
@@ -1709,5 +1717,324 @@ class CaptureFlowViewModelTest {
             assertNull(h.viewModel.uiState.value.voice)
             assertEquals(CaptureStep.PHOTO, h.viewModel.uiState.value.flow.step)
             assertFalse(h.viewModel.uiState.value.flow.hasInput)
+        }
+
+    // ---- An answer that never came (F5) ----
+
+    private val server = FakeMomentServer()
+
+    /** A photo, a voice and a name, saved; the server has the moment and its answer is lost. */
+    private fun TestScope.loseTheAnswer(h: Harness) {
+        pickAndCrop(h.viewModel)
+        settle()
+        recordAndKeep(h)
+        h.viewModel.machine().setName("Swim")
+        server.faults += Fault.LostAnswer
+        h.viewModel.save(thenComplete = false)
+        advanceUntilIdle()
+        settle()
+        assertEquals(1, server.moments.size)
+        assertEquals(R.string.moment_error_unchecked, h.viewModel.uiState.value.flow.errorRes)
+    }
+
+    @Test
+    fun `saving again after a lost answer makes one moment, with the words of now`() =
+        runTest {
+            val h = Harness(server = server)
+            loseTheAnswer(h)
+            h.viewModel.machine().setName("Swim at dawn")
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals("Swim at dawn", server.moments.single().name)
+            assertTrue(h.viewModel.uiState.value.flow.isSaved)
+        }
+
+    @Test
+    fun discardAfterALostAnswerKeepsTheFiles() =
+        runTest {
+            val h = Harness(server = server)
+            loseTheAnswer(h)
+            h.viewModel.onCloseRequested()
+            h.viewModel.onDiscard()
+            advanceUntilIdle()
+            settle()
+            assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a photo or a voice removed after a lost answer keeps its files`() =
+        runTest {
+            val h = Harness(server = server)
+            loseTheAnswer(h)
+            h.viewModel.onRemovePhoto()
+            h.voiceForm.openListening()
+            h.voiceForm.askToRemove()
+            h.voiceForm.confirmQuestion()
+            advanceUntilIdle()
+            settle()
+            assertNull(h.viewModel.uiState.value.snap)
+            assertTrue(h.snapRepo.deletedSnapIds.isEmpty())
+            assertTrue(
+                h.voices.repo.deletedPaths
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun theUnansweredSaveSurvivesProcessDeath() =
+        runTest {
+            // A name alone, which no id leads to: only what is kept in saved state can find it.
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Swim")
+            server.faults += Fault.LostAnswer
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertTrue(handle.contains("capture-unanswered"))
+
+            // What the system keeps is the state's own bundle, not the live object.
+            val again = Harness(bundleOf(handle), server)
+            again.viewModel.machine().setName("Swim at dawn")
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals("Swim at dawn", server.moments.single().name)
+        }
+
+    @Test
+    fun `the unanswered save of a moment without media stays in saved state while the retry runs`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Swim")
+            server.faults += Fault.LostAnswer
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+
+            val gate = CompletableDeferred<Unit>()
+            server.gate = gate
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertTrue(handle.contains("capture-unanswered"))
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(handle.contains("capture-unanswered"))
+        }
+
+    @Test
+    fun `the unanswered save stays in saved state while a retry runs, and leaves with the draft`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            loseTheAnswer(h)
+            val gate = CompletableDeferred<Unit>()
+            server.gate = gate
+            server.faults += Fault.NeverArrived
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            assertTrue(handle.contains("capture-unanswered"))
+            assertTrue(handle.get<String>("capture-snap-id") != null)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            settle()
+            assertTrue(handle.contains("capture-unanswered"))
+
+            h.viewModel.onDiscard()
+            advanceUntilIdle()
+            assertFalse(handle.contains("capture-unanswered"))
+        }
+
+    /** What the system holds once the app has stopped: a copy, which no later answer changes. */
+    private fun bundleOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+
+    /** Keep is pressed and the app stops before the answer; the save lands, and the process is killed. */
+    private fun TestScope.killedMidSave(
+        handle: SavedStateHandle,
+        h: Harness,
+        fault: Fault? = null,
+    ): Harness {
+        val gate = CompletableDeferred<Unit>()
+        server.gate = gate
+        server.faults += fault
+        h.viewModel.save(thenComplete = false)
+        runCurrent()
+        val stopped = bundleOf(handle)
+        gate.complete(Unit)
+        server.gate = null
+        advanceUntilIdle()
+        settle()
+        return Harness(stopped, server).also { settle() }
+    }
+
+    @Test
+    fun `a draft restored from the middle of its first save finds its moment, with a photo or a voice`() =
+        runTest {
+            for (withPhoto in listOf(true, false)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                if (withPhoto) pickAndCrop(h.viewModel) else recordAndKeep(h)
+                settle()
+                h.viewModel.machine().setName("Swim")
+                val again = killedMidSave(handle, h)
+                val sent = server.moments.single()
+
+                again.viewModel.machine().setName("Swim at dawn")
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                val kept = server.moments.single()
+                assertEquals("Swim at dawn", kept.name)
+                assertEquals(sent.snaps, kept.snaps)
+                assertEquals(sent.voice, kept.voice)
+                assertTrue(kept.snaps.isNotEmpty() || kept.voice != null)
+            }
+        }
+
+    /** Killed before the answer, answered in the background and then killed, or never landed: one moment each time. */
+    @Test
+    fun `a name alone restored from the middle of its save ends on one moment`() =
+        runTest {
+            for (fault in listOf(Fault.LostAnswer, null, Fault.NeverArrived)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                h.viewModel.machine().goTo(CaptureStep.MOMENT)
+                h.viewModel.machine().setName("Swim")
+                val again = killedMidSave(handle, h, fault)
+                again.viewModel.machine().goTo(CaptureStep.MOMENT)
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                assertEquals("$fault", "Swim", server.moments.single().name)
+            }
+        }
+
+    @Test
+    fun `a photo replaced after the restore still ends on the one moment`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            pickAndCrop(h.viewModel)
+            settle()
+            h.viewModel.machine().setName("Swim")
+            val again = killedMidSave(handle, h)
+            val first =
+                server.moments
+                    .single()
+                    .snaps
+                    .single()
+                    .id
+
+            pickAndCrop(again.viewModel)
+            settle()
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            val now =
+                server.moments
+                    .single()
+                    .snaps
+                    .single()
+                    .id
+            assertTrue(now != first)
+            assertEquals(now, again.snapRepo.uploaded.single())
+            assertTrue("the moment used it when it was replaced", again.snapRepo.deletedSnapIds.isEmpty())
+        }
+
+    @Test
+    fun `a first save that never arrived keeps its photo across the restore`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val h = Harness(handle, server)
+            pickAndCrop(h.viewModel)
+            settle()
+            h.viewModel.machine().setName("Swim")
+            val again = killedMidSave(handle, h, Fault.NeverArrived)
+            assertTrue(server.moments.isEmpty())
+            again.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(
+                h.snapRepo.uploaded,
+                server.moments
+                    .single()
+                    .snaps
+                    .map { it.id },
+            )
+        }
+
+    @Test
+    fun `a retry killed mid-way ends on the one moment, photo and voice changed or not`() =
+        runTest {
+            for (changed in listOf(false, true)) {
+                server.moments.clear()
+                val handle = SavedStateHandle()
+                val h = Harness(handle, server)
+                loseTheAnswer(h)
+                if (changed) {
+                    h.viewModel.onRemovePhoto()
+                    h.voiceForm.openListening()
+                    h.voiceForm.askToRemove()
+                    h.voiceForm.confirmQuestion()
+                    settle()
+                }
+                h.viewModel.machine().setName("Swim at noon")
+                val again = killedMidSave(handle, h)
+
+                again.viewModel.machine().setName("Swim at dawn")
+                again.viewModel.save(thenComplete = false)
+                advanceUntilIdle()
+                val kept = server.moments.single()
+                assertEquals("Swim at dawn", kept.name)
+                assertEquals("$changed", changed, kept.snaps.isEmpty())
+                assertEquals("$changed", changed, kept.voice == null)
+            }
+        }
+
+    /** The second tap never leaves the form: [app.pbbls.android.core.data.KeepOnce] would share its answer, and it would land twice here. */
+    @Test
+    fun twoTapsSendOneSave() =
+        runTest {
+            val h = Harness(server = server)
+            val effects = recordEffects(h.viewModel.effects)
+            val gate = CompletableDeferred<Unit>()
+            server.gate = gate
+            h.viewModel.machine().goTo(CaptureStep.MOMENT)
+            h.viewModel.machine().setName("Swim")
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            h.viewModel.save(thenComplete = false)
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            h.viewModel.save(thenComplete = false)
+            advanceUntilIdle()
+            assertEquals(1, server.saves.size)
+            assertEquals(1, effects.values.count { it == CaptureFlowEffect.Saved })
+            assertEquals(1, h.achievements.fireCheckCount)
+            effects.stop()
+        }
+
+    /** Whether the photo is used is read over the network, which may be why someone gives up: it must not hold the screen. */
+    @Test
+    fun `a discard closes the screen without waiting for the look-up`() =
+        runTest {
+            val h = Harness()
+            val effects = recordEffects(h.viewModel.effects)
+            pickAndCrop(h.viewModel)
+            settle()
+            val answer = CompletableDeferred<String?>()
+            h.snapRepo.momentOf = { answer.await() }
+            h.viewModel.onDiscard()
+            runCurrent()
+            assertTrue(CaptureFlowEffect.Dismiss in effects.values)
+            // The screen goes, and the files still follow.
+            clear(h.viewModel)
+            answer.complete(null)
+            advanceUntilIdle()
+            assertEquals(1, h.snapRepo.deletedSnapIds.size)
+            effects.stop()
         }
 }

@@ -50,6 +50,12 @@ sealed interface DataError {
         val code: String,
     ) : DataError
 
+    /**
+     * The id of a photo or a voice is on a moment already (23505, in the constraint's own words). Not a refusal to
+     * report: an earlier save of the same thing landed, and [KeepOnce] looks for its moment.
+     */
+    data object Duplicate : DataError
+
     /** A limit the product enforces, rather than a failure. */
     data object Quota : DataError
 
@@ -66,8 +72,17 @@ sealed interface DataError {
 fun DataError.storedNothing(): Boolean =
     this is DataError.Conflict || this is DataError.NotFound || this is DataError.Unauthorized || this is DataError.Quota
 
+/**
+ * The server read the request and said no, in a code: the write it answers did not happen. Anything else (a time-out, a
+ * dead connection, a gateway's bare 5xx, an answer that does not decode) is a lost answer to a write that may have landed.
+ */
+fun Throwable.isRefusal(): Boolean = this is PostgrestRestException && !code.isNullOrBlank()
+
 /** The one named condition that is a product limit rather than a conflict. */
 private const val MEDIA_QUOTA_EXCEEDED = "media_quota_exceeded"
+
+/** How Postgres words a taken key. A condition raised by name with the same state (`connection_already_linked`) does not. */
+private const val DUPLICATE_KEY = "duplicate key value"
 
 /** 42501 conditions that name a missing reference, not a dead session (`complete_pebble`). */
 private val OWNERSHIP_CONDITIONS = setOf("soul_not_owned", "collection_not_owned")
@@ -92,6 +107,7 @@ internal fun dataErrorOf(
         statusCode == 401 || statusCode == 403 || sqlState == "42501" -> DataError.Unauthorized
         // no_data_found: PostgREST answers P0002 with a 5xx, so the code is the only signal.
         statusCode == 404 || sqlState == "P0002" -> DataError.NotFound
+        sqlState == "23505" && error.startsWith(DUPLICATE_KEY) -> DataError.Duplicate
         error == MEDIA_QUOTA_EXCEEDED -> DataError.Quota
         // A raised condition: P0001 is what `raise exception` emits, and the
         // schema's conditions are lower_snake_case single tokens. Anything else

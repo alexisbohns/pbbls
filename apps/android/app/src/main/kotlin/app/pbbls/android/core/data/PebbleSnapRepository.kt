@@ -2,6 +2,8 @@ package app.pbbls.android.core.data
 
 import android.util.Log
 import app.pbbls.android.AppEnvironment
+import app.pbbls.android.core.data.voice.VoiceFiles
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import kotlinx.coroutines.async
@@ -15,20 +17,26 @@ import kotlin.time.Duration.Companion.seconds
  * live conformance.
  */
 interface SnapWriteRepositing {
-    /** Upload both renditions; throws if either fails. */
+    /**
+     * Upload both renditions; throws if either fails. One Storage already holds counts as uploaded: the path is a fresh
+     * id only one attachment ever writes, so an earlier attempt landed and only its answer was lost.
+     */
     suspend fun uploadProcessed(
         processed: ProcessedImage,
         snapId: String,
         userId: String,
     )
 
-    /** Best-effort Storage cleanup by snap id — logs, never throws. */
-    suspend fun deleteFiles(
+    /**
+     * Deletes a pending photo's files, once a read shows no moment uses them ([discardUnused]). Never throws; the
+     * only way a form lets go of a photo it uploaded.
+     */
+    suspend fun discardUnused(
         snapId: String,
         userId: String,
-    )
+    ): Discarded
 
-    /** Best-effort Storage cleanup for callers already holding the `storage_path` prefix. */
+    /** Best-effort Storage cleanup of a saved photo whose row is gone, by its `storage_path` prefix. */
     suspend fun deleteFiles(storagePrefix: String)
 }
 
@@ -42,6 +50,7 @@ interface SnapWriteRepositing {
  */
 class PebbleSnapRepository(
     private val supabase: SupabaseService,
+    private val reads: MomentReadServicing,
 ) : SignedUrlProviding,
     SnapWriteRepositing {
     override suspend fun signedUrls(storagePrefix: String): SnapUrls {
@@ -66,40 +75,49 @@ class PebbleSnapRepository(
     ) {
         val prefix = storagePrefix(userId = userId, snapId = snapId)
         coroutineScope {
-            val bucket = supabase.client.storage.from(BUCKET_ID)
-            val original =
-                async {
-                    bucket.upload("$prefix/original.jpg", processed.original) {
-                        contentType = ContentType.Image.JPEG
-                    }
-                }
-            val thumb =
-                async {
-                    bucket.upload("$prefix/thumb.jpg", processed.thumb) {
-                        contentType = ContentType.Image.JPEG
-                    }
-                }
+            val original = async { upload("$prefix/original.jpg", processed.original) }
+            val thumb = async { upload("$prefix/thumb.jpg", processed.thumb) }
             original.await()
             thumb.await()
         }
     }
 
-    override suspend fun deleteFiles(
-        snapId: String,
-        userId: String,
+    private suspend fun upload(
+        path: String,
+        bytes: ByteArray,
     ) {
-        deleteFiles(storagePrefix = storagePrefix(userId = userId, snapId = snapId))
-    }
-
-    override suspend fun deleteFiles(storagePrefix: String) {
         try {
             supabase.client.storage
                 .from(BUCKET_ID)
-                .delete(listOf("$storagePrefix/original.jpg", "$storagePrefix/thumb.jpg"))
+                .upload(path, bytes) { contentType = ContentType.Image.JPEG }
+        } catch (e: RestException) {
+            if (!VoiceFiles.isAlreadyExists(e)) throw e
+            Log.i(TAG, "snap upload: already stored, counted as uploaded")
+        }
+    }
+
+    override suspend fun discardUnused(
+        snapId: String,
+        userId: String,
+    ): Discarded =
+        discardUnused(
+            owner = { reads.momentIdOfSnap(snapId) },
+            deleteFiles = { remove(storagePrefix(userId = userId, snapId = snapId)) },
+        )
+
+    override suspend fun deleteFiles(storagePrefix: String) {
+        try {
+            remove(storagePrefix)
         } catch (e: Exception) {
             // Best-effort by contract — the orphan-sweep follow-up catches residue.
             Log.e(TAG, "snap delete failed for prefix $storagePrefix", e)
         }
+    }
+
+    private suspend fun remove(storagePrefix: String) {
+        supabase.client.storage
+            .from(BUCKET_ID)
+            .delete(listOf("$storagePrefix/original.jpg", "$storagePrefix/thumb.jpg"))
     }
 
     companion object {

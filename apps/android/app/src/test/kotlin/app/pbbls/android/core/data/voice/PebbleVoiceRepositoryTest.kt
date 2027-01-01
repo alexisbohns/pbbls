@@ -1,6 +1,8 @@
 package app.pbbls.android.core.data.voice
 
+import app.pbbls.android.core.data.Discarded
 import app.pbbls.android.core.data.SupabaseService
+import app.pbbls.android.testing.FakeMomentReadService
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
@@ -27,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.util.Collections
 
 class PebbleVoiceRepositoryTest {
@@ -71,8 +74,10 @@ class PebbleVoiceRepositoryTest {
             install(Storage) { resumable { cache = MemoryResumableCache() } }
         }
 
+    private val reads = FakeMomentReadService()
+
     private fun TestScope.repository() =
-        PebbleVoiceRepository(SupabaseService(newClient(), backgroundScope), StandardTestDispatcher(testScheduler))
+        PebbleVoiceRepository(SupabaseService(newClient(), backgroundScope), reads, StandardTestDispatcher(testScheduler))
 
     private suspend inline fun <reified T : Throwable> thrown(block: () -> Unit): T {
         try {
@@ -183,5 +188,31 @@ class PebbleVoiceRepositoryTest {
                 repo.signedUrl("u/v/voice.m4a"),
             )
             assertTrue(requests.single().body.contains("3600"))
+        }
+
+    // ---- Letting a take go ----
+
+    @Test
+    fun `a take goes once no moment uses it, and stays when one does or nobody can tell`() =
+        runTest {
+            val path = "u/v-1/voice.m4a"
+            assertEquals(Discarded.REMOVED, repository().discardUnused("v-1", path))
+            assertEquals(HttpMethod.Delete, requests.single().method)
+            assertTrue(requests.single().body.contains(path))
+
+            requests.clear()
+            reads.momentOfMedia["v-1"] = "moment-1"
+            assertEquals(Discarded.IN_USE, repository().discardUnused("v-1", path))
+            reads.failLookups = IOException("offline")
+            assertEquals(Discarded.UNKNOWN, repository().discardUnused("v-1", path))
+            assertTrue(requests.isEmpty())
+        }
+
+    @Test
+    fun `a take whose removal fails is not said to be gone`() =
+        runTest {
+            status = HttpStatusCode.InternalServerError
+            answer = "{}"
+            assertEquals(Discarded.UNKNOWN, repository().discardUnused("v-1", "u/v-1/voice.m4a"))
         }
 }

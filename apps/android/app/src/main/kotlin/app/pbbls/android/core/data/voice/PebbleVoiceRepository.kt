@@ -2,7 +2,10 @@ package app.pbbls.android.core.data.voice
 
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.Discarded
+import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.SupabaseService
+import app.pbbls.android.core.data.discardUnused
 import app.pbbls.android.core.data.resolveStorageUrl
 import app.pbbls.android.di.IoDispatcher
 import io.github.jan.supabase.exceptions.RestException
@@ -30,7 +33,16 @@ interface VoiceRepositing {
         userId: String,
     )
 
-    /** Best-effort cleanup: logs a failure and never throws, but lets cancellation through. */
+    /**
+     * Deletes a pending take's file, once a read shows no moment uses it ([discardUnused]). Never throws, but lets
+     * cancellation through; the only way a form lets go of a take it uploaded.
+     */
+    suspend fun discardUnused(
+        voiceId: String,
+        storagePath: String,
+    ): Discarded
+
+    /** Best-effort cleanup of a file whose row is gone: logs a failure and never throws, but lets cancellation through. */
     suspend fun delete(storagePath: String)
 
     /** A signed read URL for [storagePath], valid for one hour, absolute. */
@@ -80,7 +92,7 @@ object VoiceFiles {
     }
 
     /**
-     * Whether Storage answered "that object already exists": `409`, or on older servers a `400` whose error is
+     * Whether Storage, for either bucket, answered "that object already exists": `409`, or on older servers a `400` whose error is
      * `Duplicate`.
      */
     internal fun isAlreadyExists(error: Throwable): Boolean =
@@ -93,6 +105,7 @@ class PebbleVoiceRepository
     @Inject
     constructor(
         private val supabase: SupabaseService,
+        private val reads: MomentReadServicing,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : VoiceRepositing {
         override suspend fun upload(
@@ -117,15 +130,21 @@ class PebbleVoiceRepository
             }
         }
 
+        override suspend fun discardUnused(
+            voiceId: String,
+            storagePath: String,
+        ): Discarded = discardUnused(owner = { reads.momentIdOfVoice(voiceId) }, deleteFiles = { remove(storagePath) })
+
         override suspend fun delete(storagePath: String) {
-            runCatchingCancellable {
-                supabase.client.storage
-                    .from(BUCKET_ID)
-                    .delete(listOf(storagePath))
-            }.onFailure {
-                // Best-effort by contract: the orphan sweep is the backstop.
-                Log.e(TAG, "voice delete failed for $storagePath", it)
-            }
+            // Best-effort by contract: the orphan sweep is the backstop.
+            runCatchingCancellable { remove(storagePath) }
+                .onFailure { Log.e(TAG, "voice delete failed for $storagePath", it) }
+        }
+
+        private suspend fun remove(storagePath: String) {
+            supabase.client.storage
+                .from(BUCKET_ID)
+                .delete(listOf(storagePath))
         }
 
         override suspend fun signedUrl(storagePath: String): String {

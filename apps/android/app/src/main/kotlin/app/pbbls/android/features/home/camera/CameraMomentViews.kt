@@ -2,6 +2,7 @@ package app.pbbls.android.features.home.camera
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -20,13 +21,15 @@ import app.pbbls.android.R
 import app.pbbls.android.core.designsystem.Spacing
 
 /**
- * The camera moment's lines (iOS `HomeContent`): "Saving your photo…" while it saves, then a failure
- * with a close button. Draws nothing, padding included, when neither applies.
+ * The camera moment's lines (iOS `HomeContent`): "Saving your photo…" while it saves, then a failure, with Retry and
+ * Discard under it while the photo is held, else a close button. Draws nothing, padding included, when neither applies.
  */
 @Composable
 fun CameraMomentStatus(
     state: CameraMomentUiState,
     onDismissError: () -> Unit,
+    onRetry: () -> Unit,
+    onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!state.isSaving && state.errorRes == null) return
@@ -47,12 +50,20 @@ fun CameraMomentStatus(
                     color = colors.error,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismissError) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_x_circle),
-                        contentDescription = stringResource(R.string.action_close),
-                        tint = colors.onSurfaceVariant,
-                    )
+                if (!state.canRetry) {
+                    IconButton(onClick = onDismissError) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_x_circle),
+                            contentDescription = stringResource(R.string.action_close),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (state.canRetry) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    TextButton(onClick = onRetry) { Text(text = stringResource(R.string.record_photo_retry)) }
+                    TextButton(onClick = onDiscard) { Text(text = stringResource(R.string.record_close_discard)) }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package app.pbbls.android.di
 
+import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.PebbleSnapRepository
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapWriteRepositing
@@ -40,7 +41,10 @@ import javax.inject.Singleton
 object ServiceModule {
     @Provides
     @Singleton
-    fun providePebbleSnapRepository(supabase: SupabaseService): PebbleSnapRepository = PebbleSnapRepository(supabase)
+    fun providePebbleSnapRepository(
+        supabase: SupabaseService,
+        reads: MomentReadServicing,
+    ): PebbleSnapRepository = PebbleSnapRepository(supabase, reads)
 
     @Provides
     @Singleton

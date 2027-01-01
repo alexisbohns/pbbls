@@ -106,6 +106,12 @@ class AnnouncementDetailViewModel
 private fun announcementErrorMessage(error: DataError): Int =
     when (error) {
         DataError.Network -> R.string.error_offline
-        DataError.Unauthorized, DataError.NotFound, DataError.Quota, is DataError.Conflict, is DataError.Unknown ->
+        DataError.Unauthorized,
+        DataError.NotFound,
+        DataError.Quota,
+        DataError.Duplicate,
+        is DataError.Conflict,
+        is DataError.Unknown,
+        ->
             R.string.lab_announcement_load_error
     }

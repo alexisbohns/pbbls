@@ -46,12 +46,12 @@ class SnapUploadCoordinatorTest {
             }
         }
 
-        override suspend fun deleteFiles(
+        var momentOf: suspend (snapId: String) -> String? = { null }
+
+        override suspend fun discardUnused(
             snapId: String,
             userId: String,
-        ) {
-            deletedSnapIds += snapId
-        }
+        ): Discarded = discardUnused(owner = { momentOf(snapId) }, deleteFiles = { deletedSnapIds += snapId })
 
         override suspend fun deleteFiles(storagePrefix: String) {
             deletedPrefixes += storagePrefix
@@ -334,5 +334,42 @@ class SnapUploadCoordinatorTest {
             coordinator.attach(processed, userId)
             assertNull(coordinator.formSnap)
             assertEquals(listOf(landed), repo.deletedSnapIds)
+        }
+
+    /** A save whose answer was lost: the photo is the moment's, whatever the form still thinks (F5). */
+    @Test
+    fun `a photo a moment uses outlives its replacement, its removal and the discard`() =
+        runTest {
+            for (letGo in listOf<suspend (SnapUploadCoordinator) -> Unit>(
+                { it.attach(processed, userId) },
+                { it.removePending(userId) },
+                { it.cancelAndCleanup(userId) },
+            )) {
+                val repo = FakeRepo()
+                val coordinator = coordinator(repo)
+                coordinator.attach(processed, userId)
+                val used = (coordinator.formSnap as FormSnap.Pending).snap.id
+                repo.momentOf = { id -> "moment-1".takeIf { id == used } }
+                letGo(coordinator)
+                assertTrue((coordinator.formSnap as? FormSnap.Pending)?.snap?.id != used)
+                assertTrue(repo.deletedSnapIds.isEmpty())
+                assertTrue(repo.deletedPrefixes.isEmpty())
+            }
+        }
+
+    @Test
+    fun `an upload that lands after its removal keeps its files when nobody can say they are unused`() =
+        runTest {
+            val repo = FakeRepo()
+            val gate = CompletableDeferred<Unit>()
+            repo.uploadGate = gate
+            repo.momentOf = { throw IOException("offline") }
+            val coordinator = coordinator(repo)
+            val upload = launch { coordinator.attach(processed, userId) }
+            runCurrent()
+            coordinator.removePending(userId)
+            gate.complete(Unit)
+            upload.join()
+            assertTrue(repo.deletedSnapIds.isEmpty())
         }
 }

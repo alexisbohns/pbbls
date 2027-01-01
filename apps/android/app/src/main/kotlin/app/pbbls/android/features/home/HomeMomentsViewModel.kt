@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CameraPhotos
+import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.OnboardingHandoff
 import app.pbbls.android.core.data.ReferenceDataServicing
@@ -63,6 +64,7 @@ class HomeMomentsViewModel
     constructor(
         savedState: SavedStateHandle,
         writes: MomentWriteServicing,
+        reads: MomentReadServicing,
         achievements: AchievementsServicing,
         private val supabase: SupabaseServicing,
         snapRepo: SnapWriteRepositing,
@@ -78,6 +80,7 @@ class HomeMomentsViewModel
                 scope = viewModelScope,
                 photos = photos,
                 writes = writes,
+                reads = reads,
                 achievements = achievements,
                 userId = { supabase.session?.user?.id },
                 // A fresh coordinator per shot (iOS `makeSnaps`), so one capture never leaks into the next.

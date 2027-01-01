@@ -1,5 +1,7 @@
 package app.pbbls.android.testing
 
+import app.pbbls.android.core.data.Discarded
+import app.pbbls.android.core.data.discardUnused
 import app.pbbls.android.core.data.voice.VoiceRepositing
 import java.io.File
 
@@ -46,6 +48,15 @@ class FakeVoiceRepository : VoiceRepositing {
         onUpload?.invoke(voiceId)
         uploadResults.removeFirstOrNull()?.let { throw it }
     }
+
+    /** The moment a voice id is on, as the read answers it; throws to fail that read. */
+    var momentOf: suspend (voiceId: String) -> String? = { null }
+
+    /** The production rule over [momentOf]: [deletedPaths] holds only what it let go. */
+    override suspend fun discardUnused(
+        voiceId: String,
+        storagePath: String,
+    ): Discarded = discardUnused(owner = { momentOf(voiceId) }, deleteFiles = { delete(storagePath) })
 
     override suspend fun delete(storagePath: String) {
         calls += Call.Delete(storagePath)

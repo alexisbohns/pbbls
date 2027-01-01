@@ -816,4 +816,37 @@ class VoiceUploadCoordinatorTest {
             advanceUntilIdle()
             assertFalse(coordinator.isUploading || coordinator.hasFailed)
         }
+
+    // ---- A save whose answer was lost ----
+
+    /** The form still holds the take as pending, but the moment has it (F5). */
+    @Test
+    fun `a take a moment uses outlives its replacement, its removal and the discard`() =
+        runTest {
+            for (letGo in listOf<(VoiceUploadCoordinator) -> Unit>(
+                { it.attach(recording(), userId) },
+                { it.remove() },
+                { it.cancelAndCleanup() },
+            )) {
+                val repo = FakeVoiceRepository()
+                val coordinator = coordinator(repo)
+                val used = uploaded(coordinator).id
+                repo.momentOf = { id -> "moment-1".takeIf { id == used } }
+                letGo(coordinator)
+                advanceUntilIdle()
+                assertTrue(repo.deletedPaths.isEmpty())
+            }
+        }
+
+    @Test
+    fun `a take keeps its file when nobody can say it is unused`() =
+        runTest {
+            val repo = FakeVoiceRepository()
+            val coordinator = coordinator(repo)
+            uploaded(coordinator)
+            repo.momentOf = { throw IOException("offline") }
+            coordinator.remove()
+            advanceUntilIdle()
+            assertTrue(repo.deletedPaths.isEmpty())
+        }
 }

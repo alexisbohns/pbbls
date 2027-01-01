@@ -132,4 +132,18 @@ class DataErrorTest {
         assertEquals(DataError.NotFound, dataErrorOf(500, "moment_not_found", "P0002"))
         assertEquals(DataError.NotFound, dataErrorOf(400, "collection_not_found", "P0002"))
     }
+
+    // MARK: - An id that is taken
+
+    @Test
+    fun `a taken id decodes to Duplicate, whose write stored nothing sure`() {
+        val words = "duplicate key value violates unique constraint \"snaps_pkey\""
+        assertEquals(DataError.Duplicate, dataErrorOf(409, words, "23505"))
+        assertEquals(false, DataError.Duplicate.storedNothing())
+    }
+
+    @Test
+    fun namedConditionWith23505StaysAConflict() {
+        assertEquals(DataError.Conflict("connection_already_linked"), dataErrorOf(409, "connection_already_linked", "23505"))
+    }
 }

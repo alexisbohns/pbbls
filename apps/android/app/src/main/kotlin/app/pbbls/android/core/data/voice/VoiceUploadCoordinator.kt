@@ -32,9 +32,9 @@ private const val TAG = "voice-coordinator"
  * before that save, because until then the moment still references it. So a replaced voice whose save then fails is
  * still in Storage and still referenced.
  *
- * One case this class cannot see: a save that went through and whose answer was lost. The form still holds the take as
- * pending, so removing or cancelling it asks for the delete of a file the moment references. The bucket refuses that
- * delete while a voice note names the file (migration 20261208022744); without that guard it would not be safe.
+ * A save can go through and its answer be lost: the form still holds the take as pending, and the moment has it. So a
+ * pending take's file only ever goes through [VoiceRepositing.discardUnused], which asks first; the bucket refuses the
+ * delete too while a voice note names the file (migration 20261208022744).
  *
  * Both scopes must dispatch on the main thread: state and the bookkeeping lists are plain fields. [scope] runs the
  * uploads and goes with the form; [cleanupScope] (the application scope) runs every deletion that must survive it,
@@ -188,7 +188,7 @@ class VoiceUploadCoordinator(
             is FormVoice.Pending -> {
                 state.value = null
                 deleteLocalFile(held.voice.localFile)
-                deleteStored(held.voice.storagePath)
+                deleteStored(held.voice.id, held.voice.storagePath)
             }
             is FormVoice.Existing -> {
                 detachedPaths += held.voice.storagePath
@@ -248,7 +248,7 @@ class VoiceUploadCoordinator(
         state.value = null
         if (held is FormVoice.Pending) {
             deleteLocalFile(held.voice.localFile)
-            deleteStored(held.voice.storagePath)
+            deleteStored(held.voice.id, held.voice.storagePath)
         }
     }
 
@@ -309,7 +309,7 @@ class VoiceUploadCoordinator(
         } finally {
             if (!holds(voiceId) && voiceId != committedVoiceId) {
                 Log.i(TAG, "late upload: deleting orphaned $voiceId")
-                deleteStored(storagePath)
+                deleteStored(voiceId, storagePath)
             }
         }
     }
@@ -386,15 +386,18 @@ class VoiceUploadCoordinator(
      */
     private fun discardPending(voice: AttachedVoice) {
         deleteLocalFile(voice.localFile)
-        if (voice.state != AttachedVoice.UploadState.UPLOADING) deleteStored(voice.storagePath)
+        if (voice.state != AttachedVoice.UploadState.UPLOADING) deleteStored(voice.id, voice.storagePath)
     }
 
-    /** A cleanup delete that runs whatever happens to the screen: it is launched on [cleanupScope], and never throws. */
-    private fun deleteStored(storagePath: String) {
-        cleanupScope.launch {
-            runCatchingCancellable { repo.delete(storagePath) }
-                .onFailure { Log.w(TAG, "voice delete failed: $storagePath", it) }
-        }
+    /**
+     * Lets a pending take's file go, unless a moment uses it, whatever happens to the screen: it is launched on
+     * [cleanupScope], and never throws.
+     */
+    private fun deleteStored(
+        voiceId: String,
+        storagePath: String,
+    ) {
+        cleanupScope.launch { repo.discardUnused(voiceId, storagePath) }
     }
 
     private fun discardRetainedLocalFiles() {

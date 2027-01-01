@@ -134,6 +134,12 @@ fun reportErrorMessage(error: DataError): Int =
                 else -> R.string.report_error_generic
             }
 
-        DataError.NotFound, DataError.Network, DataError.Unauthorized, DataError.Quota, is DataError.Unknown ->
+        DataError.NotFound,
+        DataError.Network,
+        DataError.Unauthorized,
+        DataError.Quota,
+        DataError.Duplicate,
+        is DataError.Unknown,
+        ->
             R.string.report_error_generic
     }

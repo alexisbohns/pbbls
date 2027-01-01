@@ -316,6 +316,17 @@ fun Capture_MomentError() {
     PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", errorRes = R.string.moment_save_error_generic) }
 }
 
+/** A save without an answer (F5): two sentences, so it wraps. */
+@PreviewTest
+@Preview(showBackground = true, heightDp = 720)
+@Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")
+@Preview(name = "dark", showBackground = true, heightDp = 720, uiMode = UI_MODE_NIGHT_YES)
+@PreviewLargeFontTall
+@Composable
+fun CaptureMomentUnchecked() {
+    PebblesTheme { CapturePreview(CaptureStep.MOMENT, name = "Swim at dawn", errorRes = R.string.moment_error_unchecked) }
+}
+
 @PreviewTest
 @Preview(showBackground = true, heightDp = 720)
 @Preview(name = "fr", showBackground = true, heightDp = 720, locale = "fr")

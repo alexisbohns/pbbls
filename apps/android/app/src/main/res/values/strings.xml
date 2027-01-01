@@ -664,6 +664,8 @@
     <string name="pebble_save_error_photo_uploading">Photo is still uploading.</string>
     <string name="pebble_save_error_photo_failed">Photo upload failed. Retry or remove it.</string>
     <string name="moment_save_error_generic">Couldn\'t save. Please try again.</string>
+    <!-- A save of a new moment that got no answer, or whose look-up failed (F5): it may be kept, and a retry never makes a second one. -->
+    <string name="moment_error_unchecked">We couldn\'t check that your moment was kept. Try again: it won\'t be kept twice.</string>
     <string name="moment_error_empty">Add a name, a photo or a voice first.</string>
     <string name="moment_error_media_quota">Photo limit reached on this moment.</string>
     <string name="moment_error_not_found">This moment no longer exists.</string>
