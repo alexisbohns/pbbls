@@ -2,11 +2,13 @@ package app.pbbls.android.features.path.wrap.intro
 
 import android.app.Application
 import android.content.Context
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.core.data.ANIMATION_VIBRATION
 import app.pbbls.android.core.model.wrap.MonthSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +96,14 @@ class IntroVibratorSwitchTest {
         intro.frame(card, month, secondSegment)
 
         assertTrue(played())
+    }
+
+    /** As the stone's birth: an animation plays with Android's touch feedback off. */
+    @Test
+    fun `a card is an animation's vibration, not a tap's`() {
+        intro(IntroHapticTier.COMPOSITION).play(card, month, swells, start)
+        assertEquals(VibrationAttributes.USAGE_MEDIA, ANIMATION_VIBRATION.usage)
+        assertEquals(ANIMATION_VIBRATION, shadowOf(vibrator).vibrationAttributesFromLastVibration)
     }
 
     @Test

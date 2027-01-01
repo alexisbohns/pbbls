@@ -2703,6 +2703,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Supersedes / Superseded-by:** —
 - **Refs:** #1915, `docs/superpowers/plans/2026-12-31-android-moment-to-pebble-flows.md`.
 
+## 2027-01-01 — On Android an animation's vibrations are media, not touch feedback (#1692)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** Testers on a Pixel felt nothing of the stone's birth. Their touch feedback was off, which many choose for the keyboard. On an Android 17 emulator, normal, vibrate and silent modes all let the birth through; touch feedback off blocked it.
+- **Decision:** The stone ceremony and the month intro play their compositions and waveforms as `USAGE_MEDIA` (`ANIMATION_VIBRATION`). Taps keep `performHapticFeedback`, which follows touch feedback.
+- **Why:** An animation is not a tap. Android has a separate media vibration setting, and iOS plays both whatever the keyboard's setting.
+- **Consequences:** Who wants Pebbles quiet turns off Pebbles' own switch, or Android's media vibration. A new animated haptic uses `ANIMATION_VIBRATION`. The intro's last fallback, `performHapticFeedback`, still follows touch feedback.
+- **Supersedes / Superseded-by:** supersedes "Every vibration is `USAGE_TOUCH`" in "On Android the month's intro plays its haptics as a composition, with two fallbacks" (2026-10-26), and the touch feedback consequence of the 2026-10-27 entry.
+- **Refs:** #1692, #1242, `apps/android/app/src/main/kotlin/app/pbbls/android/core/data/AnimationHaptics.kt`.
+
 ## 2027-01-01 — The six firsts invite people to note one negative moment, and keep paying for the set
 
 - **Status:** taken

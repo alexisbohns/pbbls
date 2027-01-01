@@ -2,7 +2,6 @@ package app.pbbls.android.features.path.complete.ceremony
 
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
 import android.os.Vibrator
@@ -14,11 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import app.pbbls.android.core.common.stones.StoneBirthFeel
+import app.pbbls.android.core.data.ANIMATION_VIBRATION
 
 /**
  * The stone ceremony's haptics on this phone (#1692): an act's score as a train of its smallest blows
- * ([StoneCeremonyTicks]), or as one waveform where it lacks them. `USAGE_TOUCH`, as the month intro's, so
- * Android's touch feedback setting governs it. [enabled] is Pebbles' own switch, asked at every score.
+ * ([StoneCeremonyTicks]), or as one waveform where it lacks them. They are an animation's
+ * ([ANIMATION_VIBRATION]), so they play with touch feedback off. [enabled] is Pebbles' own switch, asked at every score.
  */
 class StoneCeremonyVibrator(
     private val vibrator: Vibrator?,
@@ -93,7 +93,7 @@ class StoneCeremonyVibrator(
 
     private fun Vibrator.send(effect: VibrationEffect) {
         try {
-            vibrate(effect, TOUCH)
+            vibrate(effect, ANIMATION_VIBRATION)
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "ceremony haptics refused", e)
         }
@@ -115,7 +115,6 @@ class StoneCeremonyVibrator(
                 CeremonyTick.Kind.SMALL to Composition.PRIMITIVE_TICK,
                 CeremonyTick.Kind.FULL to Composition.PRIMITIVE_CLICK,
             )
-        val TOUCH: VibrationAttributes = VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build()
     }
 }
 
