@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path.wrap.intro
 
-import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -13,13 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import app.pbbls.android.core.data.ANIMATION_VIBRATION
 import java.time.YearMonth
 
 /**
  * The month intro's haptics on this phone (#1242 D18): compositions where the vibrator plays primitives
  * (one per segment of a card, below), else one waveform per card where it controls amplitude, else
- * `performHapticFeedback` fired from the clock's frames. Every vibration is `USAGE_TOUCH`, so Android's
- * touch feedback setting governs it.
+ * `performHapticFeedback` fired from the clock's frames. Compositions and waveforms are an
+ * animation's ([ANIMATION_VIBRATION]), so they play with Android's touch feedback off; the last way follows it.
  * [enabled] is Pebbles' own switch (D23), asked at every vibration: a card's start, a landing tick, and each
  * frame that would fire a later segment or a tick. [forced] is the Lab's override.
  *
@@ -197,7 +197,7 @@ class IntroVibrator(
         val v = vibrator ?: return false
         return try {
             val effect = build() ?: return false
-            v.vibrate(effect, TOUCH)
+            v.vibrate(effect, ANIMATION_VIBRATION)
             true
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "intro haptics refused", e)
@@ -213,7 +213,6 @@ class IntroVibrator(
 
         /** The longest lead a card's vibration waits for its frames. */
         const val MAX_LEAD_MS = 1_000L
-        val TOUCH: VibrationAttributes = VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build()
 
         fun primitiveId(kind: IntroPrimitiveKind): Int =
             when (kind) {
