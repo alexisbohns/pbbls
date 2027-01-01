@@ -93,16 +93,29 @@ struct KeepFlowTests: KeepFixtures {
         #expect(server.shares.count == 1)
     }
 
-    @Test("two presses at once send one save and one share")
+    /// The other presses come from inside the first one's two calls, so they
+    /// always find it running: two tasks started together may run in turn.
+    @Test("presses while the first still runs send one save and one share")
     func twoPresses() async {
-        let server = FakeMomentServer()
-        server.connections = [lea]
-        let flow = server.flow()
-        async let first = flow.keep(payload(), sharing: people(lea))
-        async let second = flow.keep(payload(), sharing: people(lea))
-        let outcomes = await [first, second]
-        #expect(outcomes.compactMap { $0 }.count == 1)
-        #expect(server.saves.count == 1 && server.shares.count == 1)
+        let id = UUID()
+        var saves = 0, shares = 0
+        var others: [KeepOutcome?] = []
+        var pressAgain: () async -> Void = {}
+        let flow = KeepFlow(store: KeepFlow.Store(
+            save: { _ in
+                saves += 1
+                if saves == 1 { await pressAgain() }
+                return id
+            },
+            share: { _, _ in
+                shares += 1
+                if shares == 1 { await pressAgain() }
+            },
+            connections: { [] }))
+        pressAgain = { others.append(await flow.keep(payload(), sharing: people(lea))) }
+        #expect(await flow.keep(payload(), sharing: people(lea)) == .kept(id))
+        #expect(others == [nil, nil])
+        #expect(saves == 1 && shares == 1)
     }
 
     @Test("a save that did not start, because another still runs, is no lost answer")

@@ -52,6 +52,8 @@ struct EditMomentSheet: View {
     /// the voice the moment now holds.
     @State private var didSave = false
     @State private var isSaving = false
+    /// Left for good: nothing on the sheet can be pressed while it goes away.
+    @State private var isLeaving = false
     @State private var saves = EditMomentSaves()
     /// "Discard changes?" is up.
     @State private var asksToLeave = false
@@ -112,7 +114,8 @@ struct EditMomentSheet: View {
         let hasOtherVoice = voices.map { detail.hasAnotherVoice($0.formVoice) } ?? false
         return EditMomentLeaving(
             isSaving: isSaving, isUnsure: saves.isUnsure,
-            hasChanges: draft.differs(from: detail) || hasOtherPhoto || hasOtherVoice || pickGate.isActive)
+            hasChanges: draft.differs(from: detail) || hasOtherPhoto || hasOtherVoice || pickGate.isActive,
+            isLeaving: isLeaving)
     }
 
     /// The question is up again, and waits for its answer.
@@ -126,7 +129,7 @@ struct EditMomentSheet: View {
             draft: $draft,
             hasSnap: hasSnap || snaps?.isProcessingPick == true || pickGate.isActive,
             hasVoice: voices?.formVoice != nil,
-            isSaving: isSaving,
+            isLocked: leaving.isLocked,
             saveError: saves.error,
             photoRow: { photoRow },
             photoSharing: { photoSharing },
@@ -151,7 +154,7 @@ struct EditMomentSheet: View {
                     // Saved already: the question's own answers leave.
                     if !didSave {
                         PebbleToolbarButton("Cancel", action: leave)
-                            .disabled(isSaving)
+                            .disabled(leaving.isLocked)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -161,7 +164,7 @@ struct EditMomentSheet: View {
                         ProgressView()
                     } else {
                         PebbleToolbarButton("Save") { Task { await save() } }
-                            .disabled(!canSave)
+                            .disabled(!canSave || isLeaving)
                     }
                 }
             }
@@ -170,7 +173,7 @@ struct EditMomentSheet: View {
         .holdsSheet(leaving.holdsSheet, onPull: leave)
         .alert("Discard changes?", isPresented: $asksToLeave) {
             Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive) { Task { await cancel() } }
+            Button("Discard", role: .destructive, action: cancel)
         } message: {
             if leaving.savesNothing { Text("Your edits won't be saved.") }
         }
@@ -310,7 +313,7 @@ struct EditMomentSheet: View {
             }
         }
         // The coordinator also refuses changes once the save began.
-        .disabled(isSaving)
+        .disabled(leaving.isLocked)
         .pebblesListRow(position: .only)
     }
 
@@ -329,7 +332,7 @@ struct EditMomentSheet: View {
                 }
             }
         }
-        .disabled(isSaving)
+        .disabled(leaving.isLocked)
         .pebblesListRow(position: .only)
     }
 
@@ -389,30 +392,32 @@ struct EditMomentSheet: View {
         switch leaving.way {
         case .stay: break
         case .ask: asksToLeave = true
-        case .leave: Task { await cancel() }
+        case .leave: cancel()
         }
     }
 
-    private func cancel() async {
-        guard !isSaving else { return }
+    /// Closes at once: the cleanup empties the photo and the voice first, then
+    /// waits for the network, and a Save in that wait would send the moment
+    /// without the photo it holds.
+    private func cancel() {
+        guard !leaving.isLocked else { return }
+        isLeaving = true
         pickGate.clear()
         pendingCrop = nil
-        if let userId = currentUserId, let snaps {
-            // Deletes only a newly picked photo's files; the saved one stays.
-            await snaps.cancelAndCleanup(userId: userId)
-        }
-        // Same for the voice: a newly recorded one loses its files, the saved
-        // note and the notes the form detached stay where they are.
         voicePlayer.stop()
-        if let userId = currentUserId, let voices {
-            await voices.cancelAndCleanup(userId: userId)
+        // Off the sheet's lifetime. Only a newly picked photo's and a newly
+        // recorded voice's files go; the saved ones, and those the form
+        // detached, stay where they are.
+        if let userId = currentUserId {
+            if let snaps { Task { await snaps.cancelAndCleanup(userId: userId) } }
+            if let voices { Task { await voices.cancelAndCleanup(userId: userId) } }
         }
         if saves.isUnsure { onUnsure() }
         dismiss()
     }
 
     private func save() async {
-        guard !isSaving, let snaps, let voices else { return }
+        guard !leaving.isLocked, let snaps, let voices else { return }
         guard let userId = currentUserId else {
             logger.error("save_moment (edit): no current user id")
             saves.hold(MomentWriteError.notAuthenticated.userMessage)
@@ -514,7 +519,7 @@ extension EditMomentSheet {
             } header: {
                 Text("Photo").pebblesSectionHeader()
             }
-            .disabled(isSaving)
+            .disabled(leaving.isLocked)
         }
     }
 
@@ -576,7 +581,7 @@ extension EditMomentSheet {
     /// "Add a voice" and "Record again": the same recorder. The player lets go
     /// of the audio session first.
     fileprivate func openVoiceRecorder() {
-        guard !isSaving else { return }
+        guard !leaving.isLocked else { return }
         voicePlayer.stop()
         showsVoiceRecorder = true
     }
@@ -585,7 +590,7 @@ extension EditMomentSheet {
     /// saved note it replaces for deletion after the save); the sheet no
     /// longer discards it.
     fileprivate func attachVoice(_ recorded: RecordedVoice) {
-        guard !isSaving, let userId = currentUserId, let voices else {
+        guard !leaving.isLocked, let userId = currentUserId, let voices else {
             logger.error("voice recorded without a user, a coordinator or while saving: dropped")
             try? FileManager.default.removeItem(at: recorded.fileURL)
             return
@@ -634,7 +639,7 @@ extension EditMomentSheet {
     /// A saved note is only detached (no network: `remove_voice` takes effect
     /// at save); a pending one loses its files now.
     fileprivate func removeVoice() {
-        guard !isSaving, let userId = currentUserId, let voices else { return }
+        guard !leaving.isLocked, let userId = currentUserId, let voices else { return }
         resetVoicePlayer()
         if case .existing = voices.formVoice {
             voices.detachExisting()
@@ -644,7 +649,7 @@ extension EditMomentSheet {
     }
 
     fileprivate func retryVoice() {
-        guard !isSaving, let userId = currentUserId else { return }
+        guard !leaving.isLocked, let userId = currentUserId else { return }
         voices?.retryCurrent(userId: userId)
     }
 }
@@ -655,7 +660,7 @@ struct EditMomentForm<PhotoRow: View, PhotoSharing: View, VoiceRow: View>: View 
     @Binding var draft: EditMomentDraft
     let hasSnap: Bool
     let hasVoice: Bool
-    let isSaving: Bool
+    let isLocked: Bool
     let saveError: String?
     @ViewBuilder let photoRow: () -> PhotoRow
     /// The photo question's section, when it applies.
@@ -680,7 +685,7 @@ struct EditMomentForm<PhotoRow: View, PhotoSharing: View, VoiceRow: View>: View 
                     .lineLimit(1...5)
                     .pebblesListRow(position: .bottom)
             }
-            .disabled(isSaving)
+            .disabled(isLocked)
 
             Section {
                 photoRow()

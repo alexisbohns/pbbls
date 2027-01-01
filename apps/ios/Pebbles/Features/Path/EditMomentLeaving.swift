@@ -9,11 +9,15 @@ struct EditMomentLeaving: Equatable {
     /// A save was not answered: the moment may hold the edit.
     var isUnsure = false
     var hasChanges = false
+    /// Left for good: the sheet is on its way out, and its new photo and voice with it.
+    var isLeaving = false
 
+    /// Nothing on the sheet can be changed, saved or left again.
+    var isLocked: Bool { isSaving || isLeaving }
     /// The sheet does not follow a pull down.
     var holdsSheet: Bool { way != .leave }
     var way: Way {
-        if isSaving { return .stay }
+        if isLocked { return .stay }
         return hasChanges || isUnsure ? .ask : .leave
     }
     /// Leaving surely saves nothing.
