@@ -2691,3 +2691,14 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Never treat an error without a code as a failure on these paths. Some rare cases stay open and need the server: a request that lands after a later save, a moment changed elsewhere between the read and the write. The web still makes a double from a name alone.
 - **Supersedes / Superseded-by:** none.
 - **Refs:** #1914, #1915, `docs/superpowers/plans/2026-12-31-ios-moment-to-pebble-flows.md` (contract, points 3 to 7).
+
+## 2026-12-31 — On Android, a kept form is noted on the phone before its audience is sent (#1915)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** Keeping a moment takes two calls: `save_moment`, then its audience. Android can kill the app between the two, with an older page saved on disk. The kept moment then came back as a draft, and could be kept twice.
+- **Decision:** Once `save_moment` answers, the draft is erased and the form's id is written to `pebbles_prefs`, on the disk before the audience is sent. Only the last few ids are held, with no words and no names. A restored form whose id is noted opens as finished.
+- **Why:** The saved state alone is written when the system chooses, not when the server answers. iOS holds the same thing in memory, because its pages do not outlive the app.
+- **Consequences:** Every new way to keep a moment on Android goes through the same note. An unanswered save is kept in saved state, not in a file: a crash in the foreground can still lose its trace.
+- **Supersedes / Superseded-by:** —
+- **Refs:** #1915, `docs/superpowers/plans/2026-12-31-android-moment-to-pebble-flows.md`.
