@@ -25,8 +25,19 @@ interface CompleteSnapshotStoring {
 
     fun clear(momentId: String)
 
-    /** Every moment's snapshot, on sign-out. */
+    /** Every moment's snapshot, and what older builds kept of someone's answers, on sign-out. */
     fun clearAll()
+}
+
+/**
+ * The moment has its pebble, so the answers kept here would only come back if it were deleted. The people nobody has added
+ * to the moment stay (#1871).
+ */
+fun CompleteSnapshotStoring.forgetAnswers(
+    momentId: String,
+    ownerId: String,
+) {
+    load(momentId, ownerId)?.let { save(momentId, ownerId, CompleteSnapshot(soulIds = it.soulIds)) }
 }
 
 /** What is persisted: the snapshot and the user who wrote it (GDP-07, as the old composer snapshot). */
@@ -92,7 +103,7 @@ class CompleteSnapshotStore
 
         override fun clearAll() {
             val prefs = prefs()
-            val keys = prefs.all.keys.filter { it.startsWith(PREFIX) }
+            val keys = prefs.all.keys.filter { it.startsWith(PREFIX) || it.startsWith(LEGACY_RECENT_DOMAINS_PREFIX) }
             prefs.edit {
                 keys.forEach { remove(it) }
                 // The retired composer's snapshot must not outlive the sign-out it was scoped to.
@@ -107,6 +118,9 @@ class CompleteSnapshotStore
             private const val PREFS_NAME = "pebbles_prefs"
             private const val PREFIX = "completeSnapshot."
             private const val LEGACY_COMPOSER_SNAPSHOT_KEY = "composerSnapshot"
+
+            /** Per account: which domains someone tagged, kept by the builds before the sentence. */
+            private const val LEGACY_RECENT_DOMAINS_PREFIX = "recentDomains."
 
             fun key(momentId: String): String = PREFIX + momentId.lowercase()
         }

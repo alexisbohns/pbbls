@@ -12,7 +12,6 @@ import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeProfileService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeStonePictureStore
 import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.FakeSupabaseService
@@ -82,7 +81,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -108,7 +106,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -134,7 +131,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -151,39 +147,6 @@ class RootViewModelTest {
         }
 
     @Test
-    fun `signing out forgets which domains were tagged, and keeps the help flag`() =
-        runTest(rule.dispatcher) {
-            val supabase = FakeSupabaseService()
-            val memory = FakeRecordFlowMemory()
-            memory.recordDomains(listOf("d-1"), "u1")
-            memory.markValenceHelpSeen("u1")
-            RootViewModel(
-                supabase,
-                FakeProfileService(),
-                karma(),
-                achievements(),
-                FakeCompleteSnapshotStore(),
-                FakeWrapDiskCache(),
-                FakeStonePictures(),
-                FakeStonePictureStore(),
-                memory,
-                haptics(),
-                PendingShares(),
-                SavedStateHandle(),
-            )
-
-            supabase.emitResolved(session = session(userId = "u1"))
-            advanceUntilIdle()
-            assertEquals(listOf("d-1"), memory.recentDomainIds("u1"))
-
-            supabase.emitResolved(session = null)
-            advanceUntilIdle()
-
-            assertEquals(emptyList<String>(), memory.recentDomainIds("u1"))
-            assertEquals(true, memory.isValenceHelpSeen("u1"))
-        }
-
-    @Test
     fun `signing out drops every completion autosave`() =
         runTest(rule.dispatcher) {
             val supabase = FakeSupabaseService()
@@ -197,7 +160,6 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
-                FakeRecordFlowMemory(),
                 haptics(),
                 PendingShares(),
                 SavedStateHandle(),
@@ -227,7 +189,6 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
-                FakeRecordFlowMemory(),
                 haptics(),
                 PendingShares(),
                 SavedStateHandle(),
@@ -253,7 +214,6 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
-                FakeRecordFlowMemory(),
                 haptics(),
                 PendingShares(),
                 SavedStateHandle(),
@@ -279,7 +239,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -304,7 +263,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     handle,
@@ -323,7 +281,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     handle,
@@ -344,7 +301,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -372,7 +328,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -403,7 +358,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -436,7 +390,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -467,7 +420,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -501,7 +453,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -540,7 +491,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -572,7 +522,6 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
-                    FakeRecordFlowMemory(),
                     haptics(),
                     PendingShares(),
                     SavedStateHandle(),
@@ -600,7 +549,6 @@ class RootViewModelTest {
                 wraps,
                 FakeStonePictures(),
                 FakeStonePictureStore(),
-                FakeRecordFlowMemory(),
                 haptics(),
                 PendingShares(),
                 SavedStateHandle(),
@@ -634,7 +582,6 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 stones,
                 stoneStore,
-                FakeRecordFlowMemory(),
                 haptics(),
                 PendingShares(),
                 SavedStateHandle(),
@@ -670,7 +617,6 @@ class RootViewModelTest {
             FakeWrapDiskCache(),
             stones,
             stoneStore,
-            FakeRecordFlowMemory(),
             haptics(),
             PendingShares(),
             SavedStateHandle(),
@@ -721,7 +667,6 @@ class RootViewModelTest {
             FakeWrapDiskCache(),
             FakeStonePictures(),
             FakeStonePictureStore(),
-            FakeRecordFlowMemory(),
             haptics(),
             shares,
             SavedStateHandle(),

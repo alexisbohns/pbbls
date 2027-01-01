@@ -12,49 +12,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.tooling.preview.Preview
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.designsystem.PebblesTheme
-import app.pbbls.android.core.model.EmotionPalette
-import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphGridItem
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.ui.KarmaEarnedCapsule
 import app.pbbls.android.features.glyph.picker.GlyphPickerGrid
-import app.pbbls.android.features.path.create.CategoryGroup
-import app.pbbls.android.features.path.create.pickers.EmotionPickerBody
 import com.android.tools.screenshot.PreviewTest
 
-/**
- * Previews for the pickers the edit form and the Complete steps still use, kept
- * from the retired create funnel's gallery (#541) under their original names:
- * the picker bodies ([EmotionPickerBody], [GlyphPickerGrid]),
- * and the [KarmaEarnedCapsule] flash — light and
- * dark, driven with fixtures so no services are needed. The valence fan and the
- * edit form itself are previewed in `CompleteFlowScreenshots` and
- * `EditPebbleScreenshots`.
+/*
+ * Previews for the glyph picker (`GlyphPickerGrid`) and the `KarmaEarnedCapsule` flash: light and dark, driven with
+ * fixtures so no services are needed.
  */
-private fun palette(
-    primary: String,
-    secondary: String,
-    light: String,
-    surface: String,
-    dark: String = "#2A2138FF",
-    shaded: String = "#4A3A5CFF",
-): EmotionPalette =
-    requireNotNull(
-        EmotionPalette.fromHex(
-            primaryHex = primary,
-            secondaryHex = secondary,
-            lightHex = light,
-            surfaceHex = surface,
-            darkHex = dark,
-            shadedHex = shaded,
-        ),
-    )
-
-private val joyPalette = palette("#7B5E99FF", "#AE91CCFF", "#F2EFF5FF", "#7B5E991A")
-private val peacePalette = palette("#3E7C8FFF", "#7FB3C4FF", "#EAF3F6FF", "#3E7C8F1A")
-private val pridePalette = palette("#B5703CFF", "#D8A878FF", "#F7EFE6FF", "#B5703C1A")
 
 // In-range (0..200) strokes so each glyph cell carves a distinct mark.
 private val sampleStroke =
@@ -84,61 +53,6 @@ private val glyphs =
         glyphOf("glyph-4", "Peak", listOf(peakStroke)),
     )
 
-private fun emotionRow(
-    id: String,
-    slug: String,
-    name: String,
-    categorySlug: String,
-    categoryName: String,
-    rowPalette: EmotionPalette,
-): EmotionWithPalette =
-    EmotionWithPalette(
-        id = id,
-        slug = slug,
-        name = name,
-        emoji = "🙂",
-        categoryId = "cat-$categorySlug",
-        categorySlug = categorySlug,
-        categoryName = categoryName,
-        palette = rowPalette,
-    )
-
-private val emotionGroups =
-    listOf(
-        CategoryGroup(
-            categorySlug = "joy",
-            categoryName = "Joy",
-            palette = joyPalette,
-            rows =
-                listOf(
-                    emotionRow("e-joy", "joyful", "Joyful", "joy", "Joy", joyPalette),
-                    emotionRow("e-content", "content", "Content", "joy", "Joy", joyPalette),
-                ),
-        ),
-        CategoryGroup(
-            categorySlug = "peace",
-            categoryName = "Peace",
-            palette = peacePalette,
-            rows = listOf(emotionRow("e-calm", "calm", "Calm", "peace", "Peace", peacePalette)),
-        ),
-        CategoryGroup(
-            categorySlug = "pride",
-            categoryName = "Pride",
-            palette = pridePalette,
-            rows = listOf(emotionRow("e-proud", "proud", "Proud", "pride", "Pride", pridePalette)),
-        ),
-    )
-
-@Composable
-private fun EmotionBodyPreview() {
-    EmotionPickerBody(
-        groups = emotionGroups,
-        stagedId = "e-joy",
-        onToggle = {},
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-    )
-}
-
 @Composable
 private fun GlyphBodyPreview() {
     GlyphPickerGrid(
@@ -163,21 +77,6 @@ private fun KarmaCapsulePreview(content: KarmaEarnedContent) {
     ) {
         KarmaEarnedCapsule(hapticsOn = true, content = content, onTap = {})
     }
-}
-
-@PreviewTest
-@Preview(showBackground = true)
-@PreviewLargeFont
-@Composable
-fun EmotionPickerLight() {
-    PebblesTheme { EmotionBodyPreview() }
-}
-
-@PreviewTest
-@Preview(showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun EmotionPickerDark() {
-    PebblesTheme { EmotionBodyPreview() }
 }
 
 @PreviewTest

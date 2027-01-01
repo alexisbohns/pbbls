@@ -139,11 +139,11 @@ class WhoWasThereViewModelTest {
     fun `someone taken off the moment leaves its half-made pebble too`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea", "s-other")))
+            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionIds = listOf("e-1"), soulIds = listOf("s-lea", "s-other")))
             h.open(moment(lea))
             h.viewModel.save(emptyList())
             advanceUntilIdle()
-            assertEquals(CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-other")), h.snapshots.stored["moment-1"]?.second)
+            assertEquals(CompleteSnapshot(emotionIds = listOf("e-1"), soulIds = listOf("s-other")), h.snapshots.stored["moment-1"]?.second)
         }
 
     @Test
@@ -490,7 +490,7 @@ class WhoWasThereViewModelTest {
     fun `someone taken off leaves the half-made pebble even when the answer is lost`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea")))
+            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionIds = listOf("e-1"), soulIds = listOf("s-lea")))
             h.writes.losePeopleAnswer = true
             h.writes.onPeople = { h.reads.failMoment = IOException("offline") }
             h.open(moment(lea))
@@ -508,7 +508,7 @@ class WhoWasThereViewModelTest {
     fun `someone picked, lost, then taken off again leaves the half-made pebble`() =
         runTest {
             val h = Harness(backgroundScope)
-            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionId = "e-1", soulIds = listOf("s-lea", "s-tom")))
+            h.snapshots.save("moment-1", "user-1", CompleteSnapshot(emotionIds = listOf("e-1"), soulIds = listOf("s-lea", "s-tom")))
             h.writes.losePeopleAnswer = true
             h.open(moment())
             h.viewModel.save(listOf("s-lea"))

@@ -51,6 +51,7 @@ import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
+import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeProfileService
@@ -125,6 +126,7 @@ class KeptPageTest {
                 pendingShares = PendingShares(),
                 peopleWrites = PeopleWrites(),
                 pathChanges = PathChanges(),
+                snapshots = FakeCompleteSnapshotStore(),
                 achievements = FakeAchievementsService(),
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(Dispatchers.Main)),

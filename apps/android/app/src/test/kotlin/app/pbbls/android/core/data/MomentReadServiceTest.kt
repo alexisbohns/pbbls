@@ -101,10 +101,25 @@ class MomentReadServiceTest {
             assertNotNull(failure { reads.momentIdOfSnap("abc") })
             assertNotNull(failure { reads.momentIdOfVoice("def") })
             assertNotNull(failure { reads.momentsNamed("Swim", eight) })
+            assertNotFoundOut(failure { reads.loadMoment("m-1") })
             var deleted = false
             assertEquals(Discarded.UNKNOWN, discardUnused(owner = { reads.momentIdOfSnap("abc") }, deleteFiles = { deleted = true }))
             assertFalse(deleted)
             assertTrue("nothing left the phone signed out", supabase.requests.isEmpty())
+        }
+
+    /** The pages, the edit and the making flow read [NoSuchElementException] as "deleted elsewhere": only the user's own token can say it. */
+    private fun assertNotFoundOut(failure: Throwable?) {
+        assertNotNull(failure)
+        assertFalse("$failure", failure is NoSuchElementException)
+    }
+
+    @Test
+    fun `a moment is gone when a signed-in read finds none`() =
+        runTest {
+            supabase.signIn()
+            assertTrue(failure { reads().loadMoment("m-1") } is NoSuchElementException)
+            assertEquals("Bearer token", supabase.requests.single().headers["Authorization"])
         }
 
     /**
@@ -130,6 +145,7 @@ class MomentReadServiceTest {
                 assertNotNull("$status", failure { reads.momentIdOfSnap("abc") })
                 assertNotNull("$status", failure { reads.momentIdOfVoice("def") })
                 assertNotNull("$status", failure { reads.momentsNamed("Swim", eight) })
+                assertNotFoundOut(failure { reads.loadMoment("m-1") })
                 assertTrue(supabase.requests.isEmpty())
 
                 reads.loadMomentsWithSoul("s")

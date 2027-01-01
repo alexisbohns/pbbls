@@ -29,7 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.PathLayout
+import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.stones.LocalStonePictures
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -40,7 +42,7 @@ import javax.inject.Inject
  * The Spine lab (#1122, plan Task 4.5): a debug-only launcher entry showing the
  * lit stones and the fixture week on a device before Part 6 wires the Spine into
  * the Path. No network: the brand scheme following the system's dark mode, ten tabs,
- * pressable stones. Hilt is here for the stones' pictures. The Objects tab is the fixture week dressed for the moment objects; the Held tab is the
+ * pressable stones. Hilt is here for the stones' pictures and the emotions' service. The Objects tab is the fixture week dressed for the moment objects; the Held tab is the
  * opened page for each model, the Fly tab opens them from the week with the load delayed. Edit and Success show the stone
  * of those two pages, Blank the moments that have none.
  */
@@ -49,13 +51,20 @@ class SpineLabActivity : ComponentActivity() {
     @Inject
     lateinit var stones: StonePicturing
 
+    @Inject
+    lateinit var supabase: SupabaseService
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val palettes = labPalettes(supabase)
         setContent {
             PebblesTheme {
                 Surface(color = PebblesTheme.spine.colors.ground, modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalStonePictures provides stones) { SpineLab() }
+                    CompositionLocalProvider(
+                        LocalStonePictures provides stones,
+                        LocalEmotionPaletteService provides palettes,
+                    ) { SpineLab() }
                 }
             }
         }

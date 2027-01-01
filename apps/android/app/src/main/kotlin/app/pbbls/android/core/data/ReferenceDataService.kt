@@ -15,6 +15,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -32,12 +33,30 @@ interface ReferenceDataServicing {
 
     suspend fun load()
 
+    /** Whether [domains] is what the server has now, as [refreshSouls]. */
+    suspend fun refreshDomains(): Boolean
+
     /** Whether [souls] is what the server has now; on a failure it stays the older list. */
     suspend fun refreshSouls(): Boolean
 
-    suspend fun refreshCollections()
+    /** Whether [collections] is what the server has now, as [refreshSouls]. */
+    suspend fun refreshCollections(): Boolean
 
     suspend fun createSoul(name: String): SoulWithGlyph?
+}
+
+/** Restoring a draft waits this long to tell a retired domain from a new one, and then keeps it. */
+private const val DOMAINS_WAIT_MS = 3_000L
+
+/**
+ * The domains a draft's [ids] are held to when it comes back, or null when nothing proves one gone: a list read before a
+ * domain was added lacks it as it lacks a retired one, so it is read again first.
+ */
+suspend fun ReferenceDataServicing.domainsToTrust(ids: List<String>): Set<String>? {
+    if (!hasLoaded) return null
+    val isFresh =
+        domains.map { it.id }.containsAll(ids) || withTimeoutOrNull(DOMAINS_WAIT_MS) { refreshDomains() } == true
+    return if (isFresh) domains.map { it.id }.toSet() else null
 }
 
 /**
@@ -89,6 +108,17 @@ class ReferenceDataService
             }
         }
 
+        override suspend fun refreshDomains(): Boolean =
+            try {
+                domains = fetchDomains()
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "domains refresh failed", e)
+                false
+            }
+
         override suspend fun refreshSouls(): Boolean =
             try {
                 souls = fetchSouls()
@@ -98,13 +128,14 @@ class ReferenceDataService
                 false
             }
 
-        override suspend fun refreshCollections() {
+        override suspend fun refreshCollections(): Boolean =
             try {
                 collections = fetchCollections()
+                true
             } catch (e: Exception) {
                 Log.e(TAG, "collections refresh failed", e)
+                false
             }
-        }
 
         /**
          * Inserts a name-only soul (`souls.glyph_id` has a system-glyph default) and

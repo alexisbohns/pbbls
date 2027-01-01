@@ -2,22 +2,21 @@ package app.pbbls.android.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -29,30 +28,32 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
 import app.pbbls.android.features.path.objects.choosing.PickerTags
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.answerUpToTheDomain
+import app.pbbls.android.testing.cell
+import app.pbbls.android.testing.figure
 import app.pbbls.android.testing.passTheCeremony
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.inject.Inject
 
 /**
  * The Complete flow end to end (#1048, #1515): a bare moment's read page offers
- * "Make it a pebble", the valence, the emotion and the Life page are walked by tapping,
- * `complete_pebble` gets the moment id, the domains in tap order and the people, the success
+ * "Make it a pebble", the four questions of the sentence are answered by tapping,
+ * `complete_pebble` gets the moment id and the answers in tap order, the success
  * screen shows the karma earned, and its exit returns to the read page.
  *
  * It does not assert the read page's refresh on return: under Robolectric the
@@ -66,8 +67,6 @@ class CompleteFlowTest : AppUiTest() {
     @Inject lateinit var writes: FakeMomentWriteService
 
     @Inject lateinit var refs: FakeReferenceDataService
-
-    @Inject lateinit var memory: FakeRecordFlowMemory
 
     @After
     fun clearCannedResponses() {
@@ -85,20 +84,25 @@ class CompleteFlowTest : AppUiTest() {
     }
 
     private fun armFixtures() {
-        // Slugs with no catalog entry, so the tiles read the names below (D9 fallback).
+        // The last emotion and the last domain are not in this build: they have no words here but their names.
         FakeServicesModule.cannedResponses["/v_emotions_with_palette"] =
             """
-            [{"id":"emotion-calm","slug":"test-calm","name":"Calmish","emoji":"🙂","category_id":"cat-1",
+            [{"id":"emotion-happy","slug":"happy","name":"Happy","emoji":"🙂","category_id":"cat-1",
+              "category_slug":"joy","category_name":"Joy","primary_color":"#6B8F71FF",
+              "secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF","surface_color":"#F3F8F4FF",
+              "dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"},
+             {"id":"emotion-calmish","slug":"test-calm","name":"Calmish","emoji":"🙂","category_id":"cat-2",
               "category_slug":"test-cat","category_name":"Testing","primary_color":"#6B8F71FF",
               "secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF","surface_color":"#F3F8F4FF",
               "dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"}]
             """.trimIndent()
         refs.domains =
             listOf(
-                Domain(id = "domain-1", slug = "test-domain", name = "Testworld", label = "Where tests live"),
-                Domain(id = "domain-2", slug = "test-other", name = "Otherland", label = "Where others live"),
-                Domain(id = "domain-3", slug = "test-third", name = "Thirdplace", label = "Where thirds live"),
-                Domain(id = "domain-4", slug = "test-fourth", name = "Fourthspot", label = "Where fourths live"),
+                Domain(id = "domain-1", slug = "work", name = "Work", label = "Where tests live"),
+                Domain(id = "domain-2", slug = "family", name = "Family", label = "Where others live"),
+                Domain(id = "domain-3", slug = "friends", name = "Friends", label = "Where thirds live"),
+                Domain(id = "domain-4", slug = "health", name = "Health", label = "Where fourths live"),
+                Domain(id = "domain-5", slug = "test-domain", name = "Testworld", label = "Where new domains live"),
             )
         refs.souls = listOf(UiFixtures.soul(id = "soul-1", name = "Mo").copy(pebblesCount = 3))
         refs.hasLoaded = true
@@ -128,7 +132,6 @@ class CompleteFlowTest : AppUiTest() {
 
     /** A second tap lands while the flow is still sliding in over [call], which is still there to be hit. */
     private fun twoTapsOpenOneFlow(call: () -> SemanticsNodeInteraction) {
-        memory.markValenceHelpSeen("user-1")
         armFixtures()
         skipOnboarding()
         launch()
@@ -145,13 +148,13 @@ class CompleteFlowTest : AppUiTest() {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
 
-        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.onNodeWithContentDescription(string(R.string.record_back_a11y)).performClick()
         compose.waitForIdle()
-        onText(R.string.record_valence_title).assertDoesNotExist()
+        onText(R.string.sentence_stem_duration).assertDoesNotExist()
 
         call().performScrollTo().performTouchInput { click(center) }
         compose.waitForIdle()
-        onText(R.string.record_valence_title).assertIsDisplayed()
+        onText(R.string.sentence_stem_duration).assertIsDisplayed()
     }
 
     /** The end screen's Continue, then "Its card": the picker's parts sit below a tall card, so scroll to each. */
@@ -171,56 +174,35 @@ class CompleteFlowTest : AppUiTest() {
         tapLooksGood()
     }
 
-    /** Valence, then the emotion, landing on Life. */
-    private fun walkToLife() {
-        compose
-            .onNodeWithContentDescription(
-                "${string(R.string.valence_group_medium_name)}, ${string(R.string.valence_highlight)}",
-            ).performClick()
-        onText(R.string.record_action_continue).performClick()
-        compose.onNodeWithText("Calmish").performClick()
-        onText(R.string.record_life_title).assertIsDisplayed()
+    private val happy get() = string(R.string.emotion_happy_name)
+    private val work get() = string(R.string.domain_work_name)
+
+    /** The first three answers, landing on what it is about. */
+    private fun walkToTheDomains() {
+        compose.answerUpToTheDomain(happy)
+        onText(R.string.sentence_stem_open_domain).assertIsDisplayed()
     }
 
     @Test
-    fun `an account's first pebble opens the valence help once and marks it seen`() {
+    fun `a bare moment becomes a pebble from its read page, in one sentence`() {
         openCompleteFromPath()
-
-        onText(R.string.record_valence_title).assertIsDisplayed()
-        onText(R.string.valence_help_line_1).assertIsDisplayed()
-        assertEquals(true, memory.isValenceHelpSeen("user-1"))
-    }
-
-    @Test
-    fun `a bare moment becomes a pebble from its read page, two domains and a person on one page`() {
-        // The account's first pebble would open the help sheet over the fan; the test above is that case.
-        memory.markValenceHelpSeen("user-1")
-        openCompleteFromPath()
-
-        onText(R.string.record_valence_title).assertIsDisplayed()
-        // The fan arrives empty and Continue waits for a stone (D7): pick one first.
-        compose.onNodeWithText(string(R.string.valence_ghost_prompt).uppercase()).assertIsDisplayed()
-        walkToLife()
-        // Nothing yet: the button waits, and there is no caption.
-        compose.onNodeWithText("Where tests live").assertDoesNotExist()
-        onText(R.string.complete_cta).assertIsNotEnabled()
-
-        compose.onNodeWithText("Otherland").performClick()
-        compose.onNodeWithText("Where others live").assertIsDisplayed()
-        compose.onNodeWithText("Testworld").performClick()
-        compose.onAllNodes(hasText("Mo") and isToggleable()).onFirst().performClick()
-        onText(R.string.complete_cta).assertIsEnabled()
+        walkToTheDomains()
+        onText(R.string.sentence_see_my_pebble).assertIsNotEnabled()
+        compose.cell(string(R.string.domain_family_name)).performClick()
+        compose.cell(work).performClick()
+        onText(R.string.sentence_see_my_pebble).assertIsEnabled()
         makeThePebble()
 
         val sent = writes.completed.single()
         assertEquals("moment-1", sent.momentId)
+        assertEquals(2, sent.intensity)
+        assertEquals(1, sent.positiveness)
+        assertEquals(listOf("emotion-happy"), sent.emotionIds)
         assertEquals(listOf("domain-2", "domain-1"), sent.domainIds)
-        assertEquals(listOf("moment-1" to listOf("soul-1")), writes.people)
-        assertEquals(emptyList<String>(), sent.collectionIds)
+        assertNull("none chosen, none sent", sent.collectionIds)
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
 
-        continueToCard()
-        tapLooksGood()
+        finishKeepingTheCard()
 
         onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
@@ -229,113 +211,153 @@ class CompleteFlowTest : AppUiTest() {
         assertEquals(MomentObjects.TAG.slug, writes.completed.single().skin)
     }
 
+    /** An emotion and a domain added on the server since this build are in the full lists, by name. */
     @Test
-    fun `the chooser opened before the moment has loaded takes nobody off`() {
-        memory.markValenceHelpSeen("user-1")
+    fun anUnknownSlugShowsItsName() {
+        openCompleteFromPath()
+        compose.figure(R.string.sentence_duration_day).performClick()
+        compose.figure(R.string.sentence_polarity_neutral).performClick()
+        compose.cell("Calmish").assertDoesNotExist()
+        onText(R.string.sentence_all_emotion).performClick()
+        compose.onNode(hasText("Testing") and isHeading()).assertExists()
+        compose.cell("Calmish").performScrollTo().performClick()
+        onText(R.string.sentence_validate).performClick()
+        compose.onNode(hasText("Calmish", substring = true) and hasClickAction()).assertIsDisplayed()
+
+        onText(R.string.sentence_all_domain).performClick()
+        onText(R.string.sentence_group_other).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Where new domains live") and isToggleable()).performScrollTo().performClick()
+        onText(R.string.sentence_validate).performClick()
+        onText(R.string.sentence_see_my_pebble).performClick()
+        val sent = writes.completed.single()
+        assertEquals(listOf("emotion-calmish"), sent.emotionIds)
+        assertEquals(listOf("domain-5"), sent.domainIds)
+    }
+
+    @Test
+    fun `a failed write keeps the sentence with its line, and Try again makes the pebble`() {
+        openCompleteFromPath()
+        walkToTheDomains()
+        compose.cell(work).performClick()
+        writes.failOnComplete = java.io.IOException("offline")
+        onText(R.string.sentence_see_my_pebble).performClick()
+
+        onText(R.string.complete_partial_failure).assertIsDisplayed()
+        compose.cell(work).assertIsOn()
+        assertEquals(0, writes.completed.size)
+
+        onText(R.string.action_retry).performClick()
+        compose.passTheCeremony(string(R.string.record_action_continue))
+        assertEquals("moment-1", writes.completed.single().momentId)
+    }
+
+    @Test
+    fun aStartedSentenceSaysSoOnTheMomentPageAndReopensOnItsFirstOpenQuestion() {
+        openCompleteFromPath()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        compose.figure(R.string.sentence_polarity_positive).performClick()
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.waitForIdle()
+
+        // Back on the bare page, which reads again on its next entry: leave it and open it afresh.
+        pressBack()
+        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
+
+        onText(R.string.bare_place_started).performScrollTo().assertIsDisplayed()
+        onText(R.string.complete_cta).assertDoesNotExist()
+        onText(R.string.record_action_continue).performScrollTo().performClick()
+        onText(R.string.sentence_stem_open_emotion).assertIsDisplayed()
+
+        // Another moment has nothing of it.
+        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        compose.waitForIdle()
+        pressBack()
+        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[1].performClick()
+        onText(R.string.bare_place_started).assertDoesNotExist()
+    }
+
+    /** The kept page's door says it too, and the flow opened from it comes back to it. */
+    @Test
+    fun `a sentence begun from the kept page is said on its door`() {
+        captureWalk()
+        onText(R.string.kept_pebble_detail).assertExists()
+        onText(R.string.complete_cta).performClick()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        repeat(2) { pressBack() }
+
+        onText(R.string.kept_more).assertIsDisplayed()
+        onText(R.string.bare_place_started).assertExists()
+        onText(R.string.kept_pebble_detail).assertDoesNotExist()
+    }
+
+    @Test
+    fun `back in the gesture closes the list, goes one question back, then leaves`() {
+        openCompleteFromPath()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        compose.figure(R.string.sentence_polarity_positive).performClick()
+        onText(R.string.sentence_all_emotion).performClick()
+        compose.onNodeWithContentDescription(string(R.string.sentence_search)).performClick()
+        compose.onNode(hasSetTextAction()).assertExists()
+
+        pressBack()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.sentence_search)).assertIsDisplayed()
+        pressBack()
+        onText(R.string.sentence_all_emotion).assertIsDisplayed()
+        pressBack()
+        compose.figure(R.string.sentence_polarity_positive).assertIsSelected()
+        pressBack()
+        compose.figure(R.string.sentence_duration_week).assertIsSelected()
+        pressBack()
+        onText(R.string.sentence_stem_duration).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the app leaving the screen keeps what was answered`() {
+        openCompleteFromPath()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        backgroundAndReturn()
+        restartAfterProcessDeath()
+        signIn()
+        compose.figure(R.string.sentence_polarity_positive).assertIsDisplayed()
+    }
+
+    /** A capture named Walk, on its kept page. */
+    private fun captureWalk() {
         armFixtures()
+        writes.nextMomentId = "moment-9"
+        moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
         skipOnboarding()
         launch()
         signIn()
         openPath()
-        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
-        compose.waitForIdle()
-        val gate = CompletableDeferred<Unit>()
-        moments.momentGate = gate
-        moments.moments =
-            mapOf(
-                "moment-1" to
-                    UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null, souls = listOf(SoulRef("soul-lea", "Léa"))),
-            )
-        refs.souls = refs.souls + UiFixtures.soul(id = "soul-lea", name = "Léa")
-        onText(R.string.complete_cta).performScrollTo().performClick()
-        walkToLife()
-        compose.onNodeWithText("Testworld").performClick()
-        onText(R.string.souls_more).performClick()
-        compose.waitForIdle()
-        gate.complete(Unit)
-        compose.waitForIdle()
-        // The sheet's own Mo is drawn after the strip's.
-        compose.onAllNodes(hasText("Mo") and isToggleable()).onLast().performClick()
-        onText(R.string.souls_done_count, 1).performClick()
-        compose.waitForIdle()
-        makeThePebble()
-
-        assertEquals(listOf("moment-1" to listOf("soul-lea", "soul-1")), writes.people)
-    }
-
-    @Test
-    fun `a fourth domain changes nothing`() {
-        memory.markValenceHelpSeen("user-1")
-        openCompleteFromPath()
-        walkToLife()
-
-        listOf("Testworld", "Otherland", "Thirdplace", "Fourthspot").forEach { compose.onNodeWithText(it).performClick() }
-        onText(R.string.complete_cta).performClick()
-
-        assertEquals(listOf("domain-1", "domain-2", "domain-3"), writes.completed.single().domainIds)
-    }
-
-    @Test
-    fun `a failed write keeps the page with its line, and the button retries`() {
-        memory.markValenceHelpSeen("user-1")
-        openCompleteFromPath()
-        walkToLife()
-        compose.onNodeWithText("Testworld").performClick()
-        writes.failOnComplete = java.io.IOException("offline")
-
-        onText(R.string.complete_cta).performClick()
-
-        onText(R.string.complete_partial_failure).assertIsDisplayed()
-        onText(R.string.record_life_title).assertIsDisplayed()
-        assertEquals(0, writes.completed.size)
-
-        makeThePebble()
-
-        assertEquals("moment-1", writes.completed.single().momentId)
-        compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `the next flow shows what the last one picked as RECENT`() {
-        memory.markValenceHelpSeen("user-1")
-        openCompleteFromPath()
-        onText(R.string.record_valence_title).assertIsDisplayed()
-        walkToLife()
-        onText(R.string.record_life_recent).assertDoesNotExist()
-        compose.onNodeWithText("Otherland").performClick()
-        makeThePebble()
-        assertEquals(listOf("domain-2"), memory.recentDomainIds("user-1"))
-        finishKeepingTheCard()
-
-        // A second flow, from the read page the first one returned to (the fake still serves the moment bare):
-        // Otherland now sits in RECENT and in ALL.
-        onText(R.string.complete_cta).performClick()
-        walkToLife()
-        onText(R.string.record_life_recent).assertIsDisplayed()
-        compose.onAllNodes(hasText("Otherland") and isToggleable()).assertCountEquals(2)
+        compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
+        onText(R.string.capture_just_write).performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
+        onText(R.string.sharing_keep_me).performClick()
     }
 
     // ---- Make it richer: the end screen's rows edit the finished pebble (D12) ----
 
-    private fun completeFromLife() {
-        compose.onNodeWithText("Testworld").performClick()
+    private fun completeFromTheDomains() {
+        compose.cell(work).performClick()
         makeThePebble()
         onText(R.string.record_action_continue).assertIsDisplayed()
     }
 
     /** The last answer is given: the pebble is made, and its stone lands on its day. */
     private fun makeThePebble() {
-        onText(R.string.complete_cta).performClick()
+        onText(R.string.sentence_see_my_pebble).performClick()
         compose.passTheCeremony(string(R.string.record_action_continue))
     }
 
     @Test
     fun `the end screen shows its rows, who can see it is one write of its own, and Continue then Looks good lands on the read page`() {
-        memory.markValenceHelpSeen("user-1")
         refs.collections = listOf(PebbleCollection(id = "c-1", name = "Wins"))
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
         onText(R.string.richer_section).assertIsDisplayed()
@@ -367,10 +389,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `Add to a collection is absent when the account has none`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         onText(R.string.richer_who_can_see).assertIsDisplayed()
         onText(R.string.richer_add_collection).assertDoesNotExist()
@@ -378,10 +399,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `back on the end screen leaves it, and nothing was lost`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         pressBack()
 
@@ -392,10 +412,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `a changed card is saved and lands`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
 
         compose.onNodeWithTag(PickerTags.option(MomentObjects.CLASSIC.slug)).performScrollTo().performClick()
@@ -409,10 +428,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `a failed card save keeps the card with Try again`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
         compose.onNodeWithTag(PickerTags.option(MomentObjects.CLASSIC.slug)).performScrollTo().performClick()
         writes.failOnComplete = java.io.IOException("offline")
@@ -433,10 +451,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `close on the card leaves without landing`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
 
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
@@ -450,7 +467,6 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `Record another from a capture opens a fresh photo step with nothing left over`() {
-        memory.markValenceHelpSeen("user-1")
         armFixtures()
         writes.nextMomentId = "moment-9"
         moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
@@ -463,8 +479,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
         onText(R.string.sharing_keep_me).performClick()
         onText(R.string.complete_cta).performClick()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         onText(R.string.richer_record_another).performClick()
         compose.waitForIdle()
@@ -480,7 +496,6 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `a pebble made from a capture lands on its page on the Path`() {
-        memory.markValenceHelpSeen("user-1")
         armFixtures()
         writes.nextMomentId = "moment-9"
         moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
@@ -493,36 +508,14 @@ class CompleteFlowTest : AppUiTest() {
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
         onText(R.string.sharing_keep_me).performClick()
         onText(R.string.complete_cta).performClick()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         finishKeepingTheCard()
 
         onText(R.string.path_objects_its_card).assertDoesNotExist()
         compose.onNode(hasText(string(R.string.tab_path)) and isSelectable()).assertIsSelected()
         compose.onNodeWithContentDescription(string(R.string.more_actions_a11y)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `a bare moment says You started this once Complete was closed with answers kept`() {
-        memory.markValenceHelpSeen("user-1")
-        openCompleteFromPath()
-        compose
-            .onNodeWithContentDescription(
-                "${string(R.string.valence_group_medium_name)}, ${string(R.string.valence_highlight)}",
-            ).performClick()
-        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
-        compose.waitForIdle()
-
-        // Back on the bare page, which reads again on its next entry: leave it and open it afresh.
-        pressBack()
-        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
-
-        onText(R.string.bare_place_started).performScrollTo().assertIsDisplayed()
-        onText(R.string.complete_cta).assertDoesNotExist()
-        // Continue resumes the kept answers: the valence is answered, so it lands on the emotion.
-        onText(R.string.record_action_continue).performScrollTo().performClick()
-        onText(R.string.record_emotion_title).assertIsDisplayed()
     }
 
     @Test
@@ -584,27 +577,26 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `a flow closed and reopened while it slides away can be closed again`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        onText(R.string.record_valence_title).assertIsDisplayed()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        onText(R.string.sentence_stem_polarity).assertIsDisplayed()
 
-        reopenWhileItSlidesAway(R.string.record_valence_title) {
+        reopenWhileItSlidesAway(R.string.sentence_stem_polarity) {
             compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         }
 
-        onText(R.string.record_valence_title).assertIsDisplayed()
+        onText(R.string.sentence_stem_polarity).assertIsDisplayed()
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         compose.waitForIdle()
-        onText(R.string.record_valence_title).assertDoesNotExist()
-        onText(R.string.complete_cta).performScrollTo().assertIsDisplayed()
+        onText(R.string.sentence_stem_polarity).assertDoesNotExist()
+        onText(R.string.bare_place_started).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `a flow that landed and was reopened while it slides away can be closed again`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
 
         onText(R.string.path_objects_looks_good).performScrollTo()
@@ -620,10 +612,9 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `the card's close waits for its save`() {
-        memory.markValenceHelpSeen("user-1")
         openCompleteFromPath()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
         compose.onNodeWithTag(PickerTags.option(MomentObjects.CLASSIC.slug)).performScrollTo().performClick()
         val gate = CompletableDeferred<Unit>()
@@ -639,7 +630,6 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `the page the fade leaves is out of reach`() {
-        memory.markValenceHelpSeen("user-1")
         armFixtures()
         writes.nextMomentId = "moment-9"
         moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
@@ -652,8 +642,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
         onText(R.string.sharing_keep_me).performClick()
         onText(R.string.complete_cta).performClick()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
 
         compose.mainClock.autoAdvance = false
         onText(R.string.record_action_continue).performClick()
@@ -670,7 +660,6 @@ class CompleteFlowTest : AppUiTest() {
 
     @Test
     fun `close on the card of a capture goes back to the kept page, whose Done ends on the Path`() {
-        memory.markValenceHelpSeen("user-1")
         armFixtures()
         writes.nextMomentId = "moment-9"
         moments.moments = moments.moments + ("moment-9" to UiFixtures.momentDetail(id = "moment-9", name = "Walk", pebble = null))
@@ -683,8 +672,8 @@ class CompleteFlowTest : AppUiTest() {
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
         onText(R.string.sharing_keep_me).performClick()
         onText(R.string.complete_cta).performClick()
-        walkToLife()
-        completeFromLife()
+        walkToTheDomains()
+        completeFromTheDomains()
         continueToCard()
 
         compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()

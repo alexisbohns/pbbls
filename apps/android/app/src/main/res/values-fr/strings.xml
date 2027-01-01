@@ -429,8 +429,6 @@
     <string name="souls_load_error">Impossible de charger les âmes.</string>
     <string name="people_row_a11y">Qui était là : %1$s</string>
     <string name="souls_who_was_there">Qui était là ?</string>
-    <string name="souls_more">Plus</string>
-    <string name="souls_add_people">Ajouter des gens</string>
     <string name="souls_search">Chercher une âme</string>
     <string name="souls_add_named">Ajouter %1$s</string>
     <string name="souls_add_caption">Le dessin peut attendre</string>
@@ -590,15 +588,9 @@
     <!-- Basics. -->
     <string name="create_name_placeholder">Nom</string>
     <string name="create_description_placeholder">Description (facultatif)</string>
-    <!-- Mood section (emotion, domain, valence). -->
+    <!-- Mood and collection (Edit pebble). -->
     <string name="create_mood_header">Humeur</string>
-    <string name="create_emotion_label">Émotion</string>
-    <string name="create_emotion_title">Émotions</string>
-    <string name="create_domain_label">Domaine</string>
     <string name="create_collection_label">Collection</string>
-    <string name="create_valence_label">Valence</string>
-    <string name="create_valence_title">Choisir une valence</string>
-    <string name="create_choose">Choisir…</string>
     <string name="create_none">Aucune</string>
     <!-- Glyph section. -->
     <string name="create_glyph_header">Glyphe</string>
@@ -612,32 +604,10 @@
     <string name="create_soul_name_placeholder">Nom</string>
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Facultatif</string>
-    <!-- Valence polarity + size-group labels (3×3 picker). -->
+    <!-- Polarity labels. -->
     <string name="valence_highlight">Positif</string>
     <string name="valence_neutral">Neutre</string>
     <string name="valence_lowlight">Négatif</string>
-    <string name="valence_group_small_name">Évènement du jour</string>
-    <string name="valence_group_medium_name">Évènement de la semaine</string>
-    <string name="valence_group_large_name">Évènement du mois</string>
-    <string name="valence_group_small_desc">Ce moment a marqué ma journée</string>
-    <string name="valence_group_medium_desc">Ce moment a marqué toute ma semaine</string>
-    <string name="valence_group_large_desc">Ce moment a marqué tout mon mois</string>
-    <string name="valence_headline_neutral">Neutre</string>
-    <string name="valence_span_day">DE MA JOURNÉE</string>
-    <string name="valence_span_week">DE MA SEMAINE</string>
-    <string name="valence_span_month">DE MON MOIS</string>
-    <string name="valence_axis_month">Mois</string>
-    <string name="valence_axis_week">Semaine</string>
-    <string name="valence_axis_day">Jour</string>
-    <string name="valence_ghost_prompt">Glisse ou touche pour choisir</string>
-    <string name="valence_help_link">Comment lire ceci</string>
-    <string name="valence_help_line_1">Deux questions, un galet.</string>
-    <string name="valence_help_line_2">De gauche à droite : négatif, neutre, positif.</string>
-    <string name="valence_help_line_3">De bas en haut : a-t-il rempli ta journée, ta semaine, ton mois ? Plus grand le moment, plus gros le galet.</string>
-    <string name="valence_help_line_4">Pas de mauvais galet. Tu pourras le changer.</string>
-    <string name="valence_help_got_it">Compris</string>
-    <string name="emotion_load_error">Impossible de charger les émotions</string>
-    <string name="complete_after_save">Moment enregistré · 3 questions pour en faire un galet</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections : %1$s</string>
     <string name="bare_place_started">Tu avais commencé</string>
@@ -645,7 +615,11 @@
     <string name="karma_flash_amount">+%1$d karma</string>
     <string name="karma_flash_a11y">%1$d karma gagné, %2$s</string>
     <!-- ==== Edit pebble (sub-project D) ==== -->
-    <string name="edit_pebble_title">Modifier le caillou</string>
+    <string name="edit_pebble_title">Modifier le galet</string>
+    <string name="edit_pebble_discard_title">Abandonner les modifications ?</string>
+    <string name="edit_pebble_discard_text">Tes modifications ne seront pas enregistrées.</string>
+    <string name="edit_pebble_discard">Abandonner</string>
+    <string name="edit_pebble_keep_editing">Continuer</string>
 
     <!-- ==== Photos de pebble (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -667,6 +641,7 @@
     <string name="moment_error_empty">Ajoute d\'abord un nom, une photo ou une voix.</string>
     <string name="moment_error_media_quota">Limite de photos atteinte pour ce moment.</string>
     <string name="moment_error_not_found">Ce moment n\'existe plus.</string>
+    <string name="pebble_error_gone">Ce galet n\'existe plus.</string>
     <string name="pebble_error_needs_emotion">Choisis d\'abord une émotion.</string>
     <string name="pebble_error_needs_valence">Choisis d\'abord ce que ça t\'a fait.</string>
     <string name="pebble_error_needs_domain">Choisis d\'abord un domaine de ta vie.</string>
@@ -686,6 +661,7 @@
     <string name="delete_moment_too">Supprimer aussi le moment</string>
     <string name="delete_moment">Supprimer le moment</string>
     <string name="complete_cta">En faire un galet</string>
+    <string name="complete_page_name">En faire un galet, une question à la fois</string>
     <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
     <string name="kept_leave">Quitter</string>
     <string name="kept_keep_editing">Continuer à modifier</string>
@@ -987,19 +963,12 @@
     <string name="achievement_capsule_a11y_single">Succès débloqué : %1$s</string>
     <string name="achievement_capsule_a11y_karma">Tu as gagné %1$d karma</string>
 
-    <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
+    <!-- Flow step copy (M58): Capture's steps and the end screen (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Commence par une image</string>
-    <string name="record_valence_title">Ça t\'a fait quoi ?</string>
-    <string name="record_emotion_title">Tu as ressenti quoi ?</string>
-    <string name="record_life_title">Quel domaine de ta vie ?</string>
-    <string name="record_life_recent">RÉCENTS</string>
-    <string name="record_life_all">TOUS</string>
-    <string name="complete_partial_failure">Moment enregistré, pas encore de galet · Réessayer</string>
-    <string name="record_success_title">Ton galet</string>
+    <string name="complete_partial_failure">Moment enregistré, pas encore de galet.</string>
     <string name="record_action_skip">Ignorer</string>
     <string name="record_action_continue">Continuer</string>
-    <string name="record_step_a11y">Étape %1$d sur %2$d</string>
     <string name="record_back_a11y">Retour</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
     <string name="record_photo_retry">Réessayer</string>
@@ -1387,4 +1356,94 @@
     <string name="pebble_block_ask_intensity">de quand ?</string>
     <string name="pebble_block_ask_stone">Une pierre</string>
     <string name="pebble_block_announce">Ton galet</string>
+
+    <!-- The sentence that makes a pebble: a stem, then its answer, two strings never joined in code (F27). -->
+    <string name="sentence_stem_duration">Ce moment a marqué</string>
+    <string name="sentence_stem_polarity">de façon</string>
+    <string name="sentence_stem_emotion">J’ai ressenti</string>
+    <string name="sentence_stem_domain">Ça touche</string>
+    <string name="sentence_duration_day">ma journée</string>
+    <string name="sentence_duration_week">ma semaine</string>
+    <string name="sentence_duration_month">mon mois</string>
+    <string name="sentence_polarity_negative">négative</string>
+    <string name="sentence_polarity_neutral">neutre</string>
+    <string name="sentence_polarity_positive">positive</string>
+    <string name="sentence_group_people">Mes proches</string>
+    <string name="sentence_group_me">Moi</string>
+    <string name="sentence_group_days">Mes journées</string>
+    <string name="sentence_group_world">Le monde</string>
+    <string name="sentence_stem_open_emotion">J’ai ressenti…</string>
+    <string name="sentence_stem_open_domain">Ça touche…</string>
+    <string name="sentence_hint_emotion">une, ou deux si tu veux</string>
+    <string name="sentence_hint_domain">jusqu’à trois</string>
+    <string name="sentence_all_emotion">Toutes</string>
+    <string name="sentence_all_domain">Tous</string>
+    <string name="sentence_loading">Chargement…</string>
+    <string name="sentence_validate">Valider</string>
+    <string name="sentence_see_my_pebble">Voir mon galet</string>
+    <string name="sentence_previous">Question précédente</string>
+    <string name="sentence_families">Familles</string>
+    <string name="sentence_group_other">Autres</string>
+    <string name="sentence_search">Chercher une émotion</string>
+    <string name="sentence_search_clear">Effacer la recherche</string>
+    <string name="sentence_search_close">Fermer la recherche</string>
+    <string name="sentence_search_none">Aucune émotion ne correspond.</string>
+    <string name="sentence_emotions_failed">Les émotions n’ont pas pu être chargées.</string>
+    <string name="sentence_domains_failed">Les domaines n’ont pas pu être chargés.</string>
+    <string name="sentence_emotion_joyful">de la joie</string>
+    <string name="sentence_emotion_happy">du bonheur</string>
+    <string name="sentence_emotion_amused">de l’amusement</string>
+    <string name="sentence_emotion_amazed">de l’émerveillement</string>
+    <string name="sentence_emotion_excited">de l’excitation</string>
+    <string name="sentence_emotion_passionate">de la passion</string>
+    <string name="sentence_emotion_proud">de la fierté</string>
+    <string name="sentence_emotion_confident">de la confiance</string>
+    <string name="sentence_emotion_brave">du courage</string>
+    <string name="sentence_emotion_grateful">de la gratitude</string>
+    <string name="sentence_emotion_calm">du calme</string>
+    <string name="sentence_emotion_peaceful">de la sérénité</string>
+    <string name="sentence_emotion_surprised">de la surprise</string>
+    <string name="sentence_emotion_hopeful">de l’espoir</string>
+    <string name="sentence_emotion_relieved">du soulagement</string>
+    <string name="sentence_emotion_satisfied">de la satisfaction</string>
+    <string name="sentence_emotion_content">du contentement</string>
+    <string name="sentence_emotion_worried">de l’inquiétude</string>
+    <string name="sentence_emotion_scared">de la peur</string>
+    <string name="sentence_emotion_stressed">du stress</string>
+    <string name="sentence_emotion_anxious">de l’anxiété</string>
+    <string name="sentence_emotion_overwhelmed">de l’accablement</string>
+    <string name="sentence_emotion_angry">de la colère</string>
+    <string name="sentence_emotion_frustrated">de la frustration</string>
+    <string name="sentence_emotion_annoyed">de l’agacement</string>
+    <string name="sentence_emotion_irritated">de l’irritation</string>
+    <string name="sentence_emotion_jealous">de la jalousie</string>
+    <string name="sentence_emotion_disgusted">du dégoût</string>
+    <string name="sentence_emotion_ashamed">de la honte</string>
+    <string name="sentence_emotion_guilty">de la culpabilité</string>
+    <string name="sentence_emotion_embarrassed">de l’embarras</string>
+    <string name="sentence_emotion_indifferent">de l’indifférence</string>
+    <string name="sentence_emotion_sad">de la tristesse</string>
+    <string name="sentence_emotion_lonely">de la solitude</string>
+    <string name="sentence_emotion_disappointed">de la déception</string>
+    <string name="sentence_emotion_discouraged">du découragement</string>
+    <string name="sentence_emotion_drained">de l’épuisement</string>
+    <string name="sentence_emotion_hopeless">du désespoir</string>
+    <string name="sentence_domain_friends">mes amis</string>
+    <string name="sentence_domain_family">ma famille</string>
+    <string name="sentence_domain_partner">ma moitié</string>
+    <string name="sentence_domain_dating">mes rencontres</string>
+    <string name="sentence_domain_community">ma communauté</string>
+    <string name="sentence_domain_health">ma santé</string>
+    <string name="sentence_domain_selfcare">mon bien-être</string>
+    <string name="sentence_domain_fitness">le sport</string>
+    <string name="sentence_domain_identity">mon identité</string>
+    <string name="sentence_domain_spirituality">ma spiritualité</string>
+    <string name="sentence_domain_work">mon travail</string>
+    <string name="sentence_domain_hobbies">mes passions</string>
+    <string name="sentence_domain_education">mon éducation</string>
+    <string name="sentence_domain_tasks">mes tâches</string>
+    <string name="sentence_domain_money">mes finances</string>
+    <string name="sentence_domain_travel">mes voyages</string>
+    <string name="sentence_domain_weather">la météo</string>
+    <string name="sentence_domain_currentevents">l’actualité</string>
 </resources>

@@ -259,7 +259,7 @@ sealed interface PebblesKey : NavKey {
     }
 }
 
-/** Where a Complete flow came from: says "Moment saved" and how Record another restarts (D1, D12). */
+/** Where a Complete flow came from: says where it lands and how Record another restarts (D12). */
 @Serializable
 enum class CompleteOrigin {
     CARD,
@@ -270,14 +270,6 @@ enum class CompleteOrigin {
     /** Home's pebble task: a moment saved earlier. */
     HOME_TASK,
     ;
-
-    /** The flow began with a save of its own (a capture, a quick moment): the moment exists because of it. */
-    val followsASave: Boolean
-        get() =
-            when (this) {
-                CAPTURE, HOME_NEW_PEBBLE, QUICK_MOMENT -> true
-                CARD, HOME_TASK -> false
-            }
 
     /** Landing opens the moment's page through the Path; the held card's flow pops back to the page it came from. */
     val landsOnPath: Boolean

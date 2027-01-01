@@ -95,7 +95,6 @@ fun EditMomentScreen(
             onAddVoice = viewModel.voiceForm::openRecorder,
             onOpenVoice = viewModel.voiceForm::openListening,
             onPhotoAnswer = viewModel::onPhotoAnswer,
-            hapticsOn = { viewModel.hapticsOn },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -123,7 +122,6 @@ fun EditMomentScreen(
 
 /**
  * Edit moment without its ViewModel: the bar and the three states. [EditMomentScreen] wires it; screenshots drive it.
- * [hapticsOn] is Pebbles' haptics switch (#1242 D23), handed to the form.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -133,7 +131,6 @@ fun EditMomentContent(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
-    hapticsOn: () -> Boolean,
     modifier: Modifier = Modifier,
     onAddPhoto: () -> Unit = {},
     onRetryPhoto: () -> Unit = {},
@@ -173,13 +170,7 @@ fun EditMomentContent(
                     PebbleForm(
                         draft = state.draft,
                         onDraftChange = onDraftChange,
-                        // The pebble fields are hidden here (R5), so their lists stay empty.
-                        domains = emptyList(),
-                        collections = emptyList(),
-                        selectedEmotion = null,
                         saveError = state.saveErrorRes?.let { stringResource(it) },
-                        showMomentFields = true,
-                        showPebbleFields = false,
                         modifier = Modifier.weight(1f),
                         formSnap = state.snap,
                         onAddPhoto = onAddPhoto,
@@ -201,7 +192,6 @@ fun EditMomentContent(
                         offersVoice = state.offersVoice,
                         onAddVoice = onAddVoice,
                         onOpenVoice = onOpenVoice,
-                        hapticsOn = hapticsOn,
                     )
                     if (!state.hasContent) {
                         Text(

@@ -118,7 +118,7 @@ class NavigationTest : AppUiTest() {
         compose.onNodeWithTag(JourneyTags.NEW_PEBBLE).performClick()
 
         onText(R.string.record_photo_title).assertIsDisplayed()
-        onText(R.string.record_valence_title).assertDoesNotExist()
+        onText(R.string.sentence_stem_duration).assertDoesNotExist()
     }
 
     // ---- You ----

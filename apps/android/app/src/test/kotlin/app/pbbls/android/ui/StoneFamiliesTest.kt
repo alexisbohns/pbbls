@@ -1,10 +1,10 @@
 package app.pbbls.android.ui
 
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,12 +18,13 @@ import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.testing.AppUiTest
 import app.pbbls.android.testing.FakeCollectionsService
 import app.pbbls.android.testing.FakeMomentReadService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.FakeSoulsService
 import app.pbbls.android.testing.FakeStonePictures
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.cell
+import app.pbbls.android.testing.figure
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -45,8 +46,6 @@ class StoneFamiliesTest : AppUiTest() {
     @Inject lateinit var collections: FakeCollectionsService
 
     @Inject lateinit var refs: FakeReferenceDataService
-
-    @Inject lateinit var memory: FakeRecordFlowMemory
 
     @Inject lateinit var pathPreferences: PathPreferences
 
@@ -136,8 +135,7 @@ class StoneFamiliesTest : AppUiTest() {
 
     @Test
     fun `the Complete flow's end`() {
-        memory.markValenceHelpSeen("user-1")
-        refs.domains = listOf(Domain(id = "domain-1", slug = "test-domain", name = "Testworld", label = "Where tests live"))
+        refs.domains = listOf(Domain(id = "domain-1", slug = "work", name = "Work", label = "Where tests live"))
         refs.hasLoaded = true
         moments.path = listOf(UiFixtures.pathMoment(name = "Swim", pebble = null, happenedAt = UiFixtures.thisWeek()))
         moments.moments = mapOf("moment-1" to UiFixtures.momentDetail(name = "Swim", pebble = null))
@@ -145,17 +143,19 @@ class StoneFamiliesTest : AppUiTest() {
         await { compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
         onText(R.string.complete_cta).performScrollTo().performClick()
-        val valence = "${string(R.string.valence_group_medium_name)}, ${string(R.string.valence_highlight)}"
-        compose.onNodeWithContentDescription(valence).performClick()
-        onText(R.string.record_action_continue).performClick()
-        await { compose.onAllNodesWithText("fearish").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("fearish").performClick()
-        compose.onNodeWithText("Testworld").performClick()
+        compose.figure(R.string.sentence_duration_week).performClick()
+        compose.figure(R.string.sentence_polarity_negative).performClick()
+        // Known by name alone, so in the full list.
+        await { compose.onAllNodes(hasText(string(R.string.sentence_all_emotion)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onText(R.string.sentence_all_emotion).performClick()
+        listOf("fearish", "joyish").forEach { compose.cell(it).performScrollTo().performClick() }
+        onText(R.string.sentence_validate).performClick()
+        compose.cell(string(R.string.domain_work_name)).performClick()
         assertEquals(emptyList<Any>(), stones.asked)
-        onText(R.string.complete_cta).performClick()
+        onText(R.string.sentence_see_my_pebble).performClick()
         await { stones.asked.isNotEmpty() }
 
-        assertEquals(setOf(listOf("fear")), stones.asked.map { it.inputs.families }.toSet())
+        assertEquals(setOf(listOf("fear", "joy")), stones.asked.map { it.inputs.families }.toSet())
     }
 
     private companion object {

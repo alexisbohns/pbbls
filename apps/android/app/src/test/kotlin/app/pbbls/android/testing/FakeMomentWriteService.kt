@@ -44,8 +44,15 @@ class FakeMomentWriteService : MomentWriteServicing {
     /** Thrown by the next `completePebble` only: the edit form's "moment saved, pebble refused" case. */
     var failOnComplete: Exception? = null
 
+    /** The next `completePebble` lands, and its answer never comes back. */
+    var loseCompleteAnswer = false
+
+    /** Runs as a `completePebble` reaches the server, before it lands or is refused: a test moves its read fake along. */
+    var onComplete: (PebbleCompletePayload) -> Unit = {}
+
     override suspend fun completePebble(payload: PebbleCompletePayload): String {
         gate?.await()
+        onComplete(payload)
         armed.fire()
         failOnComplete?.let {
             failOnComplete = null
@@ -53,6 +60,10 @@ class FakeMomentWriteService : MomentWriteServicing {
         }
         completed += payload
         order += "pebble"
+        if (loseCompleteAnswer) {
+            loseCompleteAnswer = false
+            throw java.io.IOException("the answer was lost")
+        }
         return nextPebbleId
     }
 
@@ -126,8 +137,12 @@ class FakeMomentWriteService : MomentWriteServicing {
         deletedMoments += momentId
     }
 
+    /** Runs as a karma total is read. */
+    var onKarmaTotal: () -> Unit = {}
+
     override suspend fun karmaTotal(pebbleId: String): Int? {
         karmaTotalReads += pebbleId
+        onKarmaTotal()
         return if (completed.isEmpty() && saved.isEmpty() && people.isEmpty()) karmaTotalBefore else karmaTotalAfter
     }
 

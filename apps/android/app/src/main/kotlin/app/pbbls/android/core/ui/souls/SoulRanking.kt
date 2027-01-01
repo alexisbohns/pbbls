@@ -13,15 +13,11 @@ data class SoulSection(
 
 /**
  * Ranking, grouping and folded search over the souls already fetched (souls spec S1, S3). Pure:
- * no back-end, no state. Mirrors the statics of iOS `SoulChooserModel`; the Life screen's strip
- * reads [usual] too, so both show the same people.
+ * no back-end, no state. Mirrors the statics of iOS `SoulChooserModel`.
  */
 object SoulRanking {
     /** Two rows of four. */
     const val USUAL_CAP = 8
-
-    /** How many of [usual] the Life screen's strip shows (record-flow D10). */
-    const val STRIP_CAP = 4
 
     private const val OTHER = "#"
     private val combiningMarks = Regex("\\p{Mn}+")

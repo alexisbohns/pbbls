@@ -41,11 +41,12 @@ import app.pbbls.android.testing.FakeHomeService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathWrapService
-import app.pbbls.android.testing.FakeRecordFlowMemory
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.FakeServicesModule
 import app.pbbls.android.testing.TestGuides
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.answerUpToTheDomain
+import app.pbbls.android.testing.cell
 import app.pbbls.android.testing.passTheCeremony
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -73,8 +74,6 @@ class HomeJourneyTest : AppUiTest() {
     @Inject lateinit var home: FakeHomeService
 
     @Inject lateinit var refs: FakeReferenceDataService
-
-    @Inject lateinit var memory: FakeRecordFlowMemory
 
     private fun onTab(id: Int): SemanticsNodeInteraction = compose.onNode(hasText(string(id)) and isSelectable())
 
@@ -206,7 +205,7 @@ class HomeJourneyTest : AppUiTest() {
 
         // Its pebble's flow opens over the page, and comes back to it.
         onText(R.string.complete_cta).performClick()
-        onText(R.string.record_valence_title).assertIsDisplayed()
+        onText(R.string.sentence_stem_duration).assertIsDisplayed()
         pressBack()
         onText(R.string.kept_done).performClick()
         compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
@@ -216,14 +215,13 @@ class HomeJourneyTest : AppUiTest() {
     fun `Complete a pebble from Home's task lands on the moment's page on the Path`() {
         FakeServicesModule.cannedResponses["/v_emotions_with_palette"] =
             """
-            [{"id":"emotion-calm","slug":"test-calm","name":"Calmish","emoji":"🙂","category_id":"cat-1",
-              "category_slug":"test-cat","category_name":"Testing","primary_color":"#6B8F71FF",
+            [{"id":"emotion-happy","slug":"happy","name":"Happy","emoji":"🙂","category_id":"cat-1",
+              "category_slug":"joy","category_name":"Joy","primary_color":"#6B8F71FF",
               "secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF","surface_color":"#F3F8F4FF",
               "dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"}]
             """.trimIndent()
-        refs.domains = listOf(Domain(id = "domain-1", slug = "test-domain", name = "Testworld", label = "Where tests live"))
+        refs.domains = listOf(Domain(id = "domain-1", slug = "work", name = "Work", label = "Where tests live"))
         refs.hasLoaded = true
-        memory.markValenceHelpSeen("user-1")
         achievements.catalog =
             (ChecklistTask.entries.map { it.slug } + HomeChecklist.BLUE_SLUG).mapIndexed { k, slug ->
                 AchievementRecord(id = "id-$slug", slug = slug, family = "first", sortOrder = k, karmaReward = 0, isActive = true)
@@ -238,15 +236,10 @@ class HomeJourneyTest : AppUiTest() {
         onText(R.string.home_task_pebble_title).performClick()
         onText(R.string.home_task_pebble_cta).performClick()
         compose.waitForIdle()
-        onText(R.string.record_valence_title).assertIsDisplayed()
-        compose
-            .onNodeWithContentDescription(
-                "${string(R.string.valence_group_medium_name)}, ${string(R.string.valence_highlight)}",
-            ).performClick()
-        onText(R.string.record_action_continue).performClick()
-        compose.onNodeWithText("Calmish").performClick()
-        compose.onNodeWithText("Testworld").performClick()
-        onText(R.string.complete_cta).performClick()
+        onText(R.string.sentence_stem_duration).assertIsDisplayed()
+        compose.answerUpToTheDomain(string(R.string.emotion_happy_name))
+        compose.cell(string(R.string.domain_work_name)).performClick()
+        onText(R.string.sentence_see_my_pebble).performClick()
         compose.passTheCeremony(string(R.string.record_action_continue))
         onText(R.string.record_action_continue).performClick()
         onText(R.string.path_objects_looks_good).performScrollTo().performClick()

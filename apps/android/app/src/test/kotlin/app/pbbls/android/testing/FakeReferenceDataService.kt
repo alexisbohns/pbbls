@@ -13,13 +13,13 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * In-memory [ReferenceDataServicing] (#848). See [PebblesTestHarness] for where
  * these live and why.
  *
- * [souls] is Compose state because an open chooser follows it; the other state properties are plain `var`s.
+ * What an open screen follows is Compose state; [collections] is a plain `var`.
  *
  * **It cannot be made to throw, deliberately.** Every method on the real
  * [app.pbbls.android.core.data.ReferenceDataService] swallows its own failure:
  * `load`, `refreshSouls` and `refreshCollections` wrap their whole body in
  * `try`/`catch` + `Log.e` and return normally, and `createSoul` returns null.
- * Reference-data failure is observable ONLY as `refreshSouls` answering false, "the lists stayed empty" or
+ * Reference-data failure is observable ONLY as a refresh answering false, "the lists stayed empty" or
  * "`hasLoaded` stayed false" — never as an exception. A fake that could throw
  * here would let a test assert an error path the screen can never actually
  * reach.
@@ -28,13 +28,16 @@ import app.pbbls.android.core.model.SoulWithGlyph
  * modelled by leaving the lists empty.
  */
 class FakeReferenceDataService(
-    override var domains: List<Domain> = emptyList(),
+    domains: List<Domain> = emptyList(),
     souls: List<SoulWithGlyph> = emptyList(),
     override var collections: List<PebbleCollection> = emptyList(),
-    override var hasLoaded: Boolean = false,
-    override var loadFailed: Boolean = false,
+    hasLoaded: Boolean = false,
+    loadFailed: Boolean = false,
 ) : ReferenceDataServicing {
-    /** Compose state, as the real cache's: the open chooser follows a refresh. */
+    /** Compose state, as the real cache's: an open chooser and the sentence follow a load. */
+    override var domains: List<Domain> by mutableStateOf(domains)
+    override var hasLoaded: Boolean by mutableStateOf(hasLoaded)
+    override var loadFailed: Boolean by mutableStateOf(loadFailed)
     override var souls: List<SoulWithGlyph> by mutableStateOf(souls)
 
     /**
@@ -78,8 +81,17 @@ class FakeReferenceDataService(
     /** Parks the load until completed. */
     var loadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    /** The refresh gets no answer: [souls] stays as it was. */
+    /** A refresh gets no answer: the list stays as it was. */
     var refreshFails = false
+
+    /** What the server holds, when it is not [domains]: a refresh brings it. */
+    var domainsOnRefresh: List<Domain>? = null
+
+    override suspend fun refreshDomains(): Boolean {
+        if (refreshFails) return false
+        domainsOnRefresh?.let { domains = it }
+        return true
+    }
 
     override suspend fun refreshSouls(): Boolean {
         refreshSoulsCount += 1
@@ -88,8 +100,9 @@ class FakeReferenceDataService(
         return true
     }
 
-    override suspend fun refreshCollections() {
+    override suspend fun refreshCollections(): Boolean {
         refreshCollectionsCount += 1
+        return !refreshFails
     }
 
     /**

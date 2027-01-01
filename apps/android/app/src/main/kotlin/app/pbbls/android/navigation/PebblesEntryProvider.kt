@@ -348,7 +348,8 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     }
 
     entry<PebblesKey.EditPebble>(metadata = NavTransitions.forKey(PebblesKey.EditPebble(""))) { key ->
-        EditPebbleScreen(momentId = key.momentId, onDismiss = navigator::goBack, onSaved = navigator::goBack)
+        // Closing is idempotent: two ways out pressed together must not pop what is beneath.
+        EditPebbleScreen(momentId = key.momentId, onLeave = { navigator.closeDetail(key) })
     }
 
     entry<PebblesKey.Capture>(metadata = NavTransitions.forKey(PebblesKey.Capture())) { key -> CaptureEntry(key, navigator) }
@@ -378,7 +379,6 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
         // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
         CompleteFlowScreen(
             momentId = key.momentId,
-            origin = key.origin,
             onDismiss = navigator::goBack,
             onFinished = { if (key.origin.landsOnPath) navigator.landOnMoment(key.momentId) else navigator.goBack() },
             onOpenSupport = { navigator.navigate(PebblesKey.CrisisResources) },

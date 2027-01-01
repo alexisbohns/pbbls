@@ -99,9 +99,10 @@ data class VoiceSavePayload(
 /**
  * `complete_pebble(payload)`: inserts or updates the caller's one pebble on
  * [momentId]. A key left null is omitted from the JSON, and the server keeps
- * what it is not sent; an empty list clears. [from] sends every key so a first
- * completion ends up exactly as answered; [edit] omits a set the user left as
- * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
+ * what it is not sent; an empty list clears. [from] sends the four answers, and
+ * the collection only when one was chosen: an empty list would erase those of a
+ * pebble made meanwhile on another device. [edit] omits every answer the
+ * user left as it was read, and a set emptied by hand is sent empty. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
  * moment is `set_moment_audience`'s (#1849), nor `soul_ids`: who was there is `set_moment_souls`'s (#1871). A stale
  * edit must never share again what was withdrawn on another device, nor bring back someone taken off. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
@@ -110,8 +111,6 @@ data class VoiceSavePayload(
 data class PebbleCompletePayload(
     @SerialName("moment_id")
     val momentId: String,
-    @SerialName("emotion_id")
-    val emotionId: String? = null,
     val intensity: Int? = null,
     val positiveness: Int? = null,
     @SerialName("domain_ids")
@@ -120,46 +119,60 @@ data class PebbleCompletePayload(
     val collectionIds: List<String>? = null,
     /** A card model's slug from `MomentObjects`; absent means keep (iOS `CompletePebblePayload.skin`). */
     val skin: String? = null,
+    /** One or two, the main one first: the whole answer, so a second left out is cleared. */
+    @SerialName("emotion_ids")
+    val emotionIds: List<String>? = null,
 ) {
+    /** [pebble] says what every key sent here says. A key left out is not looked at, nor is the card, which the server may keep. */
+    fun isHeldBy(pebble: MomentPebble): Boolean =
+        (intensity == null || intensity == pebble.intensity) &&
+            (positiveness == null || positiveness == pebble.positiveness) &&
+            (emotionIds == null || emotionIds == listOfNotNull(pebble.emotion, pebble.secondaryEmotion).map { it.id.lowercase() }) &&
+            (domainIds == null || domainIds.toSet() == pebble.domains.map { it.id.lowercase() }.toSet()) &&
+            (collectionIds == null || collectionIds.toSet() == pebble.collections.map { it.id.lowercase() }.toSet())
+
     companion object {
+        /** A first completion, from a complete sentence. Its pending people are not here: they are the moment's. */
+        fun from(
+            momentId: String,
+            sentence: SentenceDraft,
+        ): PebbleCompletePayload {
+            require(sentence.isComplete) { "complete without the four answers" }
+            return PebbleCompletePayload(
+                momentId = momentId.lowercase(),
+                emotionIds = sentence.emotionIds.map { it.lowercase() },
+                intensity = sentence.intensity,
+                positiveness = sentence.positiveness,
+                domainIds = sentence.domainIds.map { it.lowercase() },
+                collectionIds = sentence.collectionId?.let { listOf(it.lowercase()) },
+            )
+        }
+
         /** The picker's second call: `moment_id` and `skin` alone, so nothing else of the pebble is touched. */
         fun skinOnly(
             momentId: String,
             skin: String,
         ): PebbleCompletePayload = PebbleCompletePayload(momentId, skin = skin)
 
-        /** A first completion: every key, so the join tables end up exactly as answered. */
-        fun from(
-            momentId: String,
-            answers: PebbleAnswers,
-        ): PebbleCompletePayload {
-            val valence = requireNotNull(answers.valence) { "complete without a valence" }
-            require(answers.domainIds.isNotEmpty()) { "complete without a domain" }
-            return PebbleCompletePayload(
-                momentId = momentId,
-                emotionId = requireNotNull(answers.emotionId) { "complete without an emotion" },
-                intensity = valence.intensity,
-                positiveness = valence.positiveness,
-                domainIds = answers.domainIds,
-                collectionIds = listOfNotNull(answers.collectionId),
-            )
-        }
-
         /**
-         * Edit pebble (#1099 D8, as iOS): a set left as prefilled is omitted, and absent means keep,
-         * so a pebble with three domains survives an edit of its emotion. Touching the field replaces
-         * the set with the pick. A draft with no prefill (nothing loaded) always sends.
+         * Edit pebble: only the answers that changed, since absent means keep. A fourth old domain survives an edit of the
+         * duration, and so does what another device changed meanwhile. The emotions go whole, and collections all taken off
+         * are an empty list.
+         *
+         * @param possible what the server may hold: the pebble as it was read, and every edit whose answer was lost.
          */
         fun edit(
             momentId: String,
-            draft: PebbleDraft,
+            edited: PebbleEdit,
+            possible: List<PebbleEdit>,
         ): PebbleCompletePayload {
-            val full = from(momentId, draft.answers)
-            val domainsUntouched = draft.prefilled && draft.domainId == draft.prefillDomainId
-            val collectionUntouched = draft.prefilled && draft.collectionId == draft.prefillCollectionId
-            return full.copy(
-                domainIds = if (domainsUntouched) null else full.domainIds,
-                collectionIds = if (collectionUntouched) null else full.collectionIds,
+            val whole = from(momentId, edited.sentence)
+            return whole.copy(
+                intensity = whole.intensity.takeIf { possible.any { it.sentence.intensity != edited.sentence.intensity } },
+                positiveness = whole.positiveness.takeIf { possible.any { it.sentence.positiveness != edited.sentence.positiveness } },
+                emotionIds = whole.emotionIds.takeIf { possible.any { it.sentence.emotionIds != edited.sentence.emotionIds } },
+                domainIds = whole.domainIds.takeIf { possible.any(edited::hasOtherDomains) },
+                collectionIds = edited.collectionIds.map { it.lowercase() }.takeIf { possible.any(edited::hasOtherCollections) },
             )
         }
     }

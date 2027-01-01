@@ -22,13 +22,4 @@ class CompleteOriginTest {
         assertFalse(CompleteOrigin.CARD.landsOnPath)
         assertTrue(CompleteOrigin.entries.filter { it != CompleteOrigin.CARD }.all { it.landsOnPath })
     }
-
-    @Test
-    fun `a flow follows a save when its capture made the moment`() {
-        assertTrue(CompleteOrigin.CAPTURE.followsASave)
-        assertTrue(CompleteOrigin.HOME_NEW_PEBBLE.followsASave)
-        assertTrue(CompleteOrigin.QUICK_MOMENT.followsASave)
-        assertFalse(CompleteOrigin.CARD.followsASave)
-        assertFalse(CompleteOrigin.HOME_TASK.followsASave)
-    }
 }

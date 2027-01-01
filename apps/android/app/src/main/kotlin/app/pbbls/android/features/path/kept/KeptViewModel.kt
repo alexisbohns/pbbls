@@ -10,12 +10,14 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.common.takeSafely
 import app.pbbls.android.core.data.AchievementsServicing
+import app.pbbls.android.core.data.CompleteSnapshotStoring
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.forgetAnswers
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
@@ -99,6 +101,7 @@ class KeptViewModel
         private val pendingShares: PendingShares,
         private val peopleWrites: PeopleWrites,
         private val pathChanges: PathChanges,
+        private val snapshots: CompleteSnapshotStoring,
         private val achievements: AchievementsServicing,
         private val haptics: HapticsPreference,
         val snapAspect: SnapAspectCache,
@@ -127,6 +130,7 @@ class KeptViewModel
         private var loadJob: Job? = null
         private var resumeCount = 0
         private var people = People.KNOWN
+        private var hasStartedPebble = false
 
         /** Moves when the people stop being known: a read begun before says nothing of them. */
         private var peopleTurn = 0
@@ -235,6 +239,9 @@ class KeptViewModel
         fun onResumed() {
             resumeCount += 1
             if (resumeCount == 1 || momentId.isEmpty() || isOver) return
+            // On this phone, so at once: the door just come back from is the one that says it.
+            readStartedPebble()
+            publish()
             if (peopleWrites.takeStalePage(momentId)) reloadPeople() else reload()
             val now = choice.state.value
             if (now.hasNoConnection || now.people == PeoplePhase.FAILED) choice.load(momentId)
@@ -267,9 +274,22 @@ class KeptViewModel
             val before = detail
             detail = if (crossedASave && before != null) fresh.withFieldsOf(before) else fresh
             hasFailed = false
+            if (fresh.pebble != null) {
+                supabase.session
+                    ?.user
+                    ?.id
+                    ?.let { snapshots.forgetAnswers(momentId, it) }
+            }
+            readStartedPebble()
             if (keptAtOnce && !crossedASave) readFields(KeptFields.of(fresh))
             tellChoice()
             settleShare()
+        }
+
+        /** A draft with no answer in it loads as null. */
+        private fun readStartedPebble() {
+            val owner = supabase.session?.user?.id
+            hasStartedPebble = owner != null && snapshots.load(momentId, owner) != null
         }
 
         private fun MomentDetail.withFieldsOf(other: MomentDetail) =
@@ -320,6 +340,7 @@ class KeptViewModel
                 isChecking = checkJob?.isActive == true,
                 isLeaving = leaving?.isActive == true,
                 holds = holds,
+                hasStartedPebble = hasStartedPebble,
             )
 
         // MARK: - The fields

@@ -8,6 +8,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,15 +18,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PebbleCollection
-import app.pbbls.android.core.model.PebbleDraft
+import app.pbbls.android.core.model.PebbleEdit
+import app.pbbls.android.core.model.SentenceQuestion
 import app.pbbls.android.core.ui.stones.familiesOf
+import app.pbbls.android.features.path.EditPebbleActions
 import app.pbbls.android.features.path.EditPebbleContent
 import app.pbbls.android.features.path.EditPebbleUiState
 import app.pbbls.android.features.path.flow.steps.RecordRicherStep
+import app.pbbls.android.features.path.sentence.SentenceModel
 
 /** A small, a medium and a large stone of the fixture week; the large one has two emotions. */
 private val PICKS = listOf("spine-fixture-05", "spine-fixture-02", "spine-fixture-04")
@@ -62,36 +68,66 @@ private object LabReferenceData : ReferenceDataServicing {
 
     override suspend fun refreshSouls() = true
 
-    override suspend fun refreshCollections() = Unit
+    override suspend fun refreshCollections() = true
+
+    override suspend fun refreshDomains() = true
 
     override suspend fun createSoul(name: String) = null
 }
 
-/** Edit pebble over the fixtures: its stone follows the draft. */
+/**
+ * The fixtures' emotions behind the app's own service, which only a server can fill: its private setters are called
+ * instead, on an instance that is not the app's. Nothing is read.
+ */
+internal fun labPalettes(supabase: SupabaseService): EmotionPaletteService =
+    EmotionPaletteService(supabase).also { service ->
+        val type = EmotionPaletteService::class.java
+        type
+            .getDeclaredMethod(
+                "setByEmotionId",
+                Map::class.java,
+            ).apply { isAccessible = true }
+            .invoke(service, SpineFixtureWeek.emotionsById)
+        type.getDeclaredMethod("setHasLoaded", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(service, true)
+    }
+
+/** Edit pebble over the fixtures: its stone follows the sentence. Nothing is saved, and nothing asks. */
 @Composable
 internal fun EditLab(modifier: Modifier = Modifier) =
     Picked(modifier) { detail ->
         val pebble = requireNotNull(detail.pebble)
-        var state by remember(detail) {
-            mutableStateOf(
-                EditPebbleUiState.Content(
-                    draft = PebbleDraft.from(detail),
-                    glyph = pebble.glyph,
-                    pebbleId = pebble.id,
-                    storedSecondEmotionId = pebble.secondaryEmotion?.id,
-                ),
+        val stored = remember(detail) { PebbleEdit.from(pebble) }
+        val model = remember(detail) { SentenceModel(haptic = {}).apply { restore(stored.sentence) } }
+        val sentence by model.state.collectAsState()
+        var openedAt by remember(detail) { mutableStateOf<SentenceQuestion?>(null) }
+        val state =
+            EditPebbleUiState.Content(
+                sentence = sentence,
+                collectionIds = stored.collectionIds,
+                possible = listOf(stored),
+                glyph = pebble.glyph,
+                pebbleId = pebble.id,
+                momentName = detail.name,
+                peopleIds = detail.people.map { it.id },
+                isSentenceOpen = openedAt != null,
+                openedAt = openedAt ?: sentence.question,
             )
-        }
+        val ids = sentence.draft.emotionIds
         CompositionLocalProvider(LocalReferenceDataService provides LabReferenceData) {
             EditPebbleContent(
                 uiState = state,
-                families = familiesOf(state.draft.emotionId, state.secondEmotionId, SpineFixtureWeek.emotionsById),
-                selectedEmotion = state.draft.emotionId?.let(SpineFixtureWeek.emotionsById::get),
-                onDraftChange = { state = state.copy(draft = it) },
-                onCancel = {},
-                onSave = {},
-                onRetry = {},
-                hapticsOn = { true },
+                model = model,
+                families = familiesOf(ids.getOrNull(0), ids.getOrNull(1), SpineFixtureWeek.emotionsById),
+                actions =
+                    EditPebbleActions(
+                        onOpen = {
+                            model.openAt(it)
+                            openedAt = it
+                        },
+                        onBack = { if (!model.back(first = state.openedAt)) openedAt = null },
+                        onClose = { openedAt = null },
+                        onSave = { openedAt = null },
+                    ),
             )
         }
     }

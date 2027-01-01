@@ -2,37 +2,14 @@ package app.pbbls.android.core.model
 
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * Covers the [PebbleDraft.from] edit-prefill factory over a [MomentDetail] —
- * every field maps across, a moment without a pebble keeps only its moment
- * half — and the [PebbleDraft.answers] projection.
- */
+/** The prefill of Edit moment over a [MomentDetail]; the pebble half is [PebbleEditTest]'s. */
 class PebbleDraftTest {
     @Test
-    fun `from a moment populates every field of a fully-populated pebble`() {
-        val source =
-            UiFixtures.momentDetail(
-                description = "Finally.",
-                pebble =
-                    UiFixtures.momentPebble(
-                        valence = Valence.HIGHLIGHT_LARGE,
-                        souls = listOf(SoulRef("soul-1", "Me")),
-                        collections = listOf(PebbleCollection("collection-1", "Wins")),
-                    ),
-            )
-
-        val draft = PebbleDraft.from(source)
-
-        assertEquals("Morning walk", draft.name)
-        assertEquals("Finally.", draft.description)
-        assertEquals(source.happenedAt, draft.happenedAt)
-        assertEquals(UiFixtures.joy.id, draft.emotionId)
-        assertEquals("domain-1", draft.domainId)
-        assertEquals("collection-1", draft.collectionId)
-        assertEquals(Valence.HIGHLIGHT_LARGE, draft.valence)
+    fun `from a moment reads its date, name and description`() {
+        val source = UiFixtures.momentDetail(description = "Finally.")
+        assertEquals(PebbleDraft(source.happenedAt, "Morning walk", "Finally."), PebbleDraft.from(source))
     }
 
     @Test
@@ -41,44 +18,7 @@ class PebbleDraftTest {
     }
 
     @Test
-    fun `from a moment leaves collectionId null when there are no collections`() {
-        assertNull(PebbleDraft.from(UiFixtures.momentDetail()).collectionId)
-    }
-
-    @Test
-    fun `from a moment without a pebble keeps the moment half only`() {
-        val draft = PebbleDraft.from(UiFixtures.momentDetail(pebble = null))
-
-        assertEquals("Morning walk", draft.name)
-        assertNull(draft.emotionId)
-        assertNull(draft.domainId)
-        assertNull(draft.valence)
-        assertNull(draft.collectionId)
-    }
-
-    @Test
     fun `from a photo-only moment reads an empty name`() {
         assertEquals("", PebbleDraft.from(UiFixtures.momentDetail(name = null)).name)
-    }
-
-    @Test
-    fun `from a moment derives valence from positiveness and intensity`() {
-        val source = UiFixtures.momentDetail(pebble = UiFixtures.momentPebble(valence = Valence.LOWLIGHT_MEDIUM))
-        assertEquals(Valence.LOWLIGHT_MEDIUM, PebbleDraft.from(source).valence)
-    }
-
-    @Test
-    fun `answers carries the pebble half`() {
-        val draft =
-            PebbleDraft(
-                valence = Valence.NEUTRAL_SMALL,
-                emotionId = "emotion-1",
-                domainId = "domain-1",
-                collectionId = "collection-1",
-            )
-        assertEquals(
-            PebbleAnswers(Valence.NEUTRAL_SMALL, "emotion-1", listOf("domain-1"), collectionId = "collection-1"),
-            draft.answers,
-        )
     }
 }

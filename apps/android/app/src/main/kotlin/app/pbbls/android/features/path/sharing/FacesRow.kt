@@ -237,7 +237,7 @@ internal fun FaceStack(
 }
 
 @Composable
-private fun FaceMark(
+internal fun FaceMark(
     shape: Shape,
     tone: FaceTone,
     side: Dp,

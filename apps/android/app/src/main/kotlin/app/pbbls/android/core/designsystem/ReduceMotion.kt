@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
  * True when the user turned animations off (Developer options or the
  * accessibility "Remove animations" switch — both set the animator scale to 0).
  * Previews report true so screenshot references capture end states, not frames.
- * Lifted from the two private copies in WelcomeScreen and ValenceFan (#853).
  */
 @Composable
 fun rememberReduceMotion(): Boolean {

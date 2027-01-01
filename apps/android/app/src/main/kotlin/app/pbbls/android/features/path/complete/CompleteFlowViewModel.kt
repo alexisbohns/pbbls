@@ -15,28 +15,25 @@ import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
-import app.pbbls.android.core.data.RecordFlowMemorying
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
+import app.pbbls.android.core.data.domainsToTrust
+import app.pbbls.android.core.data.forgetAnswers
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.KarmaReason
-import app.pbbls.android.core.model.KnownDraftIds
 import app.pbbls.android.core.model.MomentDetail
+import app.pbbls.android.core.model.MomentPebble
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.PebbleCompletePayload
-import app.pbbls.android.core.model.changedPeople
+import app.pbbls.android.core.model.SentenceDraft
 import app.pbbls.android.core.model.mergePeople
-import app.pbbls.android.core.model.settledPeople
-import app.pbbls.android.core.model.touchedPeople
 import app.pbbls.android.core.ui.momentWriteErrorRes
 import app.pbbls.android.core.ui.momentWriteKnownErrorRes
-import app.pbbls.android.features.path.ComposerMedia
 import app.pbbls.android.features.path.PAGE_WARM_WAIT_MS
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.objects.choosing.CardChoiceModel
@@ -45,19 +42,22 @@ import app.pbbls.android.features.path.objects.choosing.CardChoiceState
 import app.pbbls.android.features.path.objects.choosing.settleRatio
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.ObjectSoul
+import app.pbbls.android.features.path.people.DraftPeopleAnswer
+import app.pbbls.android.features.path.people.PeopleWriter
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sentence.SentenceModel
+import app.pbbls.android.features.path.sentence.SentencePhase
+import app.pbbls.android.features.path.sentence.SentenceState
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -67,6 +67,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlin.time.TimeSource
 
 private const val TAG = "complete-flow"
 
@@ -75,9 +76,6 @@ private const val TAG = "complete-flow"
  * one a write of the people is built on: without it nothing can be written.
  */
 private const val MOMENT_READ_TIMEOUT_MS = 3_000L
-
-/** Long enough that tapping through tiles does not thrash SharedPreferences. */
-internal const val AUTOSAVE_DEBOUNCE_MS = 800L
 
 sealed interface CompleteFlowEffect {
     data class Haptic(
@@ -91,7 +89,14 @@ sealed interface CompleteFlowEffect {
 }
 
 data class CompleteFlowUiState(
-    val flow: CompleteFlowState = CompleteFlowState(),
+    val sentence: SentenceState = SentenceState(),
+    /** The pebble, once it exists: its end screen then stands where the questions were. */
+    val completed: CompleteResult? = null,
+    val successPhase: SuccessPhase = SuccessPhase.RICHER,
+    /** Why the last try made no pebble. It stays until one does. */
+    @StringRes val errorRes: Int? = null,
+    /** Who was there, as the server last said; empty until the moment has been read. Whoever an older draft adds is in [sentence]. */
+    val momentPeople: List<String> = emptyList(),
     /** For the end screen. Null until loaded, and on a photo-only moment: [isMomentLoaded] tells which. */
     val momentName: String? = null,
     /** The moment has been read: until then the end screen shows no name at all, never "Untitled" for a beat. */
@@ -114,26 +119,24 @@ data class CompleteFlowUiState(
     val isEditing: Boolean = false,
     /** The last edit failed; the old value stays. Cleared by the next edit. */
     @StringRes val editErrorRes: Int? = null,
-    /**
-     * No completed pebble on the account, read once after the restore (D8). False until that read
-     * settles, and false for good when there is no session, the flag says the sheet was seen, or the
-     * read failed: a quiet branch must never rest on an empty read (`200 []` under RLS).
-     */
-    val isFirstPebble: Boolean = false,
-    /** The valence help sheet is up: opened by itself over a first pebble, or by the callout. */
-    val valenceHelpOpen: Boolean = false,
-    /** The Life screen's RECENT row (D10): the ids this account last picked there, newest first. Read once at start. */
-    val recentDomainIds: List<String> = emptyList(),
     /** "Sa carte": built once the pebble exists, null when no read of the moment succeeded. */
     val card: CardChoiceState? = null,
-)
+) {
+    /** Whom the sentence is about: the moment's people, then those still to be added to them. */
+    val people: List<String> by lazy { mergePeople(momentPeople, sentence.draft.pendingSoulIds) }
+}
 
 /**
- * The Complete flow's orchestration: restore, autosave, `complete_pebble`, and
- * what follows a completion (A-7). Entry-scoped (#852), so it is cleared with
- * its entry. The write and everything after it run in `NonCancellable`:
- * leaving after the request left the device must not skip clearing the
- * autosave, or the next visit would resurrect answers already completed.
+ * The Complete flow's orchestration: the draft, `complete_pebble`, and what
+ * follows a completion (A-7). The questions are [SentenceModel]'s. Entry-scoped
+ * (#852), so it is cleared with its entry. The write and everything after it
+ * run in `NonCancellable`: leaving after the request left the device must not
+ * skip clearing the draft, or the next visit would resurrect answers already
+ * completed.
+ *
+ * Who was there is the moment's, not asked here (#1871). Only an older draft
+ * still holds people: they join the moment's as the flow opens, and again before
+ * the pebble is made if that failed.
  */
 @HiltViewModel
 class CompleteFlowViewModel
@@ -146,14 +149,13 @@ class CompleteFlowViewModel
         private val karma: KarmaNotificationService,
         private val achievements: AchievementsServicing,
         private val supabase: SupabaseServicing,
-        private val media: ComposerMedia,
         private val focusRequests: PathFocusRequests,
         private val haptics: HapticsPreference,
-        private val memory: RecordFlowMemorying,
         private val snapAspect: SnapAspectCache,
         private val palettes: EmotionPaletteService,
         private val peopleWrites: PeopleWrites,
         private val audiences: AudienceKnowledge,
+        time: TimeSource,
     ) : ViewModel() {
         private val effectsOut = UiEffects<CompleteFlowEffect>(viewModelScope)
         val effects: Flow<CompleteFlowEffect> = effectsOut.flow
@@ -161,7 +163,13 @@ class CompleteFlowViewModel
         /** Pebbles' haptics switch (#1242 D23): the screen asks it at each buzz, so Settings applies at once. */
         val hapticsOn: Boolean get() = haptics.isOn
 
-        private val model = CompleteFlowModel(haptic = { effectsOut.emit(CompleteFlowEffect.Haptic(it)) })
+        private val model = SentenceModel(haptic = ::buzz, time = time)
+
+        private val draft: SentenceDraft get() = model.state.value.draft
+        private val completed: CompleteResult? get() = _uiState.value.completed
+        private val isSending: Boolean get() = model.state.value.phase == SentencePhase.SENDING
+
+        private val peopleWriter = PeopleWriter(writes, refs, peopleWrites)
 
         private val _uiState = MutableStateFlow(CompleteFlowUiState())
         val uiState: StateFlow<CompleteFlowUiState> = _uiState.asStateFlow()
@@ -173,9 +181,11 @@ class CompleteFlowViewModel
 
         /** The end screen's re-read. One at a time: an older one must not bring older words back. */
         private var rereading: Job? = null
-        private var draftRestore: Job? = null
 
-        /** The load found a pebble on a moment this flow did not complete: nothing here may write. */
+        /** The older draft's domains are being held to the lists: see [takeOffRetired]. */
+        private var draftCheck: Job? = null
+
+        /** A read found a pebble on a moment this flow did not complete: nothing here may write, nor keep the answers. */
         private var isFinishedElsewhere = false
 
         /**
@@ -185,28 +195,14 @@ class CompleteFlowViewModel
         private var before: MomentDetail? = null
 
         /**
-         * The moment's people as the server last said (#1871); null until a read has answered. The Life step starts from
-         * them, and what it changes is told from them.
+         * What this flow sent and got no answer for. Any of it may have reached the server, so a pebble found afterwards
+         * that holds one of these is its own earlier attempt; another one was made elsewhere. A server verdict that stored
+         * nothing takes its own send out.
          */
-        private var momentPeople: List<String>? = null
+        private var unanswered: List<PebbleCompletePayload> = emptyList()
 
-        /** Whoever a write without an answer added or took off: it may still land, so until one is answered the set is written. */
-        private var unsurePeople: Set<String> = emptySet()
-
-        /**
-         * The same from before this flow opened, on the page. One of them still chosen here was seen here: if that write takes
-         * them off late, they are put back.
-         */
-        private var inheritedPeople: Set<String> = emptySet()
-
-        /** Whoever a draft brought: shown as chosen, so off the choice they are taken off, even if the moment gained them since. */
-        private var draftPeople: Set<String> = emptySet()
-
-        /**
-         * A write of this flow may have reached the server: a pebble found afterwards may be its own earlier
-         * attempt, so it is not "someone else's". Reset by a server verdict that stored nothing.
-         */
-        private var attemptedWrite = false
+        /** The server has the pebble: the draft is gone, and nothing may write it again. */
+        private var isMade = false
 
         /**
          * The proposal computed for the last attempt; null when nothing was read, and also when no card could
@@ -229,58 +225,20 @@ class CompleteFlowViewModel
             get() = supabase.session?.user?.id
 
         init {
-            viewModelScope.launch { model.state.collect { flow -> _uiState.update { it.copy(flow = flow) } } }
-            viewModelScope.launch { media.prewarmValence() }
+            viewModelScope.launch { model.state.collect { sentence -> _uiState.update { it.copy(sentence = sentence) } } }
         }
 
         /** Every tap goes through the machine (M58 D4). */
-        fun machine(): CompleteFlowModel = model
+        fun machine(): SentenceModel = model
 
-        private var prepareStone: suspend (CompleteResult, PebbleAnswers) -> Unit = { _, _ -> }
+        private fun buzz(flavor: TapHaptic) = effectsOut.emit(CompleteFlowEffect.Haptic(flavor))
+
+        private var prepareStone: suspend (CompleteResult, SentenceDraft) -> Unit = { _, _ -> }
 
         /** How the screen has the end screen's stone drawn ahead, on the main thread: only it knows the theme and the emotions. */
-        fun dressStone(prepare: suspend (CompleteResult, PebbleAnswers) -> Unit) {
+        fun dressStone(prepare: suspend (CompleteResult, SentenceDraft) -> Unit) {
             prepareStone = prepare
         }
-
-        fun onAchievementCheck() = achievements.fireCheck()
-
-        /** Someone was created in the Life step's chooser. */
-        fun onSoulCreated(id: String) {
-            val moment = momentId ?: return
-            val owner = userId ?: return
-            // In the draft before Done: the app may die with the chooser open.
-            if (model.isCompleting || model.completed != null) return
-            createdPeople = createdPeople + id
-            if (isRestored) {
-                flushNow()
-            } else {
-                // The draft still being read back stays whole.
-                val draft = snapshots.load(moment, owner) ?: CompleteSnapshot()
-                snapshots.save(moment, owner, draft.copy(soulIds = mergePeople(draft.soulIds, listOf(id))))
-            }
-        }
-
-        /** The Life step's chooser closed, with Done or without: the draft says what was kept, without waiting for the autosave. */
-        fun onChooserClosed() {
-            val refused = createdPeople - model.answers.soulIds.toSet()
-            createdPeople = emptySet()
-            if (model.isCompleting) return
-            if (isRestored) {
-                flushNow()
-                return
-            }
-            val moment = momentId ?: return
-            val owner = userId ?: return
-            val draft = snapshots.load(moment, owner) ?: return
-            if (draft.soulIds.any { it in refused }) snapshots.save(moment, owner, draft.copy(soulIds = draft.soulIds - refused))
-        }
-
-        /** Whoever was created in the open chooser: not in the answers before Done, and kept in the draft until it closes. */
-        private var createdPeople: Set<String> = emptySet()
-
-        /** The draft has been read back; before that, saving would erase it. */
-        private var isRestored = false
 
         /** The new pebble's achievement check waits for its ceremony: nothing may come over a stone being born (#1692). */
         private var isCheckOwed = false
@@ -299,23 +257,20 @@ class CompleteFlowViewModel
             if (momentId == id) return
             momentId = id
             viewModelScope.launch { audiences.named.collect { _uiState.update { it.copy(sharing = audiences.of(id)) } } }
-            userId?.let { owner -> _uiState.update { it.copy(recentDomainIds = memory.recentDomainIds(owner)) } }
             momentLoad =
                 viewModelScope.launch {
                     peopleWrites.awaitIdle(id)
                     runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } }
                         .onSuccess { detail ->
                             // A re-created entry (process death on the end screen, then back from Edit moment) finds a
-                            // pebble this VM never made: a blank valence step over it would let a full payload replace its
-                            // souls and collections with empties. Leave instead; the stack below is the origin.
-                            if (detail.pebble != null && model.completed == null) {
-                                isFinishedElsewhere = true
-                                leave(CompleteFlowEffect.Dismiss)
+                            // pebble this VM never made: blank questions over it would let a full payload replace its
+                            // answers. Leave instead; the stack below is the origin.
+                            if (detail.pebble != null && completed == null) {
+                                finishElsewhere(id)
                                 return@onSuccess
                             }
                             if (detail.pebble == null) {
                                 before = detail
-                                startFromPeople(detail)
                             }
                             _uiState.update {
                                 it.copy(
@@ -324,132 +279,109 @@ class CompleteFlowViewModel
                                     happenedAt = detail.happenedAt,
                                     hasWords = detail.hasWords,
                                     hasVoice = detail.voice != null,
+                                    momentPeople = detail.people.map { person -> person.id },
                                 )
                             }
                         }.onFailure { Log.w(TAG, "moment load failed; the end screen shows no name, week or words row", it) }
                 }
-            val restoring =
-                viewModelScope.launch {
-                    restore(id)
-                    isRestored = true
-                }
-            draftRestore = restoring
+            // Silent (A-5), and at once: an answer given now joins the older ones.
+            val older = userId?.let { snapshots.load(id, it) }
+            if (older != null) model.restore(older.toSentence(knownDomainIds = null))
+            val checking = viewModelScope.launch { if (older != null) takeOffRetired(older) }
+            draftCheck = checking
             viewModelScope.launch {
-                restoring.join()
-                // After the restore, and on its own: a slow read must never hold a draft up.
-                launch { readFirstPebble() }
-                autosave(id)
+                checking.join()
+                addDraftPeople(id)
+            }
+            // Each answer is on the device as soon as it is given.
+            viewModelScope.launch {
+                model.state
+                    .map { it.draft }
+                    .distinctUntilChanged()
+                    .collect { saveDraft() }
             }
         }
 
-        /** The moment's people come first, then whoever a draft restored meanwhile adds: a draft never replaces them. */
-        private fun startFromPeople(detail: MomentDetail) {
-            val people = detail.people.map { it.id }
-            momentPeople = people
-            inheritedPeople = peopleWrites.unsure(detail.id)
-            model.settleSouls(mergePeople(people, model.answers.soulIds))
-        }
-
-        /**
-         * Only for an account that has not seen the help yet, so most users never pay the read. No
-         * session means no read at all: it would answer `[]`, which reads as "nothing completed".
-         */
-        private suspend fun readFirstPebble() {
-            val owner = userId ?: return
-            if (memory.isValenceHelpSeen(owner)) return
-            runCatchingCancellable { reads.loadPath() }
-                .onSuccess { moments ->
-                    val first = moments.none { m -> m.isCompleted }
-                    // A settled read with a completed pebble settles it for good: no more whole-Path reads on every open.
-                    if (!first) memory.markValenceHelpSeen(owner)
-                    _uiState.update { it.copy(isFirstPebble = first) }
-                }.onFailure { Log.w(TAG, "first-pebble read failed; the help stays closed", it) }
-        }
-
-        /**
-         * The valence step calls this when it is on screen and [CompleteFlowUiState.isFirstPebble] is
-         * true, so the sheet opens only on that step, also when the read lands after the step. Marking
-         * seen happens on open: a back-out, or a trip forward and back, never reopens it.
-         */
-        fun showFirstPebbleHelp() {
-            val owner = userId ?: return
-            // An exiting valence composable can still run its effect after a restore jumped ahead: never open over another step, and mark nothing.
-            if (model.step != CompleteStep.VALENCE) return
-            if (!_uiState.value.isFirstPebble || memory.isValenceHelpSeen(owner)) return
-            memory.markValenceHelpSeen(owner)
-            _uiState.update { it.copy(valenceHelpOpen = true) }
-        }
-
-        /** The "How to read this" callout: always opens, marks nothing. */
-        fun openValenceHelp() = _uiState.update { it.copy(valenceHelpOpen = true) }
-
-        fun closeValenceHelp() = _uiState.update { it.copy(valenceHelpOpen = false) }
-
-        /**
-         * Silent restore (A-5). Collections are sanitized only once reference data has loaded: sanitizing against an
-         * empty cache would drop every one of them (#647). People never are, see [KnownDraftIds].
-         */
-        private suspend fun restore(id: String) {
-            val owner = userId ?: return
-            val snapshot = snapshots.load(id, owner) ?: return
+        /** The one thing a draft may hold that nothing could undo: see [domainsToTrust]. It may wait for the lists. */
+        private suspend fun takeOffRetired(older: CompleteSnapshot) {
             if (!refs.hasLoaded) {
-                runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; restoring unsanitized", it) }
+                runCatchingCancellable { refs.load() }.onFailure { Log.w(TAG, "reference data load failed; the draft stays unchecked", it) }
             }
-            val known =
-                if (refs.hasLoaded) {
-                    KnownDraftIds(
-                        domainIds = refs.domains.map { it.id }.toSet(),
-                        collectionIds = refs.collections.map { it.id }.toSet(),
-                    )
-                } else {
-                    null
-                }
-            // Checked after the wait on reference data: a pick made meanwhile must not be overwritten (as iOS).
-            // The moment's own people are not a pick: the load may have put them there first.
-            val restored = snapshot.toAnswers(known)
-            draftPeople = restored.soulIds.toSet()
-            val people = mergePeople(model.answers.soulIds, restored.soulIds)
-            if (model.step != CompleteStep.VALENCE || model.answers.copy(soulIds = emptyList()) != PebbleAnswers()) {
-                // The picks win, and its people still come: they are only ever added. `complete` waits for them.
-                model.settleSouls(people)
-                return
-            }
-            model.resume(restored.copy(soulIds = people))
+            val kept = older.toSentence(refs.domainsToTrust(older.domainIds)).domainIds
+            model.takeOffRetired(restored = older.toSentence(knownDomainIds = null).domainIds, kept = kept)
         }
 
-        private suspend fun autosave(id: String) {
-            model.state
-                .map { it.answers }
-                .distinctUntilChanged()
-                .collectLatest { answers ->
-                    // collectLatest cancels this on the next change: the delay is a debounce, not a queue.
-                    delay(AUTOSAVE_DEBOUNCE_MS)
-                    // Checked after the wait: a completion that landed during it already cleared the entry.
-                    if (model.completed != null || model.isCompleting) return@collectLatest
-                    val owner = userId ?: return@collectLatest
-                    snapshots.save(id, owner, draftOf(answers))
-                }
+        /** A pebble this flow did not make. */
+        private fun isFromElsewhere(pebble: MomentPebble): Boolean = !isMade && unanswered.none { it.made(pebble) }
+
+        private fun finishElsewhere(id: String) {
+            isFinishedElsewhere = true
+            userId?.let { snapshots.forgetAnswers(id, it) }
+            leave(CompleteFlowEffect.Dismiss)
         }
 
         /**
-         * What stays on the device: of the people, only those the moment does not have yet. The rest are the moment's, so a
-         * flow opened and left untouched is no draft, and a draft never brings back someone taken off meanwhile.
+         * An older draft's people join the moment's as the flow opens (#1871). Not cut short by leaving: once sent, they must
+         * leave the draft, or a later visit would add back someone taken off meanwhile.
          */
-        private fun draftOf(answers: PebbleAnswers): CompleteSnapshot =
-            CompleteSnapshot.from(
-                answers.copy(soulIds = mergePeople(answers.soulIds, createdPeople.toList()) - momentPeople.orEmpty().toSet()),
-            )
+        private suspend fun addDraftPeople(id: String) {
+            momentLoad?.join()
+            if (isFinishedElsewhere) return
+            withContext(NonCancellable) {
+                peopleWriter.add(
+                    momentId = id,
+                    pending = { draft.pendingSoulIds },
+                    readPeople = {
+                        val read = readWithin(id, "people", isLimited = false)
+                        if (read?.pebble?.let(::isFromElsewhere) == true) {
+                            finishElsewhere(id)
+                            null
+                        } else {
+                            read?.people?.map { it.id }
+                        }
+                    },
+                    settle = { settleDraftPeople(id, it) },
+                )
+            }
+        }
 
-        private fun flushNow() {
+        /**
+         * Whoever is written, or is gone, leaves the sentence and the draft on the device. That one is edited where it lies:
+         * this flow may be closed by now, and another one may have written its own answers there.
+         */
+        private fun settleDraftPeople(
+            id: String,
+            answer: DraftPeopleAnswer,
+        ) {
+            val left =
+                when (answer) {
+                    is DraftPeopleAnswer.Added -> {
+                        answer.people?.let { people -> _uiState.update { it.copy(momentPeople = people) } }
+                        emptyList()
+                    }
+                    is DraftPeopleAnswer.Kept -> answer.pending
+                }
+            val settled = draft.pendingSoulIds - left.toSet()
+            if (settled.isEmpty()) return
+            model.settlePendingPeople(left)
+            val owner = userId ?: return
+            snapshots.load(id, owner)?.let { snapshots.save(id, owner, it.withoutPeople(settled)) }
+        }
+
+        /** The sentence as it stands, on the device. Nothing once the moment has its pebble. */
+        private fun saveDraft() {
             val id = momentId ?: return
             val owner = userId ?: return
-            if (isRestored && model.completed == null) snapshots.save(id, owner, draftOf(model.answers))
+            if (!isMade && !isFinishedElsewhere) snapshots.save(id, owner, CompleteSnapshot.from(draft))
         }
+
+        /** The app leaves the screen, and may not come back. */
+        fun onStopped() = saveDraft()
 
         /** ✕ never asks (A-4): the answers stay on the device and resume next time. */
         fun onClose() {
-            if (model.isCompleting || isLeaving || isSavingCard()) return
-            flushNow()
+            if (isSending || isLeaving || isSavingCard()) return
+            saveDraft()
             leave(CompleteFlowEffect.Dismiss)
         }
 
@@ -473,7 +405,15 @@ class CompleteFlowViewModel
         fun onDone() {
             if (isLeaving) return
             onCeremonySettled()
-            if (choice != null) model.showCard() else leave(CompleteFlowEffect.Finished)
+            if (choice != null) showCard() else leave(CompleteFlowEffect.Finished)
+        }
+
+        /** Once, forward only, from the end screen of a finished pebble. */
+        private fun showCard() {
+            val now = _uiState.value
+            if (now.completed == null || now.successPhase != SuccessPhase.RICHER) return
+            buzz(TapHaptic.ADVANCE)
+            _uiState.update { it.copy(successPhase = SuccessPhase.CARD) }
         }
 
         fun selectCard(slug: String) {
@@ -532,7 +472,7 @@ class CompleteFlowViewModel
         /** The end screen's collection row (null removes): one `complete_pebble` carrying only that key. */
         fun editCollection(collectionId: String?) {
             val id = momentId ?: return
-            edit(PebbleCompletePayload(id, collectionIds = listOfNotNull(collectionId))) { a -> a.copy(collectionId = collectionId) }
+            edit(PebbleCompletePayload(id, collectionIds = listOfNotNull(collectionId))) { model.settleCollection(collectionId) }
         }
 
         /** The sharing sheet saved: [audiences] says it. A re-read it crossed leaves again, for the words it was to bring. */
@@ -554,20 +494,20 @@ class CompleteFlowViewModel
          */
         private fun edit(
             payload: PebbleCompletePayload,
-            apply: (PebbleAnswers) -> PebbleAnswers,
+            apply: () -> Unit,
         ) {
             if (_uiState.value.isEditing) return
             _uiState.update { it.copy(isEditing = true, editErrorRes = null) }
             viewModelScope.launch {
                 runCatchingCancellable { writes.completePebble(payload) }.fold(
                     onSuccess = {
-                        model.applyEdit(apply)
-                        effectsOut.emit(CompleteFlowEffect.Haptic(TapHaptic.SELECTION))
+                        apply()
+                        buzz(TapHaptic.SELECTION)
                         _uiState.update { it.copy(isEditing = false) }
                     },
                     onFailure = { error ->
                         Log.e(TAG, "end-screen edit failed", error)
-                        effectsOut.emit(CompleteFlowEffect.Haptic(TapHaptic.WARNING))
+                        buzz(TapHaptic.WARNING)
                         _uiState.update { it.copy(isEditing = false, editErrorRes = momentWriteErrorRes(error.toDataError())) }
                     },
                 )
@@ -576,10 +516,9 @@ class CompleteFlowViewModel
 
         fun onSystemBack() {
             when {
-                model.isCompleting || isLeaving || isSavingCard() -> Unit
-                model.step == CompleteStep.SUCCESS -> onExit()
-                model.step.previous != null -> model.back()
-                else -> onClose()
+                isSending || isLeaving || isSavingCard() -> Unit
+                completed != null -> onExit()
+                !model.back() -> onClose()
             }
         }
 
@@ -587,7 +526,7 @@ class CompleteFlowViewModel
          * What stands in for a pre-write read that failed or was slow (3 s): the start read, but only before this
          * flow's first write. After one, a pebble of ours may exist, so the start read is stale and nothing is proposed.
          */
-        private fun startRead(): MomentDetail? = before.takeUnless { attemptedWrite }
+        private fun startRead(): MomentDetail? = before.takeIf { unanswered.isEmpty() }
 
         /**
          * One read of the moment, null when it failed or, when [isLimited], took more than 3 s: a slow network must hold nothing up.
@@ -622,19 +561,19 @@ class CompleteFlowViewModel
         ): MomentObjectSnapshot {
             val base = MomentObjectSnapshot.from(detail, ratio)
             if (detail.pebble != null || result == null) return base
-            val answers = model.answers
-            val valence = answers.valence
+            val valence = draft.valence
             val soulsById = refs.souls.associateBy { it.id }
             val names = detail.people.associate { it.id to it.name }
-            val emotion = answers.emotionId?.let { palettes.byEmotionId[it] }
+            val emotions = draft.emotionIds.mapNotNull { palettes.byEmotionId[it] }.map { EmotionRef(it.id, it.slug, it.name) }
             return base.copy(
                 pebbleId = result.pebbleId,
                 intensity = valence?.intensity ?: base.intensity,
                 positiveness = valence?.positiveness ?: base.positiveness,
-                emotion = emotion?.let { EmotionRef(it.id, it.slug, it.name) },
+                emotion = emotions.firstOrNull(),
+                secondaryEmotion = emotions.getOrNull(1),
                 glyph = result.glyph,
                 souls =
-                    answers.soulIds.mapNotNull { id ->
+                    _uiState.value.people.mapNotNull { id ->
                         (soulsById[id]?.name ?: names[id])?.let { ObjectSoul(id, it) }
                     },
             )
@@ -645,7 +584,7 @@ class CompleteFlowViewModel
             val card = choice ?: return
             val prefix = detail.sortedSnaps.firstOrNull()?.storagePath
             val ratio = prefix?.let(snapAspect::cached)
-            val snapshot = cardSnapshot(detail, ratio, model.completed)
+            val snapshot = cardSnapshot(detail, ratio, completed)
             // What the server holds moves a selection the person has not touched; a bare moment says nothing about it.
             if (detail.pebble != null) card.replaceSnapshot(snapshot, detail.pebble.skin) else card.replaceSnapshot(snapshot)
             if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
@@ -696,175 +635,146 @@ class CompleteFlowViewModel
             if (prefix != null && ratio == null) viewModelScope.launch { card.settleRatio(snapAspect) }
         }
 
-        /** Whether the people have to be written, or may have to: that write is built on a fresh read. */
-        private fun needsFreshPeople(id: String): Boolean =
-            peopleWrites.unsure(id).isNotEmpty() || model.answers.soulIds.toSet() != momentPeople.orEmpty().toSet()
-
-        /**
-         * Writes the people the Life step holds, when they are not the moment's already; false when that failed, and then
-         * nothing may be completed. The pebble itself never carries them. [fresh] is the moment's people read just now, null
-         * when that failed: a changed set is then not written, since `set_moment_souls` would erase whoever was noted since.
-         */
-        private suspend fun writePeople(
-            id: String,
-            fresh: List<String>?,
-        ): Boolean {
-            val chosen = model.answers.soulIds
-            if (fresh == null) {
-                if (!needsFreshPeople(id)) return true
-                Log.w(TAG, "the moment's people could not be read; nothing is written")
-                model.fail(R.string.complete_partial_failure)
-                flushNow()
-                return false
-            }
-            val start = settledPeople(momentPeople.orEmpty(), unsurePeople, fresh).filter { it !in inheritedPeople || it in fresh }
-            momentPeople = start
-            val refused = draftPeople - chosen.toSet()
-            val people = changedPeople(start, chosen, fresh - refused)
-            if (peopleWrites.unsure(id).isNotEmpty() || people.toSet() != fresh.toSet()) {
-                runCatchingCancellable { writes.setMomentSouls(id, people) }.onFailure {
-                    onPeopleFailed(id, touchedPeople(start, chosen) + refused, it)
-                    return false
-                }
-            }
-            unsurePeople = emptySet()
-            inheritedPeople = emptySet()
-            draftPeople = emptySet()
-            peopleWrites.answered(id)
-            momentPeople = people
-            model.settleSouls(people)
-            // They are the moment's now: a draft that still held them would add them again after they are taken off.
-            flushNow()
-            return true
+        /** The server refused the draft's collection. Off a fresh list it is gone, and without it the next try passes. */
+        private suspend fun dropCollectionIfGone() {
+            if (!refs.refreshCollections()) return
+            val known = refs.collections.map { it.id }
+            if (draft.collectionId !in known) model.settleCollection(null)
         }
 
-        private suspend fun onPeopleFailed(
-            id: String,
-            touched: Set<String>,
-            failure: Throwable,
+        /** No pebble: the sentence stays, whole, with the reason and the same button to try again. */
+        private fun fail(
+            @StringRes messageRes: Int,
         ) {
-            Log.e(TAG, "set_moment_souls failed", failure)
-            val error = failure.toDataError()
-            if (!error.storedNothing()) {
-                unsurePeople = unsurePeople + touched
-                peopleWrites.lost(id, touched)
-                peopleWrites.pageIsStale(id)
-            }
-            // The server refused the whole set over someone who no longer exists: without them, the next try passes.
-            if (error == DataError.Conflict("soul_not_owned") && refs.refreshSouls()) {
-                // The moment's own people stay: a list without them proves nothing.
-                val known = refs.souls.map { it.id }.toSet() + momentPeople.orEmpty()
-                model.settleSouls(model.answers.soulIds.filter { it in known })
-            }
-            model.fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
-            flushNow()
+            _uiState.update { it.copy(errorRes = messageRes) }
+            model.sendingFailed()
+            saveDraft()
         }
 
+        /** "See my pebble". */
         fun complete() {
             val id = momentId ?: return
+            if (!draft.isComplete || isSending) return
             if (userId == null) {
                 Log.e(TAG, "complete: no current user")
-                model.fail(R.string.record_signed_out_error)
+                buzz(TapHaptic.WARNING)
+                _uiState.update { it.copy(errorRes = R.string.record_signed_out_error) }
                 return
             }
-            val answers = model.answers
-            if (!answers.isComplete || model.isCompleting) return
-            model.beginComplete()
+            if (!model.beginSending()) return
+            saveDraft()
             viewModelScope.launch {
-                withContext(NonCancellable) {
-                    // Never before the load has answered; a failed load answers too, and must not block making a pebble.
-                    momentLoad?.join()
-                    // Nor before the draft is back: its people are to be written, and the pebble clears it.
-                    draftRestore?.join()
-                    if (isFinishedElsewhere) {
-                        model.cancelComplete()
-                        return@withContext
-                    }
-                    // The flow was cleared during that wait: the draft stays for next time, whole. A restore that ran to its
-                    // end has set this, whatever it found.
-                    if (!isRestored) {
-                        Log.w(TAG, "cleared before the draft was back; no pebble is made")
-                        model.cancelComplete()
-                        return@withContext
-                    }
-                    // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
-                    // own) must never be overwritten by this flow's answers and proposal.
-                    // One write of the moment's people at a time on this phone: the read it is built on comes after the last one.
-                    val read =
-                        peopleWrites.lockOf(id).withLock {
-                            val fresh = readWithin(id, "pre-write", isLimited = !needsFreshPeople(id))
-                            val read = fresh ?: startRead()
-                            // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
-                            if (read?.pebble != null && !attemptedWrite) {
-                                isFinishedElsewhere = true
-                                model.cancelComplete()
-                                leave(CompleteFlowEffect.Dismiss)
-                                return@withContext
-                            }
-                            lastPreWriteRead = read ?: lastPreWriteRead
-                            // Before the pebble: were it made first, a failure here would leave it without its people.
-                            if (!writePeople(id, fresh?.people?.map { it.id })) return@withContext
-                            read
-                        }
-                    val existing = CompleteSkin.existing(read)
-                    // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
-                    val proposal = read?.let { CompleteSkin.proposalFor(it, answers.domainIds, refs.domains) }
-                    val skin = proposal?.let { CompleteSkin.firstCall(it, existing) }
-                    sentProposal = proposal
-                    sentExisting = existing
-                    val attemptedBefore = attemptedWrite
-                    attemptedWrite = true
-                    runCatchingCancellable { writes.completePebble(PebbleCompletePayload.from(id, answers).copy(skin = skin)) }
-                        .fold(
-                            onSuccess = { pebbleId ->
-                                snapshots.clear(id)
-                                // Path shows the moment's week when it is next on screen (R14).
-                                focusRequests.request(id)
-                                val (delta, glyph, after) =
-                                    coroutineScope {
-                                        val delta = async { writes.karmaDelta(pebbleId, KarmaReason.PEBBLE_CREATED) }
-                                        val glyph =
-                                            async {
-                                                runCatchingCancellable { reads.resolveGlyph(pebbleId) }
-                                                    .onFailure { Log.w(TAG, "glyph resolve failed", it) }
-                                                    .getOrNull()
-                                            }
-                                        // The card draws what the server now holds; a slow or failed read falls back below.
-                                        val after = async { readWithin(id, "post-write") }
-                                        Triple(delta.await(), glyph.await(), after.await())
-                                    }
-                                val result = CompleteResult(pebbleId, delta, glyph)
-                                openCard(id, after, result, attemptedBefore)
-                                // The success screen shows the amount, so no capsule (M58 D10).
-                                // A high-distress pebble gets no client celebration; the server still grants the karma.
-                                val quiet = answers.valence?.quietSuccess == true
-                                if (!quiet) {
-                                    karma.notifyEarned(delta ?: 0, KarmaReason.PEBBLE_CREATED, presentsCapsule = false)
-                                    isCheckOwed = true
-                                }
-                                // A recents write must never stand between a made pebble and its end screen.
-                                userId?.let { owner ->
-                                    runCatchingCancellable { memory.recordDomains(answers.domainIds, owner) }
-                                        .onFailure { Log.w(TAG, "recording recent domains failed", it) }
-                                }
-                                // The pebble is made: whatever becomes of its picture, its end screen shows.
-                                runCatchingCancellable { withTimeoutOrNull(PAGE_WARM_WAIT_MS) { prepareStone(result, answers) } }
-                                    .onFailure { Log.w(TAG, "the stone was not made ahead", it) }
-                                model.succeed(result)
-                            },
-                            onFailure = {
-                                Log.e(TAG, "complete_pebble failed", it)
-                                // A verdict that stored nothing says nothing about an earlier write that lost its answer:
-                                // back to what was true before this attempt. A lost answer is unknown.
-                                if (it.toDataError().storedNothing()) attemptedWrite = attemptedBefore
-                                // The moment is already saved: a failure without copy of its own says only that (D6).
-                                model.fail(momentWriteKnownErrorRes(it.toDataError()) ?: R.string.complete_partial_failure)
-                                // The debounce skipped saves while completing; keep the last
-                                // answers on the device in case the app dies on this error.
-                                flushNow()
-                            },
-                        )
-                }
+                withContext(NonCancellable) { makePebble(id) }
             }
         }
+
+        private suspend fun makePebble(id: String) {
+            // Never before the load has answered; a failed load answers too, and must not block making a pebble.
+            momentLoad?.join()
+            // Nor before the draft is checked, or a retired domain would have the pebble refused.
+            draftCheck?.join()
+            if (isFinishedElsewhere) {
+                model.cancelSending()
+                return
+            }
+            // The flow was cleared during that wait: the draft stays for next time, whole. Or its only domain was retired.
+            if (draftCheck?.isCancelled == true || !draft.isComplete) {
+                Log.w(TAG, "the draft is unchecked or no longer complete; no pebble is made")
+                model.cancelSending()
+                return
+            }
+            // Read before every write, as iOS: a pebble made elsewhere since `start` (with a card of its
+            // own) must never be overwritten by this flow's answers and proposal.
+            // One write of the moment's people at a time on this phone: the read it is built on comes after the last one.
+            val read =
+                peopleWrites.lockOf(id).withLock {
+                    val held = draft.pendingSoulIds
+                    val fresh = readWithin(id, "pre-write", isLimited = held.isEmpty())
+                    val read = fresh ?: startRead()
+                    // A pebble this flow did not make is never overwritten, as `start` decides for its own read.
+                    val found = read?.pebble
+                    if (found != null && isFromElsewhere(found)) {
+                        model.cancelSending()
+                        finishElsewhere(id)
+                        return
+                    }
+                    lastPreWriteRead = read ?: lastPreWriteRead
+                    // Before the pebble: were it made first, a failure here would leave it without its people.
+                    val people = peopleWriter.addHeld(id, held, fresh?.people?.map { it.id })
+                    settleDraftPeople(id, people)
+                    if (people is DraftPeopleAnswer.Kept) {
+                        fail(people.error?.let(::momentWriteKnownErrorRes) ?: R.string.complete_partial_failure)
+                        return
+                    }
+                    read
+                }
+            val sentence = draft
+            val existing = CompleteSkin.existing(read)
+            // Nothing read, nothing proposed: the key is left out and the server keeps what it holds.
+            val proposal = read?.let { CompleteSkin.proposalFor(it, sentence.domainIds, refs.domains) }
+            sentProposal = proposal
+            sentExisting = existing
+            val before = unanswered
+            val payload =
+                PebbleCompletePayload.from(id, sentence).copy(skin = proposal?.let { CompleteSkin.firstCall(it, existing) })
+            unanswered = before + payload
+            runCatchingCancellable { writes.completePebble(payload) }
+                .onSuccess { onMade(id, it, sentence, attemptedBefore = before.isNotEmpty()) }
+                .onFailure {
+                    Log.e(TAG, "complete_pebble failed", it)
+                    val error = it.toDataError()
+                    // A verdict that stored nothing says nothing about an earlier write that lost its answer:
+                    // back to what was true before this attempt. A lost answer is unknown.
+                    if (error.storedNothing()) unanswered = before
+                    if (error == DataError.Conflict("collection_not_owned")) dropCollectionIfGone()
+                    // The moment is already saved: a failure without copy of its own says only that (D6).
+                    fail(momentWriteKnownErrorRes(error) ?: R.string.complete_partial_failure)
+                }
+        }
+
+        private suspend fun onMade(
+            id: String,
+            pebbleId: String,
+            sentence: SentenceDraft,
+            attemptedBefore: Boolean,
+        ) {
+            isMade = true
+            snapshots.clear(id)
+            // Path shows the moment's week when it is next on screen (R14).
+            focusRequests.request(id)
+            val (delta, glyph, after) =
+                coroutineScope {
+                    val delta = async { writes.karmaDelta(pebbleId, KarmaReason.PEBBLE_CREATED) }
+                    val glyph =
+                        async {
+                            runCatchingCancellable { reads.resolveGlyph(pebbleId) }
+                                .onFailure { Log.w(TAG, "glyph resolve failed", it) }
+                                .getOrNull()
+                        }
+                    // The card draws what the server now holds; a slow or failed read falls back below.
+                    val after = async { readWithin(id, "post-write") }
+                    Triple(delta.await(), glyph.await(), after.await())
+                }
+            val result = CompleteResult(pebbleId, delta, glyph)
+            openCard(id, after, result, attemptedBefore)
+            // The success screen shows the amount, so no capsule (M58 D10).
+            // A high-distress pebble gets no client celebration; the server still grants the karma.
+            val quiet = sentence.valence?.quietSuccess == true
+            if (!quiet) {
+                karma.notifyEarned(delta ?: 0, KarmaReason.PEBBLE_CREATED, presentsCapsule = false)
+                isCheckOwed = true
+            }
+            // The pebble is made: whatever becomes of its picture, its end screen shows.
+            runCatchingCancellable { withTimeoutOrNull(PAGE_WARM_WAIT_MS) { prepareStone(result, sentence) } }
+                .onFailure { Log.w(TAG, "the stone was not made ahead", it) }
+            // Silent: the stone's ceremony has its own haptics, whatever the moment (#1692).
+            model.done()
+            _uiState.update { it.copy(completed = result, errorRes = null) }
+        }
     }
+
+/**
+ * Whether [pebble] is what this payload made. Edited elsewhere since, it is no longer: it is then left as it was found. Filed
+ * elsewhere since, it still is.
+ */
+private fun PebbleCompletePayload.made(pebble: MomentPebble): Boolean = copy(collectionIds = null).isHeldBy(pebble)

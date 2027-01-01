@@ -446,7 +446,7 @@ private fun Rest(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.md).semantics { heading() },
         )
-        uiState.doors.forEach { door -> key(door) { Door(door) { actions.onDoor(door) } } }
+        uiState.doors.forEach { door -> key(door) { Door(door, uiState.hasStartedPebble) { actions.onDoor(door) } } }
     }
 }
 
@@ -495,7 +495,7 @@ private fun Notice(
 /** What did not go through, said as it comes, and the button that answers it, or the two of them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun FailedLine(
+internal fun FailedLine(
     text: String,
     button: String? = null,
     isBusy: Boolean = false,
@@ -592,12 +592,18 @@ private fun PageRow(
 @Composable
 private fun Door(
     door: KeptDoor,
+    hasStartedPebble: Boolean,
     onTap: () -> Unit,
 ) {
     val (glyph, title, detail) =
         when (door) {
             KeptDoor.PEOPLE -> Triple(PbblsGlyph.PEOPLE, R.string.souls_who_was_there, R.string.kept_people_detail)
-            KeptDoor.PEBBLE -> Triple(PbblsGlyph.SPARKLES, R.string.complete_cta, R.string.kept_pebble_detail)
+            KeptDoor.PEBBLE ->
+                Triple(
+                    PbblsGlyph.SPARKLES,
+                    R.string.complete_cta,
+                    if (hasStartedPebble) R.string.bare_place_started else R.string.kept_pebble_detail,
+                )
             KeptDoor.VOICE -> Triple(PbblsGlyph.MICROPHONE, R.string.voice_add, R.string.kept_voice_detail)
         }
     val colors = MaterialTheme.colorScheme

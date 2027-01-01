@@ -424,8 +424,6 @@
     <string name="souls_load_error">Couldn\'t load souls.</string>
     <string name="people_row_a11y">Who was there: %1$s</string>
     <string name="souls_who_was_there">Who was there?</string>
-    <string name="souls_more">More</string>
-    <string name="souls_add_people">Add people</string>
     <string name="souls_search">Search souls</string>
     <string name="souls_add_named">Add %1$s</string>
     <string name="souls_add_caption">A drawing can wait</string>
@@ -589,15 +587,9 @@
     <!-- Basics. -->
     <string name="create_name_placeholder">Name</string>
     <string name="create_description_placeholder">Description (optional)</string>
-    <!-- Mood section (emotion, domain, valence). -->
+    <!-- Mood and collection (Edit pebble). -->
     <string name="create_mood_header">Mood</string>
-    <string name="create_emotion_label">Emotion</string>
-    <string name="create_emotion_title">Emotions</string>
-    <string name="create_domain_label">Domain</string>
     <string name="create_collection_label">Collection</string>
-    <string name="create_valence_label">Valence</string>
-    <string name="create_valence_title">Choose a valence</string>
-    <string name="create_choose">Choose…</string>
     <string name="create_none">None</string>
     <!-- Glyph section. -->
     <string name="create_glyph_header">Glyph</string>
@@ -611,37 +603,10 @@
     <string name="create_soul_name_placeholder">Name</string>
     <!-- Optional section (collection). -->
     <string name="create_optional_header">Optional</string>
-    <!-- Valence polarity + size-group labels (3×3 picker). -->
+    <!-- Polarity labels. -->
     <string name="valence_highlight">Positive</string>
     <string name="valence_neutral">Neutral</string>
     <string name="valence_lowlight">Negative</string>
-    <string name="valence_group_small_name">Day event</string>
-    <string name="valence_group_medium_name">Week event</string>
-    <string name="valence_group_large_name">Month event</string>
-    <string name="valence_group_small_desc">This moment impacted my day</string>
-    <string name="valence_group_medium_desc">This moment impacted my whole week</string>
-    <string name="valence_group_large_desc">This moment impacted my whole month</string>
-    <!-- The lockup under the valence fan: the polarity word in the hand font over the span it covers.
-         Two separate strings rather than one sentence because each line is typeset differently, and
-         because a translator needs to move them independently. Negative and positive reuse the
-         polarity labels above, and so does neutral since "moment" now names what a pebble is made from. -->
-    <string name="valence_headline_neutral">Neutral</string>
-    <string name="valence_span_day">OF MY DAY</string>
-    <string name="valence_span_week">OF MY WEEK</string>
-    <string name="valence_span_month">OF MY MONTH</string>
-    <!-- The fan's margins (D7): rows up the left, columns under the fan (the polarity labels above). -->
-    <string name="valence_axis_month">Month</string>
-    <string name="valence_axis_week">Week</string>
-    <string name="valence_axis_day">Day</string>
-    <string name="valence_ghost_prompt">Swipe or tap to choose</string>
-    <string name="valence_help_link">How to read this</string>
-    <string name="valence_help_line_1">Two questions, one stone.</string>
-    <string name="valence_help_line_2">Left to right: negative, neutral, positive.</string>
-    <string name="valence_help_line_3">Bottom to top: did it fill your day, your week, your month? Bigger moment, bigger stone.</string>
-    <string name="valence_help_line_4">No wrong stone. You can change it later.</string>
-    <string name="valence_help_got_it">Got it</string>
-    <string name="emotion_load_error">Couldn\'t load feelings</string>
-    <string name="complete_after_save">Moment saved · 3 questions to make it a pebble</string>
     <!-- The held card (#1135) -->
     <string name="card_collections_a11y">Collections: %1$s</string>
     <string name="bare_place_started">You started this</string>
@@ -650,6 +615,10 @@
     <string name="karma_flash_a11y">Earned %1$d karma, %2$s</string>
     <!-- ==== Edit pebble (sub-project D) ==== -->
     <string name="edit_pebble_title">Edit pebble</string>
+    <string name="edit_pebble_discard_title">Discard changes?</string>
+    <string name="edit_pebble_discard_text">Your edits won’t be saved.</string>
+    <string name="edit_pebble_discard">Discard</string>
+    <string name="edit_pebble_keep_editing">Keep editing</string>
 
     <!-- ==== Pebble photos (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -671,6 +640,7 @@
     <string name="moment_error_empty">Add a name, a photo or a voice first.</string>
     <string name="moment_error_media_quota">Photo limit reached on this moment.</string>
     <string name="moment_error_not_found">This moment no longer exists.</string>
+    <string name="pebble_error_gone">This pebble no longer exists.</string>
     <string name="pebble_error_needs_emotion">Pick an emotion first.</string>
     <string name="pebble_error_needs_valence">Pick how it landed first.</string>
     <string name="pebble_error_needs_domain">Pick a part of life first.</string>
@@ -690,6 +660,7 @@
     <string name="delete_moment_too">Delete the moment too</string>
     <string name="delete_moment">Delete moment</string>
     <string name="complete_cta">Make it a pebble</string>
+    <string name="complete_page_name">Make it a pebble, one question at a time</string>
     <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
     <string name="kept_leave">Leave</string>
     <string name="kept_keep_editing">Keep editing</string>
@@ -987,19 +958,12 @@
     <string name="achievement_capsule_a11y_single">Achievement unlocked: %1$s</string>
     <string name="achievement_capsule_a11y_karma">You earned %1$d karma</string>
 
-    <!-- Flow step copy (M58): the record flow's steps, shared by Capture and Complete (#1048).
+    <!-- Flow step copy (M58): Capture's steps and the end screen (#1048).
          Ports the iOS `Features/Record` copy; FR keeps the informal "tu". -->
     <string name="record_photo_title">Start with a picture</string>
-    <string name="record_valence_title">How did it land?</string>
-    <string name="record_emotion_title">What did you feel?</string>
-    <string name="record_life_title">What part of life?</string>
-    <string name="record_life_recent">RECENT</string>
-    <string name="record_life_all">ALL</string>
-    <string name="complete_partial_failure">Moment saved, pebble not made yet · Try again</string>
-    <string name="record_success_title">Your pebble</string>
+    <string name="complete_partial_failure">Moment saved, pebble not made yet.</string>
     <string name="record_action_skip">Skip</string>
     <string name="record_action_continue">Continue</string>
-    <string name="record_step_a11y">Step %1$d of %2$d</string>
     <string name="record_back_a11y">Back</string>
     <string name="record_name_remaining_a11y">%1$d characters left</string>
     <string name="record_photo_retry">Retry</string>
@@ -1378,4 +1342,94 @@
     <string name="pebble_block_ask_intensity">from when?</string>
     <string name="pebble_block_ask_stone">A stone</string>
     <string name="pebble_block_announce">Your pebble</string>
+
+    <!-- The sentence that makes a pebble: a stem, then its answer, two strings never joined in code (F27). -->
+    <string name="sentence_stem_duration">This moment marked</string>
+    <string name="sentence_stem_polarity">It was</string>
+    <string name="sentence_stem_emotion">I felt</string>
+    <string name="sentence_stem_domain">It\'s about</string>
+    <string name="sentence_duration_day">my day</string>
+    <string name="sentence_duration_week">my week</string>
+    <string name="sentence_duration_month">my month</string>
+    <string name="sentence_polarity_negative">negative</string>
+    <string name="sentence_polarity_neutral">neutral</string>
+    <string name="sentence_polarity_positive">positive</string>
+    <string name="sentence_group_people">My people</string>
+    <string name="sentence_group_me">Me</string>
+    <string name="sentence_group_days">My days</string>
+    <string name="sentence_group_world">The world</string>
+    <string name="sentence_stem_open_emotion">I felt…</string>
+    <string name="sentence_stem_open_domain">It\'s about…</string>
+    <string name="sentence_hint_emotion">one, or two if you like</string>
+    <string name="sentence_hint_domain">up to three</string>
+    <string name="sentence_all_emotion">All</string>
+    <string name="sentence_all_domain">All</string>
+    <string name="sentence_loading">Loading…</string>
+    <string name="sentence_validate">Validate</string>
+    <string name="sentence_see_my_pebble">See my pebble</string>
+    <string name="sentence_previous">Previous question</string>
+    <string name="sentence_families">Families</string>
+    <string name="sentence_group_other">Others</string>
+    <string name="sentence_search">Search emotions</string>
+    <string name="sentence_search_clear">Clear the search</string>
+    <string name="sentence_search_close">Close the search</string>
+    <string name="sentence_search_none">No emotion matches.</string>
+    <string name="sentence_emotions_failed">The emotions couldn\'t be loaded.</string>
+    <string name="sentence_domains_failed">The domains couldn\'t be loaded.</string>
+    <string name="sentence_emotion_joyful">joy</string>
+    <string name="sentence_emotion_happy">happy</string>
+    <string name="sentence_emotion_amused">amused</string>
+    <string name="sentence_emotion_amazed">awe</string>
+    <string name="sentence_emotion_excited">excitement</string>
+    <string name="sentence_emotion_passionate">passion</string>
+    <string name="sentence_emotion_proud">pride</string>
+    <string name="sentence_emotion_confident">confident</string>
+    <string name="sentence_emotion_brave">brave</string>
+    <string name="sentence_emotion_grateful">gratitude</string>
+    <string name="sentence_emotion_calm">calm</string>
+    <string name="sentence_emotion_peaceful">peaceful</string>
+    <string name="sentence_emotion_surprised">surprise</string>
+    <string name="sentence_emotion_hopeful">hopeful</string>
+    <string name="sentence_emotion_relieved">relieved</string>
+    <string name="sentence_emotion_satisfied">satisfied</string>
+    <string name="sentence_emotion_content">content</string>
+    <string name="sentence_emotion_worried">worried</string>
+    <string name="sentence_emotion_scared">fear</string>
+    <string name="sentence_emotion_stressed">stressed</string>
+    <string name="sentence_emotion_anxious">anxiety</string>
+    <string name="sentence_emotion_overwhelmed">overwhelmed</string>
+    <string name="sentence_emotion_angry">anger</string>
+    <string name="sentence_emotion_frustrated">frustrated</string>
+    <string name="sentence_emotion_annoyed">annoyed</string>
+    <string name="sentence_emotion_irritated">irritated</string>
+    <string name="sentence_emotion_jealous">jealous</string>
+    <string name="sentence_emotion_disgusted">disgust</string>
+    <string name="sentence_emotion_ashamed">shame</string>
+    <string name="sentence_emotion_guilty">guilt</string>
+    <string name="sentence_emotion_embarrassed">embarrassed</string>
+    <string name="sentence_emotion_indifferent">indifferent</string>
+    <string name="sentence_emotion_sad">sadness</string>
+    <string name="sentence_emotion_lonely">loneliness</string>
+    <string name="sentence_emotion_disappointed">disappointed</string>
+    <string name="sentence_emotion_discouraged">discouraged</string>
+    <string name="sentence_emotion_drained">drained</string>
+    <string name="sentence_emotion_hopeless">hopeless</string>
+    <string name="sentence_domain_friends">my friends</string>
+    <string name="sentence_domain_family">my family</string>
+    <string name="sentence_domain_partner">my partner</string>
+    <string name="sentence_domain_dating">my dating life</string>
+    <string name="sentence_domain_community">my community</string>
+    <string name="sentence_domain_health">my health</string>
+    <string name="sentence_domain_selfcare">my self care</string>
+    <string name="sentence_domain_fitness">sport</string>
+    <string name="sentence_domain_identity">my identity</string>
+    <string name="sentence_domain_spirituality">my spirituality</string>
+    <string name="sentence_domain_work">my work</string>
+    <string name="sentence_domain_hobbies">my passions</string>
+    <string name="sentence_domain_education">my education</string>
+    <string name="sentence_domain_tasks">my tasks</string>
+    <string name="sentence_domain_money">my finances</string>
+    <string name="sentence_domain_travel">my travels</string>
+    <string name="sentence_domain_weather">the weather</string>
+    <string name="sentence_domain_currentevents">world events</string>
 </resources>
