@@ -52,6 +52,7 @@ class FakeMomentWriteService : MomentWriteServicing {
             throw it
         }
         completed += payload
+        order += "pebble"
         return nextPebbleId
     }
 
@@ -73,6 +74,39 @@ class FakeMomentWriteService : MomentWriteServicing {
         audiences += momentId to sharing
     }
 
+    /** Every set of people written, oldest first. */
+    val people = mutableListOf<Pair<String, List<String>>>()
+
+    /** Thrown by the next `setMomentSouls` only. */
+    var failOnPeople: Exception? = null
+
+    /** The next `setMomentSouls` lands, and its answer never comes back. */
+    var losePeopleAnswer = false
+
+    /** Runs as a set lands: a test moves its read fake along, as the server's row moves. */
+    var onPeople: (List<String>) -> Unit = {}
+
+    /** What was written and in which order: "people" and "pebble". */
+    val order = mutableListOf<String>()
+
+    override suspend fun setMomentSouls(
+        momentId: String,
+        soulIds: List<String>,
+    ) {
+        gate?.await()
+        failOnPeople?.let {
+            failOnPeople = null
+            throw it
+        }
+        people += momentId to soulIds
+        order += "people"
+        onPeople(soulIds)
+        if (losePeopleAnswer) {
+            losePeopleAnswer = false
+            throw java.io.IOException("the answer was lost")
+        }
+    }
+
     override suspend fun deletePebble(pebbleId: String) {
         armed.fire()
         deletedPebbles += pebbleId
@@ -85,7 +119,7 @@ class FakeMomentWriteService : MomentWriteServicing {
 
     override suspend fun karmaTotal(pebbleId: String): Int? {
         karmaTotalReads += pebbleId
-        return if (completed.isEmpty() && saved.isEmpty()) karmaTotalBefore else karmaTotalAfter
+        return if (completed.isEmpty() && saved.isEmpty() && people.isEmpty()) karmaTotalBefore else karmaTotalAfter
     }
 
     override suspend fun karmaDelta(

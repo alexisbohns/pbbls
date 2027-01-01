@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
+import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -39,20 +40,22 @@ import app.pbbls.android.features.path.card.block.PebbleBlock
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
 import app.pbbls.android.features.path.card.logic.PageBlock
 import app.pbbls.android.features.path.card.logic.PageBlocks
+import app.pbbls.android.features.path.people.WhoWasThereLine
 import app.pbbls.android.features.path.sharing.SharingLine
 import app.pbbls.android.features.path.sharing.glyph
 
 private val HAIRLINE = 1.dp
-private val SHARING_CHEVRON = 16.dp
-private val SHARING_GAP = 8.dp
-private val SHARING_MIN_HEIGHT = 48.dp
+private val ROW_CHEVRON = 16.dp
+private val ROW_GAP = 8.dp
+private val ROW_MIN_HEIGHT = 48.dp
 
 /**
  * What the opened page prints below the card, on the page's ground with no container (iOS `MomentPageBlocks`): the note,
- * who can see the moment, the voice and a pebble's collections, in [PageBlocks.shown] order with a hairline between neighbours, never before the
+ * who can see the moment, who was there, the voice and a pebble's collections, in [PageBlocks.shown] order with a hairline between neighbours, never before the
  * first or after the last. TalkBack reads them top to bottom. With none it emits nothing, so no gap is left for it.
  *
  * @param sharing who can see the moment; null until it is known, and there is no row.
+ * @param people who was there; null while the page loads, and there is no row.
  * @param voice draws the moment's voice machine; the row shows when the moment has a voice and this is not null.
  */
 @Composable
@@ -61,10 +64,11 @@ internal fun MomentPageBlocks(
     voice: (@Composable (VoiceNote) -> Unit)?,
     sharing: SharingLine?,
     modifier: Modifier = Modifier,
+    people: WhoWasThereLine? = null,
 ) {
     val note = detail.voice.takeIf { voice != null }
     val collections = detail.pebble?.collections.orEmpty()
-    val blocks = PageBlocks.shown(detail.description, note != null, sharing != null, collections.isNotEmpty())
+    val blocks = PageBlocks.shown(detail.description, note != null, sharing != null, collections.isNotEmpty(), people != null)
     if (blocks.isEmpty()) return
     val colors = PebblesTheme.spine.colors
 
@@ -75,6 +79,7 @@ internal fun MomentPageBlocks(
                 if (index > 0) HorizontalDivider(thickness = HAIRLINE, color = colors.cardRule)
                 when (block) {
                     PageBlock.SHARING -> sharing?.let { SharingRow(it) }
+                    PageBlock.PEOPLE -> people?.let { PeopleRow(it) }
                     PageBlock.NOTE ->
                         Text(
                             text = detail.description.orEmpty(),
@@ -127,6 +132,7 @@ internal fun PebblePageBlocks(
     rows: Modifier = Modifier,
     stoneFocus: FocusRequester? = null,
     announce: Boolean = false,
+    people: WhoWasThereLine? = null,
 ) {
     Column(
         modifier
@@ -136,7 +142,7 @@ internal fun PebblePageBlocks(
             .padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
     ) {
         Box(rows.fillMaxWidth()) {
-            MomentPageBlocks(detail, voice, sharing, modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP))
+            MomentPageBlocks(detail, voice, sharing, modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP), people = people)
         }
         PebbleBlock(
             content = PebbleBlockContent.of(detail.pebble),
@@ -154,29 +160,52 @@ internal fun PebblePageBlocks(
 /** Who can see the moment, on one line that opens the sharing sheet (iOS `MomentPageBlocks.sharingRow`). */
 @Composable
 private fun SharingRow(sharing: SharingLine) {
-    val colors = PebblesTheme.spine.colors
     val spoken =
         stringResource(R.string.sharing_row_a11y, sharing.label) +
             if (sharing.photoStaysPrivate) " " + stringResource(R.string.sharing_photo_stays_private) else ""
-    val tap = sharing.onTap?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
+    PageRow(sharing.level.glyph, sharing.label, spoken, sharing.onTap)
+}
+
+/** Who was there, or the question, on one line that opens the chooser. */
+@Composable
+private fun PeopleRow(people: WhoWasThereLine) {
+    val ask = stringResource(R.string.souls_who_was_there)
+    PageRow(
+        glyph = PbblsGlyph.PEOPLE,
+        label = people.names ?: ask,
+        spoken = people.names?.let { stringResource(R.string.people_row_a11y, it) } ?: ask,
+        onTap = people.onTap,
+    )
+}
+
+/** One line of the page that opens a sheet. */
+@Composable
+private fun PageRow(
+    glyph: PbblsGlyph,
+    label: String,
+    spoken: String,
+    onTap: (() -> Unit)?,
+) {
+    val colors = PebblesTheme.spine.colors
+    val tap = onTap?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     // The stop is the whole row, its padding included.
     Box(Modifier.fillMaxWidth().then(tap)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = SHARING_MIN_HEIGHT)
+                .heightIn(min = ROW_MIN_HEIGHT)
                 .clearAndSetSemantics { contentDescription = spoken }
                 .padding(horizontal = CardLayout.FOOTER_PADDING_H, vertical = CardLayout.FOOTER_PADDING_V),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SHARING_GAP),
+            horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
         ) {
-            PbblsGlyphImage(glyph = sharing.level.glyph, size = PbblsGlyphSize.INLINE, contentDescription = null, tint = colors.ink)
-            Text(sharing.label, style = SpineTypography.cardFooterGrade, color = colors.ink, modifier = Modifier.weight(1f))
+            PbblsGlyphImage(glyph = glyph, size = PbblsGlyphSize.INLINE, contentDescription = null, tint = colors.ink)
+            Text(label, style = SpineTypography.cardFooterGrade, color = colors.ink, modifier = Modifier.weight(1f))
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
                 tint = colors.ink2,
-                modifier = Modifier.size(SHARING_CHEVRON),
+                modifier = Modifier.size(ROW_CHEVRON),
             )
         }
     }

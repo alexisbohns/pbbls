@@ -53,7 +53,8 @@ private val STONE_SIDE = 56.dp
  *
  * [families] (null while the emotions are not loaded) is a parameter, not a
  * service read, so screenshot previews can drive the row. The stone is the
- * pebble's own ([MomentStone]), silent; a null name reads "Untitled" (R3).
+ * pebble's own ([MomentStone]), or the blank one of a moment that is not a
+ * pebble yet, silent either way; a null name reads "Untitled" (R3).
  * [hapticsOn] is Pebbles' haptics switch (#1242 D23), from the host's ViewModel:
  * off, the long press opens the menu without its buzz (iOS `pebblesContextMenu`).
  */

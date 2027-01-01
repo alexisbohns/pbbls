@@ -37,6 +37,8 @@ fun CompleteStepContent(
     onOpenValenceHelp: () -> Unit = {},
     onCloseValenceHelp: () -> Unit = {},
     onAchievementCheck: () -> Unit = {},
+    onSoulCreated: (String) -> Unit = {},
+    onChooserClosed: () -> Unit = {},
 ) {
     when (step) {
         CompleteStep.VALENCE ->
@@ -75,6 +77,8 @@ fun CompleteStepContent(
                 onComplete = onComplete,
                 modifier = modifier,
                 onAchievementCheck = onAchievementCheck,
+                onSoulCreated = onSoulCreated,
+                onChooserClosed = onChooserClosed,
             )
 
         // Rendered by CompleteFlowContent outside the scaffold.

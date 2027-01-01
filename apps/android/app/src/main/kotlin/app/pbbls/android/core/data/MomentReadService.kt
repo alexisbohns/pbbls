@@ -11,6 +11,7 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -60,9 +61,10 @@ class MomentReadService
                 .select(Columns.raw(COLUMNS)) { filter { eq("id", momentId) } }
                 .decodeSingle()
 
-        override suspend fun loadMomentsWithSoul(soulId: String): List<MomentDetail> = listContaining(withSoul(soulId))
+        override suspend fun loadMomentsWithSoul(soulId: String): List<MomentDetail> = listContaining("souls", withSoul(soulId))
 
-        override suspend fun loadMomentsInCollection(collectionId: String): List<MomentDetail> = listContaining(inCollection(collectionId))
+        override suspend fun loadMomentsInCollection(collectionId: String): List<MomentDetail> =
+            listContaining("pebble", inCollection(collectionId))
 
         override suspend fun resolveGlyph(pebbleId: String): PebbleGlyph? =
             supabase.client.postgrest
@@ -70,14 +72,17 @@ class MomentReadService
                 .decodeAs<PebbleGlyph?>()
 
         /**
-         * `pebble @> {...}`: only the caller's own pebble is non-null in the
-         * view, so the containment also restricts to the caller's moments.
+         * `[column] @> ...`. `souls` is the moment's own people, so a person's list holds bare moments too (#1871);
+         * collections hang on the caller's pebble. The view answers the caller's own moments only.
          */
-        private suspend fun listContaining(containment: String): List<MomentDetail> =
+        private suspend fun listContaining(
+            column: String,
+            containment: String,
+        ): List<MomentDetail> =
             supabase.client
                 .from(VIEW)
                 .select(Columns.raw(COLUMNS)) {
-                    filter { filter("pebble", FilterOperator.CS, containment) }
+                    filter { filter(column, FilterOperator.CS, containment) }
                     order("happened_at", Order.DESCENDING)
                 }.decodeList()
 
@@ -86,10 +91,9 @@ class MomentReadService
             private const val VIEW = "v_moments_full"
             internal const val COLUMNS =
                 "id, name, description, happened_at, created_at, snaps, pebble, voice, " +
-                    "audience, audience_connection_ids, photos_shared"
+                    "audience, audience_connection_ids, photos_shared, souls"
 
-            internal fun withSoul(soulId: String): String =
-                buildJsonObject { putJsonArray("souls") { addJsonObject { put("id", soulId) } } }.toString()
+            internal fun withSoul(soulId: String): String = buildJsonArray { addJsonObject { put("id", soulId.lowercase()) } }.toString()
 
             internal fun inCollection(collectionId: String): String =
                 buildJsonObject { putJsonArray("collections") { addJsonObject { put("id", collectionId) } } }.toString()

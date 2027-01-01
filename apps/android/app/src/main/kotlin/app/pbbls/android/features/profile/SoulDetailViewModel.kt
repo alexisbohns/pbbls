@@ -29,7 +29,7 @@ import javax.inject.Inject
 private const val TAG = "soul-detail"
 
 /**
- * One soul and the moments whose pebble is tagged with it, newest first (#849, R9).
+ * One soul and the moments they were at, with or without a pebble, newest first (#849, R9, #1871).
  *
  * The header and the list load together and fail together — a soul without its
  * pebbles is not a screen this surface can render — so they are one [Content],
@@ -184,7 +184,7 @@ class SoulDetailViewModel
 
         fun dismissDeleteError() = _covers.update { it.copy(didDeleteFail = false) }
 
-        /** R8: the whole moment, or only its pebble; either way the row leaves this list. */
+        /** R8: the whole moment, or only its pebble; the person was at the moment, so a bare one keeps its row. */
         fun confirmDelete(choice: MomentDeleteChoice) {
             val target = _covers.value.pendingDeletion ?: return
             _covers.update { it.copy(pendingDeletion = null) }

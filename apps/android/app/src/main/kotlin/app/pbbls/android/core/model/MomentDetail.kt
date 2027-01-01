@@ -30,7 +30,12 @@ data class MomentDetail(
     val audienceConnectionIds: List<String>? = null,
     @SerialName("photos_shared")
     val photosShared: Boolean? = null,
+    /** Who was there, as the view answers it (#1871). Null when the payload has no such key. Read [people]. */
+    val souls: List<SoulRef>? = null,
 ) {
+    /** Who was there, with or without a pebble. The pebble's own list stands in only for a payload from before [souls]. */
+    val people: List<SoulRef> get() = souls ?: pebble?.souls.orEmpty()
+
     val sortedSnaps: List<MomentSnap> get() = snaps.sortedBy { it.sortOrder }
 
     /**
@@ -46,6 +51,9 @@ data class MomentDetail(
     /** [sharing] as just saved, before a reload brings it back. */
     fun withSharing(sharing: MomentSharing): MomentDetail =
         copy(audience = sharing.level.wire, audienceConnectionIds = sharing.connectionIds.toList(), photosShared = sharing.photosShared)
+
+    /** [people] as just saved, before a reload brings it back. The server keeps the pebble's own list in step. */
+    fun withPeople(people: List<SoulRef>): MomentDetail = copy(souls = people, pebble = pebble?.copy(souls = people))
 
     /** The moment has words of its own: a description that is more than blanks. */
     val hasWords: Boolean get() = !description.isNullOrBlank()

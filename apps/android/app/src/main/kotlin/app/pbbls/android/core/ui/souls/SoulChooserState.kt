@@ -60,6 +60,12 @@ class SoulChooserState(
     @get:StringRes
     var createErrorRes: Int? by mutableStateOf(null)
 
+    /** Someone is being created: Done waits, or they would be left out without a word. */
+    var isCreating: Boolean by mutableStateOf(false)
+
+    /** The host is writing the choice: it cannot change under the write. */
+    var isLocked: Boolean by mutableStateOf(false)
+
     // Cached: a tap changes the selection only, and must not re-sort the whole list.
     private val usualCache = derivedStateOf { SoulRanking.usual(this.souls) }
     private val sectionsCache = derivedStateOf { SoulRanking.sections(this.souls) }
@@ -75,12 +81,12 @@ class SoulChooserState(
     fun isSelected(id: String): Boolean = id in selection
 
     fun toggle(id: String) {
-        if (mode !is SoulChooserMode.Pick) return
+        if (mode !is SoulChooserMode.Pick || isLocked) return
         selection = if (id in selection) selection - id else selection + id
     }
 
     fun remove(id: String) {
-        if (mode is SoulChooserMode.Pick) selection = selection - id
+        if (mode is SoulChooserMode.Pick && !isLocked) selection = selection - id
     }
 
     val button: SoulChooserButton?
@@ -95,14 +101,22 @@ class SoulChooserState(
                     }
             }
 
-    /** A fresh fetch: a chosen soul that is gone costs a pill, not a `soul_not_owned`. */
+    /**
+     * A fetch. Someone chosen it does not have keeps their place and their pill: it may have been read before they were
+     * created. Only a tap or [drop] takes them off.
+     */
     fun replaceSouls(fresh: List<SoulWithGlyph>) {
-        souls = fresh
         val known = fresh.mapTo(HashSet()) { it.id }
-        selection = selection.filter { it in known }
+        souls = fresh + souls.filter { it.id in selection && it.id !in known }
     }
 
-    /** [replaceSouls] only once the list is a real fetch: an unloaded empty list must not cost a pill. */
+    /** People the server refused, whom a fresh list does not have either: they are gone. */
+    fun drop(gone: Set<String>) {
+        souls = souls.filter { it.id !in gone }
+        selection = selection.filter { it !in gone }
+    }
+
+    /** [replaceSouls] only once the list is a real fetch. */
     fun replaceSoulsWhenLoaded(
         fresh: List<SoulWithGlyph>,
         isLoaded: Boolean,
@@ -114,6 +128,18 @@ class SoulChooserState(
         if (souls.none { it.id == soul.id }) souls = souls + soul
         if (mode is SoulChooserMode.Pick && soul.id !in selection) selection = selection + soul.id
         closeSearch()
+    }
+
+    /** The insert of [name] failed: its line shows under the field, which opens again if it was closed meanwhile. */
+    fun didFailToCreate(
+        name: String,
+        @StringRes errorRes: Int,
+    ) {
+        if (!isSearching) {
+            openSearch()
+            updateQuery(name)
+        }
+        createErrorRes = errorRes
     }
 
     /** Typing: a new query drops the previous failed create's line (S4). */
@@ -138,8 +164,7 @@ class SoulChooserState(
     companion object {
         /**
          * Saves what the host cannot refetch: the chosen ids in order, the query and the open
-         * field. [souls] come back from the host, so restore starts from [souls] and the first
-         * loaded fetch prunes the selection.
+         * field. [souls] come back from the host, so restore starts from [souls].
          */
         fun saver(
             mode: SoulChooserMode,

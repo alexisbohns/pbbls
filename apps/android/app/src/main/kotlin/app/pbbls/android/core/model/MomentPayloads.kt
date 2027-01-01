@@ -102,8 +102,8 @@ data class VoiceSavePayload(
  * what it is not sent; an empty list clears. [from] sends every key so a first
  * completion ends up exactly as answered; [edit] omits a set the user left as
  * prefilled. `new_souls`, `new_collections` and `cards` are never sent (A-6), nor `visibility`: who sees the
- * moment is `set_moment_audience`'s (#1849), and a stale edit must never share again what was withdrawn on another
- * device. [skin] rides the first completion
+ * moment is `set_moment_audience`'s (#1849), nor `soul_ids`: who was there is `set_moment_souls`'s (#1871). A stale
+ * edit must never share again what was withdrawn on another device, nor bring back someone taken off. [skin] rides the first completion
  * (the proposal) and the picker's second call ([skinOnly]); neither [from] nor [edit] sets it.
  */
 @Serializable
@@ -116,8 +116,6 @@ data class PebbleCompletePayload(
     val positiveness: Int? = null,
     @SerialName("domain_ids")
     val domainIds: List<String>? = null,
-    @SerialName("soul_ids")
-    val soulIds: List<String>? = null,
     @SerialName("collection_ids")
     val collectionIds: List<String>? = null,
     /** A card model's slug from `MomentObjects`; absent means keep (iOS `CompletePebblePayload.skin`). */
@@ -143,7 +141,6 @@ data class PebbleCompletePayload(
                 intensity = valence.intensity,
                 positiveness = valence.positiveness,
                 domainIds = answers.domainIds,
-                soulIds = answers.soulIds,
                 collectionIds = listOfNotNull(answers.collectionId),
             )
         }

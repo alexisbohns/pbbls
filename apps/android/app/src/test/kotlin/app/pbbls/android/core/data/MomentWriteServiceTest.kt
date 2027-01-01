@@ -53,7 +53,7 @@ class MomentWriteServiceTest {
         assertEquals("pebble_enriched", KarmaReason.PEBBLE_ENRICHED.wire())
     }
 
-    // ---- deleteMoment over a mock client ----
+    // ---- over a mock client ----
 
     private class Seen(
         val method: HttpMethod,
@@ -97,6 +97,18 @@ class MomentWriteServiceTest {
             voiceFiles = PebbleVoiceRepository(supabase, StandardTestDispatcher(testScheduler)),
         )
     }
+
+    @Test
+    fun `who was there is one set_moment_souls call with the whole set`() =
+        runTest {
+            service().setMomentSouls("moment-1", listOf("soul-1", "soul-2"))
+            val sent = requests.single()
+            assertTrue(sent.path, sent.path.endsWith("/rpc/set_moment_souls"))
+            assertEquals(
+                Json.parseToJsonElement("""{"p_moment_id":"moment-1","p_soul_ids":["soul-1","soul-2"]}"""),
+                Json.parseToJsonElement(sent.body),
+            )
+        }
 
     private fun storageDeletes() = requests.filter { it.method == HttpMethod.Delete }
 

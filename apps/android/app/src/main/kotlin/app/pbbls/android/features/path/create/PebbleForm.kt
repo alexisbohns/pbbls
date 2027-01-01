@@ -1,19 +1,15 @@
 package app.pbbls.android.features.path.create
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -38,33 +34,29 @@ import app.pbbls.android.core.designsystem.DashedPlaceholder
 import app.pbbls.android.core.designsystem.PbblsGlyph
 import app.pbbls.android.core.designsystem.PbblsGlyphImage
 import app.pbbls.android.core.designsystem.PbblsGlyphSize
-import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.EmotionWithPalette
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleDraft
-import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.core.model.ValencePolarity
 import app.pbbls.android.core.ui.ReferenceStrings
 import app.pbbls.android.core.ui.ReferenceType
-import app.pbbls.android.core.ui.render.GlyphImage
 import app.pbbls.android.core.ui.render.ValenceGlyph
-import app.pbbls.android.core.ui.souls.SoulChooserSheet
 import app.pbbls.android.features.path.create.pickers.EmotionPickerSheet
 import app.pbbls.android.features.path.create.pickers.ValencePickerSheet
 import app.pbbls.android.features.path.voice.VoiceChip
 
 /** Which picker sheet is open — exactly one `ModalBottomSheet` at a time (D5). */
-enum class PickerKind { EMOTION, VALENCE, SOUL }
+enum class PickerKind { EMOTION, VALENCE }
 
 /**
  * The shared pebble form (D6) — ports iOS `PebbleFormView`. Pure UI: it takes
  * the draft plus reference lists and the already-resolved [selectedEmotion]
  * (the shell reads the palette service so this stays previewable), and reports
- * every edit through [onDraftChange]. It hosts the four picker sheets and the
+ * every edit through [onDraftChange]. It hosts the picker sheets and the
  * `When` dialogs, opening exactly one at a time. Reused by the create screen
  * (both halves) and the two edit screens (R5): Edit moment shows only the
  * moment fields, Edit pebble only the pebble fields under its stone [header].
@@ -75,7 +67,6 @@ fun PebbleForm(
     draft: PebbleDraft,
     onDraftChange: (PebbleDraft) -> Unit,
     domains: List<Domain>,
-    souls: List<SoulWithGlyph>,
     collections: List<PebbleCollection>,
     selectedEmotion: EmotionWithPalette?,
     saveError: String?,
@@ -86,7 +77,7 @@ fun PebbleForm(
     header: (@Composable () -> Unit)? = null,
     /** When, name, description, and the photo and voice sections: Edit moment (R5). */
     showMomentFields: Boolean = true,
-    /** Mood, souls and the optional section: Edit pebble (R5). */
+    /** Mood and the optional section: Edit pebble (R5). People belong to the moment's page (#1871). */
     showPebbleFields: Boolean = true,
     formSnap: FormSnap? = null,
     onAddPhoto: () -> Unit = {},
@@ -100,7 +91,6 @@ fun PebbleForm(
     offersVoice: Boolean = false,
     onAddVoice: () -> Unit = {},
     onOpenVoice: () -> Unit = {},
-    onAchievementCheck: () -> Unit = {},
 ) {
     var activePicker by remember { mutableStateOf<PickerKind?>(null) }
 
@@ -143,12 +133,6 @@ fun PebbleForm(
                 onSelect = { onDraftChange(draft.copy(domainId = it)) },
             )
             ValenceRow(valence = draft.valence, onTap = { activePicker = PickerKind.VALENCE })
-            FormSectionHeader(stringResource(R.string.create_souls_header))
-            SelectedSoulsRow(
-                soulIds = draft.soulIds,
-                allSouls = souls,
-                onTap = { activePicker = PickerKind.SOUL },
-            )
             FormSectionHeader(stringResource(R.string.create_optional_header))
             CollectionRow(
                 collections = collections,
@@ -214,20 +198,6 @@ fun PebbleForm(
                     activePicker = null
                 },
                 hapticsOn = hapticsOn,
-            )
-        PickerKind.SOUL ->
-            SoulChooserSheet(
-                title = draft.name.ifBlank { stringResource(R.string.souls_who_was_there) },
-                currentSelection = draft.soulIds,
-                allowsSkip = false,
-                startsPartial = true,
-                hapticsOn = hapticsOn(),
-                onDismiss = { activePicker = null },
-                onConfirm = {
-                    onDraftChange(draft.copy(soulIds = it))
-                    activePicker = null
-                },
-                onAchievementCheck = onAchievementCheck,
             )
         null -> Unit
     }
@@ -470,80 +440,6 @@ private fun CollectionRow(
                 )
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SelectedSoulsRow(
-    soulIds: List<String>,
-    allSouls: List<SoulWithGlyph>,
-    onTap: () -> Unit,
-) {
-    val selectedSouls = allSouls.filter { it.id in soulIds }
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        selectedSouls.forEach { soul ->
-            SoulPill(soul = soul, onClick = onTap)
-        }
-        AddSoulPill(onClick = onTap)
-    }
-}
-
-@Composable
-private fun SoulPill(
-    soul: SoulWithGlyph,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier =
-            Modifier
-                .width(72.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick)
-                .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        GlyphImage(
-            strokes = soul.glyph.strokes,
-            viewBox = soul.glyph.viewBox,
-            strokeColor = colors.onSurfaceVariant,
-            modifier = Modifier.size(40.dp),
-        )
-        Text(soul.name, style = PebblesTheme.hand.bodyLeadHand, color = colors.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-@Composable
-private fun AddSoulPill(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier =
-            Modifier
-                .width(72.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick)
-                .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
-            modifier = Modifier.size(40.dp).border(1.dp, colors.outline, MaterialTheme.shapes.medium),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("+", style = MaterialTheme.typography.headlineMedium, color = colors.onSurfaceVariant)
-        }
-        Text(
-            text = stringResource(R.string.create_soul_add),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-        )
     }
 }
 

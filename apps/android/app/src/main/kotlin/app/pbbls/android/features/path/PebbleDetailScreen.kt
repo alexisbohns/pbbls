@@ -128,6 +128,10 @@ import app.pbbls.android.features.path.objects.MomentObjectForm
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
 import app.pbbls.android.features.path.objects.logic.MomentObjects
+import app.pbbls.android.features.path.people.WhoWasThereLine
+import app.pbbls.android.features.path.people.WhoWasThereSheet
+import app.pbbls.android.features.path.people.WhoWasThereViewModel
+import app.pbbls.android.features.path.people.peopleNames
 import app.pbbls.android.features.path.sharing.SharingLine
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheet
@@ -188,6 +192,7 @@ fun PebbleDetailScreen(
     onBack: () -> Unit = {},
     viewModel: PebbleDetailViewModel = hiltViewModel(),
     sharing: SharingViewModel = hiltViewModel(),
+    people: WhoWasThereViewModel = hiltViewModel(),
     haptics: (TapHaptic) -> Unit = rememberTapHaptics { viewModel.hapticsOn },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -397,6 +402,10 @@ fun PebbleDetailScreen(
             viewModel.stopVoice()
             detail?.let { sharing.open(it, SharingPage.PARTS) }
         },
+        onWhoWasThere = {
+            viewModel.stopVoice()
+            detail?.let(people::open)
+        },
         voice = { note ->
             MomentVoiceMachine(
                 voice = note,
@@ -422,6 +431,14 @@ fun PebbleDetailScreen(
     )
 
     SharingSheet(viewModel = sharing, haptics = haptics, onSaved = viewModel::onAudienceSaved)
+
+    WhoWasThereSheet(
+        viewModel = people,
+        haptics = haptics,
+        onPeople = viewModel::onPeople,
+        onPeopleUnknown = viewModel::onPeopleUnknown,
+        onMomentGone = viewModel::onMomentGone,
+    )
 
     if (pendingDelete && detail != null) {
         MomentDeleteDialog(
@@ -506,6 +523,8 @@ internal fun PebbleDetailContent(
     connections: List<Connection> = emptyList(),
     /** The sharing row and its menu entry: who sees each part. */
     onWhoCanSee: () -> Unit = {},
+    /** The people row: who was there. Null draws no row (previews and tests that are not about it). */
+    onWhoWasThere: (() -> Unit)? = null,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -638,6 +657,12 @@ internal fun PebbleDetailContent(
                     )
                 }
             }
+            // None while the moment loads: the Path's seed does not know its people, and the question would be a wrong answer.
+            val peopleLine: @Composable (MomentDetail) -> WhoWasThereLine? = { moment ->
+                onWhoWasThere?.takeIf { !loading }?.let { open ->
+                    WhoWasThereLine(peopleNames(moment.people), onTap = open.takeIf { running == null })
+                }
+            }
             val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->
                 moment.voice?.let { note -> voice?.let { draw -> key(note.id) { draw(note) } } }
             }
@@ -675,6 +700,7 @@ internal fun PebbleDetailContent(
                             drawing = drawing,
                             bare = showsBare,
                             sharing = line(bare.detail),
+                            people = peopleLine(bare.detail),
                             print = running,
                             blocksModifier = Modifier.pageChrome(chrome),
                             marked = !classic,
@@ -709,6 +735,7 @@ internal fun PebbleDetailContent(
                                             domains = domains,
                                             voice = voice,
                                             sharing = line(shown),
+                                            people = peopleLine(shown),
                                             width = PebbleBlockLayout.boxWidth(this@BoxWithConstraints.maxWidth),
                                             rows = growth,
                                             stoneFocus = stoneFocus,

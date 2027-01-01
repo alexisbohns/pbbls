@@ -18,6 +18,7 @@ data class CompleteSnapshot(
     /** Read-only: a snapshot stored before several domains (#1515) holds one. Never written. */
     @SerialName("domain_id")
     val legacyDomainId: String? = null,
+    /** People to add to the moment's: never replacing them, and kept here until they are written (#1871). */
     @SerialName("soul_ids")
     val soulIds: List<String> = emptyList(),
     @SerialName("collection_id")
@@ -45,7 +46,7 @@ data class CompleteSnapshot(
                 domainIds
                     .ifEmpty { listOfNotNull(legacyDomainId) }
                     .filter { known == null || it in known.domainIds },
-            soulIds = if (known == null) soulIds else soulIds.filter { it in known.soulIds },
+            soulIds = soulIds,
             collectionId = collectionId?.takeIf { known == null || it in known.collectionIds },
         )
 

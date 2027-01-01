@@ -120,6 +120,8 @@ private val soulPebbles =
         momentFixture("p1", "Morning walk", daysAgo = 0, Valence.NEUTRAL_MEDIUM),
         momentFixture("p2", "Studio session", daysAgo = 3, Valence.HIGHLIGHT_LARGE),
         momentFixture("p3", "Quiet afternoon", daysAgo = 7, Valence.HIGHLIGHT_SMALL),
+        // Not a pebble yet: a person's page lists the moments they were at (#1871).
+        momentFixture("m4", "Coffee by the canal", daysAgo = 9, Valence.NEUTRAL_MEDIUM).copy(pebble = null),
     )
 
 private val previewCollections =
@@ -136,6 +138,26 @@ private val collectionPebbles =
     )
 
 private val previewZone: ZoneId = ZoneId.of("UTC")
+
+/** A person noted nowhere yet: one line, the iOS words. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 600, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 600, fontScale = 2f, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun SoulDetail_NoMoments() {
+    PebblesTheme {
+        SoulDetailContent(
+            hapticsOn = true,
+            uiState = SoulDetailUiState.Content(soul = previewSouls.first(), moments = emptyList()),
+            onBack = {},
+            onEditSoul = {},
+            onRetry = {},
+            onOpenMoment = {},
+            onDeletePebble = {},
+            familiesFor = { listOf("joy") },
+        )
+    }
+}
 
 @PreviewTest
 @PreviewWideTall

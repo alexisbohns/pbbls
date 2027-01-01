@@ -66,7 +66,7 @@ sealed interface EditPebbleEffect {
 }
 
 /**
- * Edit pebble (R5): emotion, domain, valence, souls, collection and privacy,
+ * Edit pebble (R5): emotion, domain, valence and collection,
  * written with `complete_pebble` and nothing else. The photo and the moment's
  * own fields are Edit moment's.
  *
@@ -138,9 +138,6 @@ class EditPebbleViewModel
         }
 
         fun onDraftChange(draft: PebbleDraft) = updateContent { it.copy(draft = draft, saveErrorRes = null) }
-
-        /** Wired into [app.pbbls.android.features.path.create.PebbleForm]'s soul picker — an inline soul creation fires the check (#852). */
-        fun onAchievementCheck() = achievements.fireCheck()
 
         fun dismiss() {
             if (content?.isSaving == true) return

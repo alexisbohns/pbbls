@@ -54,6 +54,7 @@ import app.pbbls.android.core.designsystem.readableWidth
 import app.pbbls.android.core.model.Domain
 import app.pbbls.android.core.model.PebbleAnswers
 import app.pbbls.android.core.model.SoulWithGlyph
+import app.pbbls.android.core.model.changedPeople
 import app.pbbls.android.core.ui.ReferenceStrings
 import app.pbbls.android.core.ui.ReferenceType
 import app.pbbls.android.core.ui.render.GlyphImage
@@ -96,12 +97,18 @@ fun RecordLifeStep(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
     onAchievementCheck: () -> Unit = {},
+    /** Someone was created in the chooser, and is chosen in it. */
+    onSoulCreated: (String) -> Unit = {},
+    /** The chooser closed; after [onSetSouls] when that was with Done. */
+    onChooserClosed: () -> Unit = {},
     /** Which domain the caption starts on: nothing at rest; a preview or a test seeds it. */
     initialCaptionDomainId: String? = null,
 ) {
     val refs = LocalReferenceDataService.current
     var lastTappedId by rememberSaveable { mutableStateOf(initialCaptionDomainId) }
-    var showsChooser by rememberSaveable { mutableStateOf(false) }
+
+    /** The people the chooser opened with; null while it is closed. */
+    var chooserStart by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     // The cache refreshes only on soul mutations, so the counts would lag every pebble recorded since launch (#1370).
     LaunchedEffect(Unit) { refs.refreshSouls() }
@@ -135,7 +142,7 @@ fun RecordLifeStep(
                     selection = answers.soulIds,
                     isLoaded = isSoulsLoaded,
                     onToggle = onToggleSoul,
-                    onMore = { showsChooser = true },
+                    onMore = { chooserStart = ArrayList(answers.soulIds) },
                     hapticsOn = hapticsOn,
                 )
             },
@@ -146,19 +153,25 @@ fun RecordLifeStep(
         )
     }
 
-    if (showsChooser) {
+    chooserStart?.let { start ->
         SoulChooserSheet(
             title = stringResource(R.string.souls_who_was_there),
-            currentSelection = answers.soulIds,
+            currentSelection = start,
             allowsSkip = true,
             startsPartial = false,
-            onDismiss = { showsChooser = false },
+            onDismiss = {
+                chooserStart = null
+                onChooserClosed()
+            },
             onConfirm = {
-                onSetSouls(it)
-                showsChooser = false
+                // Only what was changed in it: the moment's own people may have loaded behind it.
+                onSetSouls(changedPeople(start, it, answers.soulIds))
+                chooserStart = null
+                onChooserClosed()
             },
             hapticsOn = hapticsOn,
             onAchievementCheck = onAchievementCheck,
+            onCreated = { onSoulCreated(it.id) },
         )
     }
 }

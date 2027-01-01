@@ -3,7 +3,6 @@ package app.pbbls.android.core.model
 import app.pbbls.android.testing.UiFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -32,7 +31,6 @@ class PebbleDraftTest {
         assertEquals(source.happenedAt, draft.happenedAt)
         assertEquals(UiFixtures.joy.id, draft.emotionId)
         assertEquals("domain-1", draft.domainId)
-        assertEquals(listOf("soul-1"), draft.soulIds)
         assertEquals("collection-1", draft.collectionId)
         assertEquals(Valence.HIGHLIGHT_LARGE, draft.valence)
     }
@@ -40,15 +38,6 @@ class PebbleDraftTest {
     @Test
     fun `from a moment maps a null description to an empty string`() {
         assertEquals("", PebbleDraft.from(UiFixtures.momentDetail(description = null)).description)
-    }
-
-    @Test
-    fun `from a moment preserves every soul in order`() {
-        val source =
-            UiFixtures.momentDetail(
-                pebble = UiFixtures.momentPebble(souls = listOf(SoulRef("soul-1", "Heloise"), SoulRef("soul-2", "Ingrid"))),
-            )
-        assertEquals(listOf("soul-1", "soul-2"), PebbleDraft.from(source).soulIds)
     }
 
     @Test
@@ -65,7 +54,6 @@ class PebbleDraftTest {
         assertNull(draft.domainId)
         assertNull(draft.valence)
         assertNull(draft.collectionId)
-        assertTrue(draft.soulIds.isEmpty())
     }
 
     @Test
@@ -86,11 +74,10 @@ class PebbleDraftTest {
                 valence = Valence.NEUTRAL_SMALL,
                 emotionId = "emotion-1",
                 domainId = "domain-1",
-                soulIds = listOf("soul-1"),
                 collectionId = "collection-1",
             )
         assertEquals(
-            PebbleAnswers(Valence.NEUTRAL_SMALL, "emotion-1", listOf("domain-1"), listOf("soul-1"), "collection-1"),
+            PebbleAnswers(Valence.NEUTRAL_SMALL, "emotion-1", listOf("domain-1"), collectionId = "collection-1"),
             draft.answers,
         )
     }

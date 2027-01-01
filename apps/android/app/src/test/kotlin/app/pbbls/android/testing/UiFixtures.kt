@@ -137,6 +137,7 @@ object UiFixtures {
         pebble: MomentPebble? = momentPebble(),
         voice: VoiceNote? = null,
         sharing: MomentSharing? = null,
+        souls: List<SoulRef>? = null,
     ) = MomentDetail(
         id = id,
         name = name,
@@ -146,6 +147,7 @@ object UiFixtures {
         snaps = snaps,
         pebble = pebble,
         voice = voice,
+        souls = souls,
     ).let { detail -> sharing?.let(detail::withSharing) ?: detail }
 
     fun momentPebble(

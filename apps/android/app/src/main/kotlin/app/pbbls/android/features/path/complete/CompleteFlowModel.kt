@@ -65,10 +65,19 @@ class CompleteFlowModel(
         }
     }
 
-    fun toggleSoul(id: String) = select { a -> a.copy(soulIds = if (id in a.soulIds) a.soulIds - id else a.soulIds + id) }
+    /** Nobody joins or leaves while the set is being written: the card would show who was not saved. */
+    fun toggleSoul(id: String) {
+        if (isCompleting) return
+        select { a -> a.copy(soulIds = if (id in a.soulIds) a.soulIds - id else a.soulIds + id) }
+    }
 
     /** The chooser owns the order and plays its own tap haptics; the answers mirror it, silently. */
     fun setSouls(ids: List<String>) {
+        if (!isCompleting) settleSouls(ids)
+    }
+
+    /** The people as the moment has them or as they are being written: the one change a completion under way allows. */
+    fun settleSouls(ids: List<String>) {
         if (ids == answers.soulIds) return
         _state.update { it.copy(answers = it.answers.copy(soulIds = ids)) }
     }

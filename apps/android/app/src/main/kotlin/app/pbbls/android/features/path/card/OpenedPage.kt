@@ -36,6 +36,7 @@ import app.pbbls.android.features.path.card.block.logic.PebbleBlockLayout
 import app.pbbls.android.features.path.objects.MomentObject
 import app.pbbls.android.features.path.objects.MomentObjectDrawings
 import app.pbbls.android.features.path.objects.logic.MomentObjectSpec
+import app.pbbls.android.features.path.people.WhoWasThereLine
 import app.pbbls.android.features.path.sharing.SharingLine
 
 private val CALL_PAD_V = 8.dp
@@ -106,6 +107,7 @@ internal fun BareMomentBlocks(
     blockWidth: Dp,
     modifier: Modifier = Modifier,
     sharing: SharingLine? = null,
+    people: WhoWasThereLine? = null,
 ) {
     Column(
         modifier
@@ -117,6 +119,7 @@ internal fun BareMomentBlocks(
             detail = detail,
             voice = voice?.let { draw -> { draw() } },
             sharing = sharing,
+            people = people,
             modifier = Modifier.padding(bottom = CardLayout.BLOCKS_GAP),
         )
         // A tap anywhere on the empty box asks to fill it; the button under it is TalkBack's route.
@@ -155,6 +158,7 @@ internal fun BareMomentBlocks(
  * @param detail the bare side: the moment as it was, under a print.
  * @param objectModifier goes on the object: the flight's shared bounds.
  * @param sharing who can see the moment, for the bare blocks.
+ * @param people who was there, for the bare blocks.
  * @param bare whether the bare object and blocks are on the page.
  * @param print the print under way; null at rest.
  * @param blocksModifier goes on the bare blocks: the page's chrome.
@@ -177,6 +181,7 @@ internal fun OpenedPage(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
     bare: Boolean = true,
     sharing: SharingLine? = null,
+    people: WhoWasThereLine? = null,
     print: MarkPrintState? = null,
     blocksModifier: Modifier = Modifier,
     marked: Boolean = true,
@@ -214,6 +219,7 @@ internal fun OpenedPage(
                             voice = voice,
                             blockWidth = PebbleBlockLayout.boxWidth(maxWidth),
                             sharing = sharing,
+                            people = people,
                             modifier = blocksModifier.padding(top = CardLayout.BLOCKS_GAP, bottom = CardLayout.PAGE_FOOT),
                         )
                     }

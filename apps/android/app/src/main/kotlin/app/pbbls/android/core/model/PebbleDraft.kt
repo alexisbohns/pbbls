@@ -17,16 +17,15 @@ data class PebbleDraft(
     val emotionId: String? = null,
     val domainId: String? = null,
     val valence: Valence? = null,
-    val soulIds: List<String> = emptyList(),
     val collectionId: String? = null,
     /** What [from] found on the pebble: [PebbleCompletePayload.edit] omits a set still equal to it. */
     val prefillDomainId: String? = null,
     val prefillCollectionId: String? = null,
     val prefilled: Boolean = false,
 ) {
-    /** The pebble half, for `complete_pebble`. */
+    /** The pebble half, for `complete_pebble`. No people: they are the moment's (#1871). */
     val answers: PebbleAnswers
-        get() = PebbleAnswers(valence, emotionId, listOfNotNull(domainId), soulIds, collectionId)
+        get() = PebbleAnswers(valence, emotionId, listOfNotNull(domainId), collectionId = collectionId)
 
     companion object {
         /**
@@ -42,7 +41,6 @@ data class PebbleDraft(
                 emotionId = pebble?.emotion?.id,
                 domainId = pebble?.domains?.firstOrNull()?.id,
                 valence = pebble?.valence,
-                soulIds = pebble?.souls?.map { it.id }.orEmpty(),
                 collectionId = pebble?.collections?.firstOrNull()?.id,
                 prefillDomainId = pebble?.domains?.firstOrNull()?.id,
                 prefillCollectionId = pebble?.collections?.firstOrNull()?.id,

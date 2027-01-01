@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,7 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PebbleCollection
 import app.pbbls.android.core.model.PebbleCompletePayload
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.features.path.card.block.PEBBLE_BLOCK_TAG
 import app.pbbls.android.features.path.objects.choosing.PickerTags
 import app.pbbls.android.features.path.objects.logic.MomentObjects
@@ -213,7 +215,7 @@ class CompleteFlowTest : AppUiTest() {
         val sent = writes.completed.single()
         assertEquals("moment-1", sent.momentId)
         assertEquals(listOf("domain-2", "domain-1"), sent.domainIds)
-        assertEquals(listOf("soul-1"), sent.soulIds)
+        assertEquals(listOf("moment-1" to listOf("soul-1")), writes.people)
         assertEquals(emptyList<String>(), sent.collectionIds)
         compose.onNodeWithContentDescription(string(R.string.record_karma_a11y, 4)).assertIsDisplayed()
 
@@ -225,6 +227,40 @@ class CompleteFlowTest : AppUiTest() {
         // The proposal went with the completion (the fixture moment has no photo, words or voice); keeping it wrote nothing.
         assertEquals(1, writes.completed.size)
         assertEquals(MomentObjects.TAG.slug, writes.completed.single().skin)
+    }
+
+    @Test
+    fun `the chooser opened before the moment has loaded takes nobody off`() {
+        memory.markValenceHelpSeen("user-1")
+        armFixtures()
+        skipOnboarding()
+        launch()
+        signIn()
+        openPath()
+        compose.onAllNodesWithTag(JourneyTags.PATH_PEBBLE_ROW)[0].performClick()
+        compose.waitForIdle()
+        val gate = CompletableDeferred<Unit>()
+        moments.momentGate = gate
+        moments.moments =
+            mapOf(
+                "moment-1" to
+                    UiFixtures.momentDetail(id = "moment-1", name = "Swim", pebble = null, souls = listOf(SoulRef("soul-lea", "Léa"))),
+            )
+        refs.souls = refs.souls + UiFixtures.soul(id = "soul-lea", name = "Léa")
+        onText(R.string.complete_cta).performScrollTo().performClick()
+        walkToLife()
+        compose.onNodeWithText("Testworld").performClick()
+        onText(R.string.souls_more).performClick()
+        compose.waitForIdle()
+        gate.complete(Unit)
+        compose.waitForIdle()
+        // The sheet's own Mo is drawn after the strip's.
+        compose.onAllNodes(hasText("Mo") and isToggleable()).onLast().performClick()
+        onText(R.string.souls_done_count, 1).performClick()
+        compose.waitForIdle()
+        makeThePebble()
+
+        assertEquals(listOf("moment-1" to listOf("soul-lea", "soul-1")), writes.people)
     }
 
     @Test

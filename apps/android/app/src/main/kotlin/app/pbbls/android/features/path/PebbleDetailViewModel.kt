@@ -21,6 +21,7 @@ import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.di.DefaultDispatcher
 import app.pbbls.android.features.path.card.block.WaxSealImages
 import app.pbbls.android.features.path.card.block.logic.PebbleBlockContent
@@ -32,6 +33,7 @@ import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.MomentObjectSnapshot
 import app.pbbls.android.features.path.objects.logic.MomentObjects
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
+import app.pbbls.android.features.path.people.PeopleWrites
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -133,6 +135,8 @@ class PebbleDetailViewModel
         private val reference: ReferenceDataServicing,
         /** The grain tiles and wax seals the page draws are made here, off the main thread. */
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+        /** The people's writes under way, whichever screen made them. */
+        private val peopleWrites: PeopleWrites = PeopleWrites(),
     ) : ViewModel() {
         /** The page's one player: the voice is only ever listened to here. */
         val player: VoicePlayer = machines.player(viewModelScope)
@@ -264,6 +268,12 @@ class PebbleDetailViewModel
         fun onResumed() {
             resumeCount += 1
             if (resumeCount > 1) {
+                // Complete closed on a write of the people that had no answer.
+                val id = momentId
+                if (id != null && peopleWrites.takeStalePage(id)) {
+                    onPeopleUnknown(id)
+                    return
+                }
                 // A local read, before the network one: a ✕ from Complete is on screen at once, and offline too.
                 detail?.let {
                     hasDraft = draftFor(it)
@@ -305,6 +315,7 @@ class PebbleDetailViewModel
         }
 
         private suspend fun fetch(id: String) {
+            peopleWrites.awaitIdle(id)
             runCatchingCancellable { moments.loadMoment(id) }
                 .fold(
                     onSuccess = {
@@ -504,6 +515,33 @@ class PebbleDetailViewModel
             publish()
             pathChanges.send(PathChange.Audience(current.id))
             reload()
+        }
+
+        /** The people "Who was there?" saved or read again: the row and the card say them at once, then the page re-reads. */
+        fun onPeople(
+            momentId: String,
+            people: List<SoulRef>,
+        ) {
+            val current = detail?.takeIf { it.id == momentId } ?: return
+            detail = current.withPeople(people)
+            publish()
+            pathChanges.send(PathChange.People(current.id))
+            reload()
+        }
+
+        /** A write of the people had no answer, nor had the read after it: the page loads afresh rather than show an old list. */
+        fun onPeopleUnknown(momentId: String) {
+            if (detail?.id != momentId) return
+            detail = null
+            pathChanges.send(PathChange.People(momentId))
+            load()
+        }
+
+        /** A write found the moment deleted, on another device: the page closes as if it had been deleted here. */
+        fun onMomentGone(momentId: String) {
+            if (detail?.id != momentId) return
+            pathChanges.send(PathChange.MomentDeleted(momentId))
+            _effects.emit(PebbleDetailEffect.MomentDeleted)
         }
 
         // MARK: - Delete

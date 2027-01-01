@@ -75,11 +75,11 @@ class EditPebbleViewModelTest {
             h.viewModel.start("moment-1")
             advanceUntilIdle()
             val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-            h.viewModel.onDraftChange(state.draft.copy(soulIds = listOf("soul-9")))
+            h.viewModel.onDraftChange(state.draft.copy(domainId = "domain-9"))
             h.viewModel.save()
             advanceUntilIdle()
             assertEquals(
-                PebbleCompletePayload("moment-1", UiFixtures.joy.id, 2, 1, null, listOf("soul-9"), null),
+                PebbleCompletePayload("moment-1", UiFixtures.joy.id, 2, 1, listOf("domain-9")),
                 h.writes.completed.single(),
             )
             assertTrue(h.writes.saved.isEmpty())
@@ -187,7 +187,7 @@ class EditPebbleViewModelTest {
             val h = Harness(backgroundScope)
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 7
-            saveSoulsChange(h)
+            saveAChange(h)
 
             assertNull(h.karma.activeCapsule)
         }
@@ -198,7 +198,7 @@ class EditPebbleViewModelTest {
             val h = Harness(backgroundScope)
             h.writes.karmaTotalBefore = 7
             h.writes.karmaTotalAfter = 8
-            saveSoulsChange(h)
+            saveAChange(h)
 
             assertEquals(KarmaEarnedContent(1, KarmaReason.PEBBLE_ENRICHED), h.karma.activeCapsule)
         }
@@ -209,22 +209,22 @@ class EditPebbleViewModelTest {
             val before = Harness(backgroundScope)
             before.writes.karmaTotalBefore = null
             before.writes.karmaTotalAfter = 8
-            saveSoulsChange(before)
+            saveAChange(before)
             assertNull(before.karma.activeCapsule)
 
             val after = Harness(backgroundScope)
             after.writes.karmaTotalBefore = 7
             after.writes.karmaTotalAfter = null
-            saveSoulsChange(after)
+            saveAChange(after)
             assertNull(after.karma.activeCapsule)
         }
 
-    private fun TestScope.saveSoulsChange(h: Harness) {
+    private fun TestScope.saveAChange(h: Harness) {
         h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
         h.viewModel.start("moment-1")
         advanceUntilIdle()
         val state = h.viewModel.uiState.value as EditPebbleUiState.Content
-        h.viewModel.onDraftChange(state.draft.copy(soulIds = listOf("soul-9")))
+        h.viewModel.onDraftChange(state.draft.copy(domainId = "domain-9"))
         h.viewModel.save()
         advanceUntilIdle()
     }
@@ -253,14 +253,14 @@ class EditPebbleViewModelTest {
             h.read.moments = mapOf("moment-1" to UiFixtures.momentDetail())
             h.viewModel.start("moment-1")
             advanceUntilIdle()
-            val edited = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.copy(soulIds = listOf("soul-9"))
+            val edited = (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.copy(domainId = "domain-9")
             h.viewModel.onDraftChange(edited)
 
             h.viewModel.start("moment-1")
             advanceUntilIdle()
 
             assertEquals(listOf("moment-1"), h.read.loadedMomentIds)
-            assertEquals(listOf("soul-9"), (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.soulIds)
+            assertEquals("domain-9", (h.viewModel.uiState.value as EditPebbleUiState.Content).draft.domainId)
         }
 
     @Test

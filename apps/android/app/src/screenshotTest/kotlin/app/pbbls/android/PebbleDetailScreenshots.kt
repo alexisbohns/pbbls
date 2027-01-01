@@ -15,6 +15,7 @@ import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSnap
 import app.pbbls.android.core.model.PebbleCollection
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.core.ui.MomentDeleteDialog
@@ -121,6 +122,7 @@ private fun PagePreview(
             onEditPebble = {},
             onDelete = {},
             onRetry = {},
+            onWhoWasThere = {},
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
             domains = PebbleCardFixtures.domains,
@@ -490,4 +492,32 @@ fun PebbleDetailBlocksClassicNoPhoto() {
 @Composable
 fun PebbleDetailBareLargeFont() {
     PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4) }
+}
+
+// ---- Who was there (#1871, #1915) ----
+
+/** A shared moment with two people: the row under who can see it (canvas A8). */
+private val momentWithPeople: MomentDetail =
+    PebbleCardFixtures.f4.copy(
+        description = null,
+        audience = MomentAudience.PEOPLE.wire,
+        audienceConnectionIds = listOf("c-lea"),
+        souls = listOf(SoulRef("s-lea", "Léa"), SoulRef("s-tom", "Tom")),
+    )
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1000, locale = "fr")
+@Preview(showBackground = true, widthDp = 412, heightDp = 1000, locale = "fr", uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_WhoWasThere() {
+    PebblesTheme { PagePreview(detail = momentWithPeople) }
+}
+
+/** Large text and many people: the names wrap in their row. */
+@PreviewTest
+@Preview(showBackground = true, widthDp = 412, heightDp = 1200, fontScale = 2f)
+@Composable
+fun PebbleDetail_WhoWasThereLargeText() {
+    val people = listOf("Camille", "Inès", "Léa", "Mamie Jo", "Théo", "Tom").map { SoulRef("s-$it", it) }
+    PebblesTheme { PagePreview(detail = momentWithPeople.copy(souls = people)) }
 }

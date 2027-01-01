@@ -62,6 +62,14 @@ private fun PebbleRowGallery() {
         )
         PebbleRow(
             hapticsOn = true,
+            moment = MomentPreviewFixtures.pathMoment(id = "bare", name = "Not a pebble yet", pebble = null),
+            families = null,
+            onTap = {},
+            onDelete = {},
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PebbleRow(
+            hapticsOn = true,
             moment = moment("Emotions not loaded", Valence.LOWLIGHT_SMALL),
             families = null,
             onTap = {},

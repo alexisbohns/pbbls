@@ -60,7 +60,7 @@ private object LabReferenceData : ReferenceDataServicing {
 
     override suspend fun load() = Unit
 
-    override suspend fun refreshSouls() = Unit
+    override suspend fun refreshSouls() = true
 
     override suspend fun refreshCollections() = Unit
 

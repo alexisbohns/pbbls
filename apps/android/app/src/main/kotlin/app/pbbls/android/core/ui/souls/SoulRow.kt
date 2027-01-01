@@ -40,13 +40,13 @@ import app.pbbls.android.core.ui.SoulMark
 
 private val ROW_GLYPH = 28.dp
 
-/** The count's small pebble mark, drawn beside the number as in the mocks. */
+/** How many moments, beside the small pebble mark of the mocks. */
 @Composable
 private fun SoulCount(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val description = pluralStringResource(R.plurals.pebbles_count, count, count)
+    val description = pluralStringResource(R.plurals.moments_count, count, count)
     Row(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,

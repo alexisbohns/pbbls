@@ -68,6 +68,7 @@ import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CoroutineScope
@@ -180,7 +181,9 @@ class PebbleDetailPrintTest {
         compose.mainClock.advanceTimeBy(PAST_THE_END_MS)
         assertLanded(vm)
 
-        compose.onAllNodes(hasContentDescription("?", substring = true)).assertCountEquals(0)
+        // The empty block's questions are gone; "Who was there?" is a row of its own.
+        val whoWasThere = hasContentDescription(context.getString(R.string.souls_who_was_there))
+        compose.onAllNodes(hasContentDescription("?", substring = true) and !whoWasThere).assertCountEquals(0)
         val stone = compose.onNode(announced)
         stone.assertIsFocused()
         stone.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
@@ -485,7 +488,7 @@ class PebbleDetailPrintTest {
         compose.setContent {
             PebblesTheme {
                 PebblesTestHarness(FakeServices(referenceData = reference)) {
-                    PebbleDetailScreen(momentId = "m1", viewModel = vm, sharing = fakeSharing())
+                    PebbleDetailScreen(momentId = "m1", viewModel = vm, sharing = fakeSharing(), people = fakeWhoWasThere())
                 }
             }
         }
@@ -531,6 +534,7 @@ class PebbleDetailPrintTest {
                             momentId = "m1",
                             viewModel = vm,
                             sharing = fakeSharing(),
+                            people = fakeWhoWasThere(),
                             onCompleteRequested = onComplete,
                             haptics = { haptics += it },
                         )
