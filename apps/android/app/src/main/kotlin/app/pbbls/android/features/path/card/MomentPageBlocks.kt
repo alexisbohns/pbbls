@@ -25,12 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.R
@@ -86,7 +83,13 @@ internal fun MomentPageBlocks(
                 if (index > 0) HorizontalDivider(thickness = HAIRLINE, color = colors.cardRule)
                 when (block) {
                     PageBlock.SHARING -> sharing?.let { SharingRow(it) }
-                    PageBlock.PEOPLE -> people?.let { PeopleRow(it) }
+                    PageBlock.PEOPLE ->
+                        people?.let {
+                            Column {
+                                PeopleRow(it)
+                                it.below?.invoke()
+                            }
+                        }
                     PageBlock.NOTE ->
                         Text(
                             text = detail.description.orEmpty(),
@@ -177,7 +180,7 @@ private fun SharingRow(sharing: SharingLine) {
     PageRow(sharing.level.glyph, sharing.label, spoken, sharing.onTap)
 }
 
-/** Nobody can say who sees the moment: the line says it, with the button that reads the moment. */
+/** Nobody can say who sees the moment: the line says it, with the button that reads the moment. The page announces it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun UnsureRow(sharing: SharingLine) {
@@ -187,7 +190,6 @@ private fun UnsureRow(sharing: SharingLine) {
             text = sharing.label,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.ink,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (sharing.isChecking) {
             LoadingIndicator(Modifier.align(Alignment.End).size(ROW_MIN_HEIGHT))

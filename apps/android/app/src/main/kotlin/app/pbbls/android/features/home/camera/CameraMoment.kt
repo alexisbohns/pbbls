@@ -4,14 +4,17 @@ import android.util.Log
 import androidx.annotation.StringRes
 import app.pbbls.android.R
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.AnotherAccount
 import app.pbbls.android.core.data.CameraPhotos
 import app.pbbls.android.core.data.KeepOnce
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.OwnedWrites
 import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.data.SnapUploadCoordinator
 import app.pbbls.android.core.data.UnansweredSave
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.AttachedSnap
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentSavePayload
@@ -33,8 +36,6 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 
 private const val TAG = "home-camera"
-
-private class AnotherAccount : Exception("not the account this photo is for")
 
 /**
  * What Home shows of the camera moment: the camera piece is off (0.6, D6) and "Saving your photo…"
@@ -117,20 +118,10 @@ class CameraMoment(
         val isOwners get() = userId == this@CameraMoment.userId()
 
         val keep =
-            KeepOnce(OwnedWrites(this), reads, unanswered) {
+            KeepOnce(OwnedWrites(writes) { isOwners }, reads, unanswered) {
                 this.unanswered = it
                 remember()
             }
-    }
-
-    /** `save_moment` for the owner only: looking for a lost save takes time, and the account may have changed since. */
-    private inner class OwnedWrites(
-        private val shot: Shot,
-    ) : MomentWriteServicing by writes {
-        override suspend fun saveMoment(payload: MomentSavePayload): String {
-            if (!shot.isOwners) throw AnotherAccount()
-            return writes.saveMoment(payload)
-        }
     }
 
     /** What outlives the process of a photo in Storage and not known to be a moment yet. */
@@ -162,7 +153,7 @@ class CameraMoment(
             val photo = AttachedSnap(id = sent.snapId, localThumb = ByteArray(0), state = AttachedSnap.UploadState.UPLOADED)
             val snaps = makeSnaps().apply { seedExisting(FormSnap.Pending(photo)) }
             Shot(null, WholeSecondTimestampSerializer.parse(sent.shutter), sent.userId, snaps, sent.unanswered)
-        }.onFailure { Log.e(TAG, "the photo of another process could not be found again", it) }.getOrNull()
+        }.onFailure { logFailure(TAG, "the photo of another process could not be found again", it) }.getOrNull()
 
     /** To saved state as it changes, and before a save is sent: the process can go at any point of it. */
     private fun remember() {
@@ -327,7 +318,7 @@ class CameraMoment(
                 null
             },
             onFailure = { error ->
-                Log.e(TAG, "camera save_moment failed", error)
+                logFailure(TAG, "camera save_moment failed", error)
                 when {
                     error is AnotherAccount -> R.string.record_signed_out_error
                     error.isRefusal() -> R.string.home_quick_error

@@ -1,6 +1,5 @@
 package app.pbbls.android.features.consent
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +12,7 @@ import app.pbbls.android.core.data.ConsentServicing
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.ConsentGateLogic
 import app.pbbls.android.core.model.ConsentKind
@@ -156,7 +156,7 @@ class ConsentGateViewModel
                     if (uid != userId) return@onSuccess
                     resolve(uid, ConsentGateLogic.missing(active))
                 }.onFailure { error ->
-                    Log.e(TAG, "record consent failed", error)
+                    logFailure(TAG, "record consent failed", error)
                     if (uid != userId) return@onFailure
                     _uiState.update {
                         (it as? ConsentGateUiState.Required)
@@ -191,7 +191,7 @@ class ConsentGateViewModel
                         if (uid != userId) return@onSuccess
                         resolve(uid, ConsentGateLogic.missing(active))
                     }.onFailure { error ->
-                        Log.e(TAG, "consent check failed", error)
+                        logFailure(TAG, "consent check failed", error)
                         if (uid != userId) return@onFailure
                         _uiState.value = ConsentGateUiState.Failed(consentErrorMessage(error.toDataError()))
                     }

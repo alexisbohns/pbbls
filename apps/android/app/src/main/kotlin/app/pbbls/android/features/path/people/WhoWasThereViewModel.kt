@@ -8,13 +8,16 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.AchievementsServicing
 import app.pbbls.android.core.data.CompleteSnapshotStoring
+import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaNotificationService
+import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.KarmaReason
@@ -24,6 +27,7 @@ import app.pbbls.android.core.model.changedPeople
 import app.pbbls.android.core.model.settledPeople
 import app.pbbls.android.core.model.touchedPeople
 import app.pbbls.android.core.ui.momentWriteErrorRes
+import app.pbbls.android.core.ui.souls.SoulLinking
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -59,9 +63,15 @@ data class WhoWasThereState(
     @StringRes val errorRes: Int? = null,
     /** How many failed: one that fails like the last is said again. */
     val failures: Int = 0,
+    /** Which of the people just chosen are connections (F16); null when nobody is signed in to ask for. */
+    val linking: SoulLinking? = null,
+    /** Who was there when the sheet opened, whatever its failed writes have settled since. */
+    val openedOn: List<String> = before.map { it.id },
 ) {
     /** Every write was answered: the same people have nothing to send. */
     val isSure: Boolean get() = unsure.isEmpty() && inherited.isEmpty()
+
+    val isBusy: Boolean get() = isSaving || linking?.isSaving == true
 }
 
 sealed interface WhoWasThereEffect {
@@ -69,6 +79,8 @@ sealed interface WhoWasThereEffect {
     data class Saved(
         val momentId: String,
         val people: List<SoulRef>,
+        /** Those chosen since the sheet opened, in the order they were. */
+        val added: List<String> = emptyList(),
     ) : WhoWasThereEffect
 
     /** A write did not land, and the moment read again has [people]. */
@@ -102,6 +114,8 @@ class WhoWasThereViewModel
         private val achievements: AchievementsServicing,
         private val haptics: HapticsPreference,
         private val peopleWrites: PeopleWrites,
+        private val connections: ConnectionsServicing,
+        private val declines: LinkDeclining,
     ) : ViewModel() {
         private val _sheet = MutableStateFlow<WhoWasThereState?>(null)
 
@@ -116,6 +130,12 @@ class WhoWasThereViewModel
 
         private var isOpening = false
 
+        private val ownerId: String?
+            get() =
+                supabase.session
+                    ?.user
+                    ?.id
+
         /**
          * Opens on the people [detail] shows, unless this phone is still writing them or a write of them had no answer: the page
          * may be old then, and the moment is read first. When it cannot be, the page loads afresh and says so.
@@ -125,7 +145,7 @@ class WhoWasThereViewModel
             val id = detail.id
             val lock = peopleWrites.lockOf(id)
             if (!lock.isLocked && peopleWrites.unsure(id).isEmpty()) {
-                _sheet.value = WhoWasThereState(id, detail.pebble?.id, detail.people)
+                _sheet.value = WhoWasThereState(id, detail.pebble?.id, detail.people, linking = linking(detail.people))
                 return
             }
             isOpening = true
@@ -135,7 +155,8 @@ class WhoWasThereViewModel
                         .withLock { readPeople(id) }
                         .onSuccess {
                             effectsOut.emit(WhoWasThereEffect.Reread(id, it))
-                            _sheet.value = WhoWasThereState(id, detail.pebble?.id, it, inherited = peopleWrites.unsure(id))
+                            _sheet.value =
+                                WhoWasThereState(id, detail.pebble?.id, it, inherited = peopleWrites.unsure(id), linking = linking(it))
                         }.onFailure {
                             effectsOut.emit(
                                 if (it is NoSuchElementException) WhoWasThereEffect.MomentGone(id) else WhoWasThereEffect.Unknown(id),
@@ -147,10 +168,13 @@ class WhoWasThereViewModel
             }
         }
 
-        /** Ignored while a save runs: what it did must be said. */
+        private fun linking(before: List<SoulRef>): SoulLinking? =
+            ownerId?.let { SoulLinking(before.ids(), it, connections, declines, viewModelScope).apply { load() } }
+
+        /** Ignored while a save or a link runs: what it did must be said. */
         fun close() {
             val state = _sheet.value ?: return
-            if (state.isSaving) return
+            if (state.isBusy) return
             _sheet.value = null
             if (state.isUnread) effectsOut.emit(WhoWasThereEffect.Unknown(state.momentId))
         }
@@ -164,7 +188,7 @@ class WhoWasThereViewModel
          */
         fun save(chosen: List<String>) {
             val opened = _sheet.value ?: return
-            if (opened.isSaving) return
+            if (opened.isBusy) return
             if (opened.isSure && chosen.toSet() == opened.before.ids().toSet()) {
                 _sheet.value = null
                 return
@@ -195,20 +219,20 @@ class WhoWasThereViewModel
             val state = opened.settledOn(now)
             val people = named(changedPeople(state.before.ids(), chosen, now.ids()), state.before + now)
             if (state.isSure && people.ids().toSet() == now.ids().toSet()) {
-                saved(state, people, karmaBefore = null)
+                saved(state, chosen, people, karmaBefore = null)
                 return
             }
             // An old pebble is brought up to the karma scale by this write: the difference is this one's, as Edit pebble's.
             val karmaBefore = state.pebbleId?.let { writes.karmaTotal(it) }
             runCatchingCancellable { writes.setMomentSouls(state.momentId, people.ids()) }
-                .onSuccess { saved(state, people, karmaBefore) }
+                .onSuccess { saved(state, chosen, people, karmaBefore) }
                 .onFailure { onSaveFailed(state, chosen, karmaBefore, it) }
         }
 
         /** The moment's people now; a failure is a [NoSuchElementException] when there is no such moment any more. */
         private suspend fun readPeople(momentId: String): Result<List<SoulRef>> =
             runCatchingCancellable { reads.loadMoment(momentId).people }
-                .onFailure { Log.w(TAG, "the moment's people could not be read", it) }
+                .onFailure { logFailure(TAG, "the moment's people could not be read", it, Log.WARN) }
 
         /** The choice starts from what [now] says of the writes that had no answer. */
         private fun WhoWasThereState.settledOn(now: List<SoulRef>): WhoWasThereState {
@@ -240,13 +264,14 @@ class WhoWasThereViewModel
 
         private suspend fun saved(
             state: WhoWasThereState,
+            chosen: List<String>,
             people: List<SoulRef>,
             karmaBefore: Int?,
         ) {
             peopleWrites.answered(state.momentId)
             forgetInDraft(state.momentId, people.ids())
             _sheet.value = null
-            effectsOut.emit(WhoWasThereEffect.Saved(state.momentId, people))
+            effectsOut.emit(WhoWasThereEffect.Saved(state.momentId, people, chosen.filter { it in people.ids() } - state.openedOn.toSet()))
             state.pebbleId?.let { settlePebble(it, karmaBefore) }
         }
 
@@ -266,10 +291,7 @@ class WhoWasThereViewModel
             momentId: String,
             people: List<String>,
         ) {
-            val owner =
-                supabase.session
-                    ?.user
-                    ?.id ?: return
+            val owner = ownerId ?: return
             val draft = snapshots.load(momentId, owner) ?: return
             val rest = draft.withoutPeople(people)
             if (rest != draft) snapshots.save(momentId, owner, rest)
@@ -281,7 +303,7 @@ class WhoWasThereViewModel
             karmaBefore: Int?,
             failure: Throwable,
         ) {
-            Log.e(TAG, "set_moment_souls failed", failure)
+            logFailure(TAG, "set_moment_souls failed", failure)
             val error = failure.toDataError()
             if (error == DataError.NotFound) {
                 gone(state.momentId)
@@ -312,7 +334,7 @@ class WhoWasThereViewModel
             val settled = now?.let { unsure.settledOn(it) }
             // Only a change shows in a read: the old list sent again and found there proves nothing of an earlier write.
             if (now != null && touched.isNotEmpty() && settled?.before?.ids()?.toSet() == chosen.toSet()) {
-                saved(settled, now, karmaBefore)
+                saved(settled, chosen, now, karmaBefore)
                 return
             }
             if (now != null) effectsOut.emit(WhoWasThereEffect.Reread(state.momentId, now))

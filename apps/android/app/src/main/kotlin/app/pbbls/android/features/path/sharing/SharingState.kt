@@ -32,6 +32,8 @@ data class SharingState(
     val selectedIds: Set<String> = saved.connectionIds,
     val photo: PhotoAnswer = PhotoAnswer(current = saved.photosShared.takeIf { saved.level.canCarryPhoto }),
     val connections: List<Connection> = emptyList(),
+    /** Whom the sheet was opened for, named by the tap before it. */
+    private val picked: Connection? = null,
     val people: PeoplePhase = PeoplePhase.LOADING,
     val isSaving: Boolean = false,
     @StringRes val errorRes: Int? = null,
@@ -40,6 +42,11 @@ data class SharingState(
     /** A save's answer was lost: the server may hold another choice than [saved], so any choice can be saved again. */
     val isUnchecked: Boolean = false,
 ) {
+    /** For the names of who sees it: whoever the sheet was opened for keeps theirs while the list does not come. */
+    val named: List<Connection>
+        get() =
+            if (people == PeoplePhase.LOADED) connections else (connections + listOfNotNull(picked)).distinctBy { it.connectionId }
+
     /** The photo question applies: the moment has one, and someone else can see it. */
     val asksPhoto: Boolean get() = hasPhoto && level.canCarryPhoto
 
@@ -69,6 +76,8 @@ data class SharingState(
             detail: MomentDetail,
             saved: MomentSharing,
             root: SharingPage,
+            /** Someone to find picked beside whoever sees the moment; a wider audience shows it to them already. */
+            picked: Connection? = null,
         ): SharingState =
             SharingState(
                 momentId = detail.id,
@@ -76,6 +85,17 @@ data class SharingState(
                 hasText = !detail.name.isNullOrBlank() || detail.hasWords,
                 saved = saved,
                 root = root,
-            )
+            ).let {
+                val widens = picked != null && it.level != MomentAudience.CONNECTIONS && it.level != MomentAudience.PUBLIC
+                if (widens) {
+                    it.copy(
+                        level = MomentAudience.PEOPLE,
+                        selectedIds = it.selectedIds + picked.connectionId,
+                        picked = picked,
+                    )
+                } else {
+                    it
+                }
+            }
     }
 }

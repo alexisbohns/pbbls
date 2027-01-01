@@ -43,6 +43,9 @@ class FakeMomentServer :
     val faults = ArrayDeque<Fault?>()
     var readsFail = false
 
+    /** How many of the next reads of a moment fail, before they work again. */
+    var failingReads = 0
+
     /** Holds every save in flight until completed. */
     var gate: CompletableDeferred<Unit>? = null
     private var made = 0
@@ -110,7 +113,8 @@ class FakeMomentServer :
     private fun read(lookup: String) {
         lookups += lookup
         onLookup()
-        if (readsFail) throw IOException("offline")
+        // As supabase-kt words it: what is looked for is in the URL.
+        if (readsFail) throw IOException("HTTP request to https://fake.supabase.test/?$lookup failed")
     }
 
     /** Every audience asked for, landed or not. */
@@ -149,6 +153,10 @@ class FakeMomentServer :
     override suspend fun loadMoment(momentId: String): MomentDetail {
         val seen = moments.firstOrNull { it.id == momentId }
         readGate?.await()
+        if (failingReads > 0) {
+            failingReads -= 1
+            throw IOException("offline")
+        }
         if (seen != null && !readsFail) return seen
         if (readsFail) throw IOException("offline")
         return moments.first { it.id == momentId }

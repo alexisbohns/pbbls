@@ -140,7 +140,7 @@ class MomentReadService
                     }.decodeList<JsonElement>()
             return rows.mapNotNull { row ->
                 runCatchingCancellable { ROWS.decodeFromJsonElement<MomentDetail>(row) }
-                    .onFailure { Log.e(TAG, "a moment that does not decode was skipped", it) }
+                    .onFailure { logFailure(TAG, "a moment that does not decode was skipped", it) }
                     .getOrNull()
             }
         }

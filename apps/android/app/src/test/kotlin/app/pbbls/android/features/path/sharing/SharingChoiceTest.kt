@@ -247,6 +247,50 @@ class SharingChoiceTest {
             assertEquals(listOf(true), profiles.setUsualPhotoAnswerCalls)
         }
 
+    /** The page saves its last text between the press and the share, and a read may land meanwhile. */
+    @Test
+    fun `a photo that came after the press is not shown, whatever the usual answer is`() =
+        runTest {
+            profiles.usualPhotoAnswer = true
+            val choice = loaded(hasPhoto = false)
+            choice.tapPerson("lea")
+            assertTrue(choice.hold())
+            choice.contentChanged("Swim", null, hasPhoto = true, hasVoice = false)
+            settle()
+
+            assertEquals(ShareOutcome.Shared, choice.share("m-1"))
+            settle()
+
+            val named = MomentSharing.of(PEOPLE, setOf("lea"), photosShared = false)
+            assertEquals(listOf("m-1" to named), writes.audiences)
+            assertEquals("the server holds what was sent", named, choice.now.saved)
+            assertTrue("nobody answered a question", profiles.setUsualPhotoAnswerCalls.isEmpty())
+        }
+
+    @Test
+    fun `a share refused is tried again without the photo that came after its press`() =
+        runTest {
+            profiles.usualPhotoAnswer = true
+            for (failure in listOf(postgrestException("audience_not_allowed"), IOException("offline"))) {
+                writes.audiences.clear()
+                val choice = loaded(hasPhoto = false)
+                choice.tapPerson("lea")
+                choice.hold()
+                choice.contentChanged("Swim", null, hasPhoto = true, hasVoice = false)
+                settle()
+                writes.failOnAudience = failure
+                choice.share("m-1")
+                choice.momentRead(MomentSharing.ONLY_ME)
+                assertEquals("$failure", ShareOutcome.Shared, choice.share("m-1"))
+                settle()
+                assertEquals(
+                    "$failure",
+                    listOf("m-1" to MomentSharing.of(PEOPLE, setOf("lea"), photosShared = false)),
+                    writes.audiences,
+                )
+            }
+        }
+
     // ---- What there is to show ----
 
     @Test

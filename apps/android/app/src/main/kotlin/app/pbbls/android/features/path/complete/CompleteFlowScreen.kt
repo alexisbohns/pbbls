@@ -91,8 +91,8 @@ private const val STEP_TRANSITION_MS = 280
 /**
  * The Complete flow (#1048): a moment becomes a pebble in four questions (F17), then
  * an end screen, then "Sa carte" (#1744). A full-screen modal entry (A-14). ✕ never
- * asks (A-4); the answers stay in the per-moment autosave. [onDismiss] is every exit
- * that lands nowhere: ✕ and back ("Record another" is the host's own lambda). [onFinished] is the flow
+ * asks (A-4); the answers stay in the per-moment autosave. [onDismiss] is ✕ and back while
+ * questions are left, [onClosed] the same once the pebble is made. [onFinished] is the flow
  * landing, after "Looks good" kept or saved the card. [onAddWords] opens Edit moment and
  * [onRecordAnother] a fresh capture (null for a pebble made from the card).
  */
@@ -100,6 +100,7 @@ private const val STEP_TRANSITION_MS = 280
 fun CompleteFlowScreen(
     momentId: String,
     onDismiss: () -> Unit,
+    onClosed: () -> Unit,
     onFinished: () -> Unit,
     onOpenSupport: () -> Unit,
     onAddWords: () -> Unit,
@@ -148,6 +149,7 @@ fun CompleteFlowScreen(
         when (effect) {
             is CompleteFlowEffect.Haptic -> haptic(effect.flavor)
             CompleteFlowEffect.Dismiss -> onDismiss()
+            CompleteFlowEffect.Closed -> onClosed()
             CompleteFlowEffect.Finished -> onFinished()
         }
     }

@@ -177,6 +177,7 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
             onEditSoul = { navigator.navigate(PebblesKey.SoulForm(key.soulId)) },
             // The moment's read page, not the edit form (R9).
             onOpenMoment = { navigator.navigate(PebblesKey.PebbleDetail(it)) },
+            onInvite = { navigator.navigate(PebblesKey.Invite) },
             showBack = !isInListDetailPane(),
         )
     }
@@ -378,13 +379,15 @@ fun EntryProviderScope<NavKey>.pebblesEntries(
     }
 
     entry<PebblesKey.CompletePebble>(metadata = NavTransitions.forKey(PebblesKey.CompletePebble(""))) { key ->
-        // ✕ and back return to whatever opened it: the read page (which reloads on resume) or the page of the moment just kept.
+        // With questions left, ✕ and back return to whatever opened it: the read page (which reloads on resume) or the page of
+        // the moment just kept. Once the pebble is made, that second page is over too: they return to where the capture began.
         // "Looks good" lands: back onto the page that opened the flow, or on the moment's page on the Path (#1744).
         // The key is the same each time a moment's flow opens, so reopening it while it slides away reuses this
         // entry's ViewModel: the ViewModel forgets that it was leaving when the screen resumes.
         CompleteFlowScreen(
             momentId = key.momentId,
             onDismiss = navigator::goBack,
+            onClosed = { navigator.closeWithKept(key.momentId) },
             onFinished = { if (key.origin.landsOnPath) navigator.landOnMoment(key.momentId) else navigator.goBack() },
             onOpenSupport = { navigator.navigate(PebblesKey.CrisisResources) },
             onAddWords = { navigator.navigate(PebblesKey.EditMoment(key.momentId)) },

@@ -10,6 +10,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.isConnectionGone
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
 import kotlinx.coroutines.CoroutineScope
@@ -148,8 +149,8 @@ class SharingChoice internal constructor(
     private val mutableState = MutableStateFlow(SharingChoiceState())
     val state: StateFlow<SharingChoiceState> = mutableState.asStateFlow()
 
-    /** Who the button named when it was pressed. */
-    private var asked: Pick? = null
+    /** What the button said when it was pressed: who, and the photo's answer. A read may bring a photo before it is sent. */
+    private var asked: SharingChoiceState? = null
     private var sharing: Deferred<ShareOutcome>? = null
     private var suggesting: Job? = null
     private var askingUsual: Job? = null
@@ -207,24 +208,7 @@ class SharingChoice internal constructor(
      */
     fun resume(pending: SharingChoiceState) {
         if (state.value.isHeld) return
-        mutableState.value =
-            pending.copy(isHeld = false, photo = if (pending.hasPhoto) pending.photo else PhotoAnswer(current = false))
-    }
-
-    /** Shows the moment to [added] too, beside [seenBy], who see it now with the photo or without: that stays theirs. */
-    fun resumeAdding(
-        added: String,
-        seenBy: MomentSharing,
-    ) {
-        if (state.value.isHeld) return
-        mutableState.update {
-            it.copy(
-                pick = Pick(MomentAudience.PEOPLE, (seenBy.connectionIds + added).toList()),
-                photo = if (seenBy.isShared) it.photo.copy(current = seenBy.photosShared, picked = null) else it.photo,
-                saved = seenBy,
-                isUnchecked = false,
-            )
-        }
+        mutableState.value = pending.copy(isHeld = false, photo = pending.photoSaid)
     }
 
     // ---- What the person taps ----
@@ -249,7 +233,7 @@ class SharingChoice internal constructor(
     fun hold(): Boolean {
         val now = state.value
         if (now.isHeld || now.isUnchecked) return false
-        asked = now.pick
+        asked = now
         mutableState.update { it.copy(isHeld = true) }
         return true
     }
@@ -278,11 +262,13 @@ class SharingChoice internal constructor(
     }
 
     private suspend fun send(momentId: String): ShareOutcome {
-        val outcome = write(momentId, state.value)
+        val said = asked ?: state.value
+        val outcome = write(momentId, said)
         asked = null
         mutableState.update {
             it.copy(
                 isHeld = false,
+                photo = if (outcome == ShareOutcome.Shared) it.photo else said.photoSaid,
                 isUnchecked = outcome == ShareOutcome.Unchecked,
                 mustReadPeople = outcome == ShareOutcome.Refused && (it.mustReadPeople || !it.namesEveryone),
             )
@@ -292,34 +278,37 @@ class SharingChoice internal constructor(
 
     private suspend fun write(
         momentId: String,
-        now: SharingChoiceState,
+        said: SharingChoiceState,
     ): ShareOutcome {
         // Someone left the pick after the press: the button had named them too.
-        if (now.pick != asked) return ShareOutcome.PersonGone
-        if (!now.changed) return ShareOutcome.Shared
+        if (state.value.pick != said.pick) return ShareOutcome.PersonGone
+        if (!said.changed) return ShareOutcome.Shared
         try {
-            audiences.send(momentId, now.sharing) { writes.setAudience(momentId, now.sharing) }
+            audiences.send(momentId, said.sharing) { writes.setAudience(momentId, said.sharing) }
         } catch (failure: Exception) {
             // A cancellation too: nothing cancels this block, so it is the request that was dropped, answer unknown.
-            Log.e(TAG, "set_moment_audience failed", failure)
-            return outcomeOf(failure)
+            logFailure(TAG, "set_moment_audience failed", failure)
+            return outcomeOf(failure, said.pick)
         }
-        mutableState.update { it.copy(saved = now.sharing) }
+        mutableState.update { it.copy(saved = said.sharing) }
         // On its own: the page does not wait for it to say the moment is shared.
-        if (now.asksPhoto) {
+        if (said.asksPhoto) {
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                withContext(NonCancellable) { profiles.remember(now.photo) }
+                withContext(NonCancellable) { profiles.remember(said.photo) }
             }
         }
         return ShareOutcome.Shared
     }
 
     /** The server does not say who is gone, only that someone is: the list read again tells, or nobody else is dropped. */
-    private suspend fun outcomeOf(failure: Exception): ShareOutcome {
+    private suspend fun outcomeOf(
+        failure: Exception,
+        asked: Pick,
+    ): ShareOutcome {
         if (!failure.isRefusal()) return ShareOutcome.Unchecked
         if (failure.isConnectionGone()) {
             // The only one picked is the one gone, whatever the read below answers.
-            asked?.people?.singleOrNull()?.let(::drop)
+            asked.people.singleOrNull()?.let(::drop)
             mutableState.update { it.copy(mustReadPeople = true) }
             readConnections()
         }
@@ -350,7 +339,7 @@ class SharingChoice internal constructor(
                     it.copy(connections = read, people = PeoplePhase.LOADED, pick = it.pick.among(read), mustReadPeople = false)
                 }
             }.onFailure { failure ->
-                Log.e(TAG, "connections for sharing failed", failure)
+                logFailure(TAG, "connections for sharing failed", failure)
                 // A list already read stands.
                 mutableState.update { if (it.connections == null) it.copy(people = PeoplePhase.FAILED) else it }
             }
@@ -359,7 +348,7 @@ class SharingChoice internal constructor(
     private suspend fun readSuggestions(momentId: String?) {
         val answer =
             runCatchingCancellable { connectionsService.sharingSuggestions(momentId) }
-                .onFailure { Log.w(TAG, "suggestions failed", it) }
+                .onFailure { logFailure(TAG, "suggestions failed", it, Log.WARN) }
                 .getOrNull()
         mutableState.update {
             val shown = it.suggested
@@ -375,6 +364,9 @@ class SharingChoice internal constructor(
         }
     }
 }
+
+/** The answer the button was pressed with. Pressed without a photo, a retry leaves out one that came since. */
+private val SharingChoiceState.photoSaid: PhotoAnswer get() = if (hasPhoto) photo else PhotoAnswer(current = false)
 
 /** Someone removed since leaves the pick; the last one gone leaves Me. The level never widens. */
 private fun Pick.among(connections: List<Connection>): Pick {

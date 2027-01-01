@@ -1,11 +1,11 @@
 package app.pbbls.android.core.data.voice
 
-import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.Discarded
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.discardUnused
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.resolveStorageUrl
 import app.pbbls.android.di.IoDispatcher
 import io.github.jan.supabase.exceptions.RestException
@@ -138,7 +138,7 @@ class PebbleVoiceRepository
         override suspend fun delete(storagePath: String) {
             // Best-effort by contract: the orphan sweep is the backstop.
             runCatchingCancellable { remove(storagePath) }
-                .onFailure { Log.e(TAG, "voice delete failed for $storagePath", it) }
+                .onFailure { logFailure(TAG, "voice delete failed", it) }
         }
 
         private suspend fun remove(storagePath: String) {

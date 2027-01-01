@@ -1,6 +1,5 @@
 package app.pbbls.android.features.path
 
-import android.util.Log
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +14,7 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.forgetAnswers
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
 import app.pbbls.android.core.model.Domain
@@ -80,6 +80,8 @@ sealed interface PebbleDetailUiState {
         /** Nobody can say who sees the moment, and a read could: the page says so and offers it ([PebbleDetailViewModel.checkAudience]). */
         val isAudienceUnsure: Boolean = false,
         val isCheckingAudience: Boolean = false,
+        /** How many checks left it so: each is said. */
+        val failedChecks: Int = 0,
     ) : PebbleDetailUiState
 }
 
@@ -212,6 +214,7 @@ class PebbleDetailViewModel
         private var isLoaded = false
         private var loadJob: Job? = null
         private var checkJob: Job? = null
+        private var failedChecks = 0
         private var resumeCount = 0
 
         /** A completion the screen has not shown yet; cleared by [onCompletionShown]. */
@@ -289,7 +292,11 @@ class PebbleDetailViewModel
             if (checkJob?.isActive == true) return
             reload(isAsked = true)
             checkJob = loadJob
-            loadJob?.invokeOnCompletion { publish() }
+            loadJob?.invokeOnCompletion { given ->
+                // Given up for another read, it says nothing.
+                if (given == null && momentId?.let(audiences::isUnsure) == true) failedChecks += 1
+                publish()
+            }
             publish()
         }
 
@@ -386,7 +393,7 @@ class PebbleDetailViewModel
                         warmPage(it)
                     },
                     onFailure = {
-                        Log.e(TAG, "moment load failed", it)
+                        logFailure(TAG, "moment load failed", it)
                         // A failed post-resume refresh keeps the detail that is
                         // already up, rather than replacing it with the error state.
                         if (!isLoaded) hasFailed = true
@@ -444,6 +451,7 @@ class PebbleDetailViewModel
                             hasDraft = hasDraft,
                             isAudienceUnsure = audiences.isUnsure(current.id),
                             isCheckingAudience = checkJob?.isActive == true,
+                            failedChecks = failedChecks,
                         )
                 }
         }
@@ -569,6 +577,11 @@ class PebbleDetailViewModel
             reload()
         }
 
+        /** Showing the moment to one more person was answered, and the Path told: the page reads it again. */
+        fun onOneMoreAnswered() {
+            if (momentId != null) reload()
+        }
+
         /** The sharing sheet's save had no answer: the page loads afresh rather than say who sees the moment. */
         fun onAudienceUnknown() {
             val id = momentId ?: return
@@ -649,7 +662,7 @@ class PebbleDetailViewModel
                                 }
                             },
                             onFailure = {
-                                Log.e(TAG, "delete ($choice) failed", it)
+                                logFailure(TAG, "delete ($choice) failed", it)
                                 _isDeleting.value = false
                                 _didDeleteFail.value = true
                             },

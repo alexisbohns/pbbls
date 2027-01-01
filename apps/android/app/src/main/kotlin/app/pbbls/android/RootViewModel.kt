@@ -1,6 +1,5 @@
 package app.pbbls.android
 
-import android.util.Log
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -12,12 +11,14 @@ import app.pbbls.android.core.data.CompleteSnapshotStoring
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.KarmaEarnedContent
 import app.pbbls.android.core.data.KarmaNotificationService
+import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.stones.StonePictureStoring
 import app.pbbls.android.core.data.stones.StonePicturing
-import app.pbbls.android.features.path.kept.PendingShares
+import app.pbbls.android.features.path.sharing.PendingShares
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +104,7 @@ class RootViewModel
         private val stoneStore: StonePictureStoring,
         private val haptics: HapticsPreference,
         private val pendingShares: PendingShares,
+        private val linkDeclines: LinkDeclining,
         private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val _uiState =
@@ -199,6 +201,8 @@ class RootViewModel
                 clearStones()
                 // Who a failed share was for (F12): people's names, in memory only.
                 pendingShares.clearAll()
+                // Which of someone's people are not their connections (F16).
+                linkDeclines.clearAll()
             }
             if (!isInitializing && userId != null) {
                 if (lastSignedInUserId != null && lastSignedInUserId != userId) {
@@ -233,7 +237,7 @@ class RootViewModel
             viewModelScope.launch {
                 runCatchingCancellable { profile.loadProfile().onboardingCompleted }
                     .onSuccess { done -> _uiState.update { s -> if (s.userId == userId) s.copy(onboardingCompleted = done) else s } }
-                    .onFailure { Log.e(TAG, "profile read for the onboarding gate failed", it) }
+                    .onFailure { logFailure(TAG, "profile read for the onboarding gate failed", it) }
             }
         }
 

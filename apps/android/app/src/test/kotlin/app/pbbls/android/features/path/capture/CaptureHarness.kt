@@ -10,8 +10,8 @@ import app.pbbls.android.core.data.ProcessedImage
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.features.path.PathFocusRequests
 import app.pbbls.android.features.path.batch.BatchHandOver
-import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeCameraPhotos

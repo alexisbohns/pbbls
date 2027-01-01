@@ -32,7 +32,9 @@ class SnapUploadCoordinator(
     private val repo: SnapWriteRepositing,
     initialSnap: FormSnap? = null,
     private val retryDelayMillis: Long = 2_000L,
-    private val onLog: (String, Exception?) -> Unit = { message, e -> Log.w(TAG, message, e) },
+    private val onLog: (String, Exception?) -> Unit = { message, e ->
+        if (e == null) Log.w(TAG, message) else logFailure(TAG, message, e, Log.WARN)
+    },
 ) {
     var formSnap: FormSnap? by mutableStateOf(initialSnap)
         private set

@@ -21,6 +21,7 @@ import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.TapHaptic
 import app.pbbls.android.core.data.domainsToTrust
 import app.pbbls.android.core.data.forgetAnswers
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.CompleteSnapshot
@@ -82,7 +83,11 @@ sealed interface CompleteFlowEffect {
         val flavor: TapHaptic,
     ) : CompleteFlowEffect
 
+    /** Left with questions open, or with a pebble made elsewhere: back to what opened the flow. */
     data object Dismiss : CompleteFlowEffect
+
+    /** Left by ✕ or back once this flow made the pebble: nothing is left to do with the moment just kept. */
+    data object Closed : CompleteFlowEffect
 
     /** The flow is over and lands: the proposal or the chosen card is saved. The screen maps it per origin. */
     data object Finished : CompleteFlowEffect
@@ -284,7 +289,7 @@ class CompleteFlowViewModel
                                     momentPeople = detail.people.map { person -> person.id },
                                 )
                             }
-                        }.onFailure { Log.w(TAG, "moment load failed; the end screen shows no name, week or words row", it) }
+                        }.onFailure { logFailure(TAG, "moment load failed; the end screen shows no name, week or words row", it, Log.WARN) }
                 }
             // Silent (A-5), and at once: an answer given now joins the older ones.
             val older = userId?.let { snapshots.load(id, it) }
@@ -308,7 +313,7 @@ class CompleteFlowViewModel
         private suspend fun takeOffRetired(older: CompleteSnapshot) {
             if (!refs.hasLoaded) {
                 runCatchingCancellable { refs.loadIfMissing() }
-                    .onFailure { Log.w(TAG, "reference data load failed; the draft stays unchecked", it) }
+                    .onFailure { logFailure(TAG, "reference data load failed; the draft stays unchecked", it, Log.WARN) }
             }
             val kept = older.toSentence(refs.domainsToTrust(older.domainIds)).domainIds
             model.takeOffRetired(restored = older.toSentence(knownDomainIds = null).domainIds, kept = kept)
@@ -385,12 +390,7 @@ class CompleteFlowViewModel
         fun onClose() {
             if (isSending || isLeaving || isSavingCard()) return
             saveDraft()
-            leave(CompleteFlowEffect.Dismiss)
-        }
-
-        fun onExit() {
-            if (isLeaving || isSavingCard()) return
-            leave(CompleteFlowEffect.Dismiss)
+            leave(if (completed != null) CompleteFlowEffect.Closed else CompleteFlowEffect.Dismiss)
         }
 
         /** A card save is in flight: leaving now would let the page below reload before the chosen skin is stored. */
@@ -468,7 +468,14 @@ class CompleteFlowViewModel
                             _uiState.update { it.copy(hasWords = detail.hasWords, hasVoice = detail.voice != null) }
                             // Words added in Edit moment (or a photo changed) reach the card; its selection stays when still met.
                             settleCard(detail)
-                        }.onFailure { Log.w(TAG, "moment re-read after Edit moment failed; the words row keeps its state", it) }
+                        }.onFailure {
+                            logFailure(
+                                TAG,
+                                "moment re-read after Edit moment failed; the words row keeps its state",
+                                it,
+                                Log.WARN,
+                            )
+                        }
                 }
         }
 
@@ -509,7 +516,7 @@ class CompleteFlowViewModel
                         _uiState.update { it.copy(isEditing = false) }
                     },
                     onFailure = { error ->
-                        Log.e(TAG, "end-screen edit failed", error)
+                        logFailure(TAG, "end-screen edit failed", error)
                         buzz(TapHaptic.WARNING)
                         _uiState.update {
                             it.copy(
@@ -526,8 +533,7 @@ class CompleteFlowViewModel
         fun onSystemBack() {
             when {
                 isSending || isLeaving || isSavingCard() -> Unit
-                completed != null -> onExit()
-                !model.back() -> onClose()
+                completed != null || !model.back() -> onClose()
             }
         }
 
@@ -555,7 +561,7 @@ class CompleteFlowViewModel
                     runCatchingCancellable { audiences.read(id, isAsked = false) { reads.loadMoment(id) } }
                 }
             if (attempt == null) Log.w(TAG, "$what moment read timed out")
-            attempt?.onFailure { Log.w(TAG, "$what moment read failed", it) }
+            attempt?.onFailure { logFailure(TAG, "$what moment read failed", it, Log.WARN) }
             return attempt?.getOrNull()
         }
 
@@ -730,7 +736,7 @@ class CompleteFlowViewModel
             runCatchingCancellable { writes.completePebble(payload) }
                 .onSuccess { onMade(id, it, sentence, attemptedBefore = before.isNotEmpty()) }
                 .onFailure {
-                    Log.e(TAG, "complete_pebble failed", it)
+                    logFailure(TAG, "complete_pebble failed", it)
                     val error = it.toDataError()
                     // A verdict that stored nothing says nothing about an earlier write that lost its answer:
                     // back to what was true before this attempt. A lost answer is unknown.
@@ -757,7 +763,7 @@ class CompleteFlowViewModel
                     val glyph =
                         async {
                             runCatchingCancellable { reads.resolveGlyph(pebbleId) }
-                                .onFailure { Log.w(TAG, "glyph resolve failed", it) }
+                                .onFailure { logFailure(TAG, "glyph resolve failed", it, Log.WARN) }
                                 .getOrNull()
                         }
                     // The card draws what the server now holds; a slow or failed read falls back below.

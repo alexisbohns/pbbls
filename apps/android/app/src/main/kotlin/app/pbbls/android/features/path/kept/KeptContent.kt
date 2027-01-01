@@ -89,11 +89,14 @@ import app.pbbls.android.features.path.sharing.KeepNote
 import app.pbbls.android.features.path.sharing.LARGE_TEXT
 import app.pbbls.android.features.path.sharing.SHORT_WINDOW
 import app.pbbls.android.features.path.sharing.SaveVerb
+import app.pbbls.android.features.path.sharing.ShowProposal
+import app.pbbls.android.features.path.sharing.ShowToQuestion
 import app.pbbls.android.features.path.sharing.WhoSeesIt
 import app.pbbls.android.features.path.sharing.glyph
 import app.pbbls.android.features.path.sharing.notYetText
 import app.pbbls.android.features.path.sharing.nothingWords
 import app.pbbls.android.features.path.sharing.sharingSummary
+import app.pbbls.android.features.path.sharing.showToNews
 import app.pbbls.android.features.path.sharing.text
 import app.pbbls.android.features.path.sharing.words
 import app.pbbls.android.features.path.voice.VoiceChip
@@ -121,8 +124,13 @@ internal fun KeptContent(
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
     /** The failure that a sheet over the page says by itself. */
     @StringRes saidBySheet: Int? = null,
+    /** A sheet, or a dialog, is over it: no question is asked behind. */
+    isCovered: Boolean = false,
 ) {
-    val content = uiState as? KeptUiState.Content
+    val content =
+        (uiState as? KeptUiState.Content)?.let {
+            if (isCovered || isKeyboardUp || wayOut == KeptWayOut.ASKS) it.copy(question = null) else it
+        }
     val isCramped =
         LocalDensity.current.fontScale >= LARGE_TEXT || LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW
     Column(
@@ -133,7 +141,7 @@ internal fun KeptContent(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KeptAnnounced(content, wayOut, saidBySheet)
+        KeptAnnounced(content, wayOut, saidBySheet, asked = (uiState as? KeptUiState.Content)?.question)
         PebblesTopBar(
             title = stringResource(titleOf(content?.detail, keptAtOnce)),
             trailing = {
@@ -164,10 +172,12 @@ internal fun KeptContent(
             KeptUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
             KeptUiState.Error -> EditLoadError(actions.onRetryLoad)
             is KeptUiState.Content ->
-                if (uiState.keptAtOnce) {
-                    FieldsPage(uiState, actions, isCramped, isKeyboardUp, initialField, voice, voiceBand)
+                if (content == null) {
+                    Unit
+                } else if (content.keptAtOnce) {
+                    FieldsPage(content, actions, isCramped, isKeyboardUp, initialField, voice, voiceBand)
                 } else {
-                    ObjectPage(uiState, actions, isCramped, ratio, soulsById, voice, drawing)
+                    ObjectPage(content, actions, isCramped, ratio, soulsById, voice, drawing)
                 }
         }
     }
@@ -179,11 +189,16 @@ private fun KeptAnnounced(
     content: KeptUiState.Content?,
     wayOut: KeptWayOut,
     @StringRes saidBySheet: Int?,
+    /** The question, hidden or not. */
+    asked: ShowProposal?,
 ) {
     val failures = content?.failures ?: KeptFailures()
+    // The question speaks of the text, and of nothing else that fails under it.
+    val asksAboutText = wayOut == KeptWayOut.ASKS
+    val unread = R.string.moment_save_error_generic
     AnnouncedFailures(
-        failure(R.string.moment_save_error_generic.takeIf { content == null && wayOut != KeptWayOut.FREE }),
-        failure(content?.fieldsErrorRes, failures.fields),
+        failure(unread.takeIf { content == null && wayOut != KeptWayOut.FREE }, saidOver = unread.takeIf { asksAboutText }),
+        failure(content?.fieldsErrorRes, failures.fields, saidOver = content?.fieldsErrorRes.takeIf { asksAboutText }),
         failure(content?.takeErrorRes, failures.take, saidOver = saidBySheet),
         content?.notice?.takeIf { content.isNoticeSettled }?.let {
             // The sharing sheet may have said the same sentence of the same save.
@@ -191,7 +206,8 @@ private fun KeptAnnounced(
             Failure(noticeText(it, content), failures.share + failures.reads, isSaidOver)
         },
         failure(content?.peopleErrorRes, failures.reads),
-        isCovered = wayOut == KeptWayOut.ASKS,
+        failure(R.string.connections_error_generic.takeIf { content?.hasQuestionProblem == true }, failures.share),
+        showToNews(asked, isHidden = content?.question == null),
     )
 }
 
@@ -219,7 +235,7 @@ private fun LeaveDialog(actions: KeptActions) {
         dismissButton = {
             TextButton(onClick = actions.onKeepEditing) {
                 Text(
-                    stringResource(R.string.kept_keep_editing),
+                    stringResource(R.string.action_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
@@ -373,7 +389,7 @@ private fun FieldsPage(
                 },
                 canKeep = uiState.canShow,
                 isKeeping = uiState.isSharing,
-                onKeep = actions.onShow,
+                onKeep = { actions.onShow(uiState.choice) },
                 isFolded = typing != null,
                 nameOnly = nameOnly,
                 // Over the keyboard the page's own line is out of sight.
@@ -408,7 +424,7 @@ private fun WhenHeld(
         when {
             uiState.holds == before -> Unit
             uiState.fieldsErrorRes != null || uiState.takeErrorRes != null -> scroll.animateScrollTo(0)
-            uiState.notice != null -> said.bringIntoView()
+            uiState.notice != null || uiState.hasQuestionProblem -> said.bringIntoView()
         }
     }
 }
@@ -423,7 +439,7 @@ private fun HoldsDone(
     actions: KeptActions,
     modifier: Modifier = Modifier,
 ) {
-    val retry = stringResource(R.string.action_retry)
+    val retry = stringResource(R.string.flow_retry)
     if (uiState.fieldsErrorRes == null && uiState.takeErrorRes == null) return
     Column(
         modifier = Modifier.readableWidth().then(modifier),
@@ -458,13 +474,30 @@ private fun Rest(
     uiState.peopleErrorRes?.let {
         FailedLine(
             text = stringResource(it),
-            button = stringResource(R.string.action_retry),
+            button = stringResource(R.string.flow_retry),
             isBusy = uiState.isChecking,
             onPress = actions.onCheckAgain,
         )
     }
     peopleNames(uiState.detail.people)?.let { names ->
         PageRow(PbblsGlyph.PEOPLE, names, stringResource(R.string.people_row_a11y, names), detail = null, actions.onPeople)
+    }
+    uiState.question?.let { asked ->
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().then(if (uiState.hasQuestionProblem) Modifier.bringIntoViewRequester(said) else Modifier),
+        ) {
+            ShowToQuestion(
+                proposal = asked,
+                isSending = uiState.isSharing,
+                isEnabled = !uiState.isLeaving,
+                hasProblem = uiState.hasQuestionProblem,
+                onShow = { actions.onShowToo(asked) },
+                onNo = { actions.onNotToo(asked) },
+                modifier = Modifier.padding(Spacing.lg),
+            )
+        }
     }
     if (uiState.doors.isNotEmpty()) {
         Text(
@@ -490,7 +523,11 @@ private fun noticeText(
             val why = nothingWords(uiState.choice, words)?.takeUnless { uiState.showsBar }?.text(resources)
             listOfNotNull(words.notYetText(resources), why).joinToString(". ")
         }
-        is ShareNotice.NotAdded -> stringResource(R.string.kept_not_added, notice.name)
+        is ShareNotice.NotAdded ->
+            stringResource(
+                R.string.kept_not_added,
+                notice.person.name ?: stringResource(R.string.connections_unnamed_peer),
+            )
         ShareNotice.Unchecked -> stringResource(R.string.sharing_unchecked)
         ShareNotice.StaysWithYou -> stringResource(R.string.sharing_stays_with_you)
         ShareNotice.SomeoneGone -> stringResource(R.string.sharing_someone_gone)
@@ -507,10 +544,12 @@ private fun Notice(
         ShareNotice.Refused, is ShareNotice.NotAdded ->
             FailedLine(
                 text = text,
-                button = stringResource(R.string.action_retry),
+                button = stringResource(R.string.flow_retry),
                 isBusy = uiState.isSharing,
                 enabled = uiState.canRetryShare,
-                onPress = actions.onShow,
+                onPress = {
+                    if (notice is ShareNotice.NotAdded) actions.onShowAgain(notice.person) else actions.onShow(uiState.choice)
+                },
             )
         ShareNotice.Unchecked ->
             FailedLine(

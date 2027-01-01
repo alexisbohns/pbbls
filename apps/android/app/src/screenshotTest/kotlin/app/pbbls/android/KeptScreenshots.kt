@@ -13,6 +13,7 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
 import app.pbbls.android.features.path.flow.steps.MomentField
 import app.pbbls.android.features.path.kept.KeptActions
@@ -21,10 +22,12 @@ import app.pbbls.android.features.path.kept.KeptFields
 import app.pbbls.android.features.path.kept.KeptUiState
 import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.ShareNotice
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.sharing.ShowProposal
 import app.pbbls.android.features.path.voice.MomentVoiceContent
 import app.pbbls.android.features.path.voice.VoiceBand
 import app.pbbls.android.features.path.voice.machine.VoiceMachine
@@ -51,6 +54,11 @@ private fun picks(vararg ids: String) =
         pick = if (ids.isEmpty()) Pick.ME else Pick(MomentAudience.PEOPLE, ids.toList()),
     )
 
+/** Tom just noted on a moment that Léa sees (F15). */
+private val withTom: MomentDetail = photo.copy(souls = listOf(SoulRef("Sam", "Sam")))
+private val seenByLea = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-lea"))
+private val showToTom = ShowProposal("Sam", tom)
+
 @Composable
 private fun KeptPreview(
     detail: MomentDetail,
@@ -65,6 +73,9 @@ private fun KeptPreview(
     @StringRes peopleErrorRes: Int? = null,
     player: VoicePlayerState = VoicePlayerState.Idle,
     hasStartedPebble: Boolean = false,
+    question: ShowProposal? = null,
+    hasQuestionProblem: Boolean = false,
+    isSharing: Boolean = false,
 ) {
     val fields = KeptFields.of(detail)
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
@@ -87,6 +98,9 @@ private fun KeptPreview(
                         ),
                     notice = notice,
                     hasStartedPebble = hasStartedPebble,
+                    question = question,
+                    hasQuestionProblem = hasQuestionProblem,
+                    isSharing = isSharing,
                 ),
             keptAtOnce = keptAtOnce,
             actions = KeptActions(),
@@ -280,4 +294,44 @@ fun Kept_VoiceAndPeopleFailed() {
             peopleErrorRes = R.string.souls_load_error,
         )
     }
+}
+
+/** Canvas page 7: "Show this moment to Tom too?", under who was there. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 390, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun Kept_ShowToAsked() {
+    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, question = showToTom) }
+}
+
+/** On its way: the question stays, with its spinner. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 390, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun Kept_ShowToSending() {
+    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, question = showToTom, isSharing = true) }
+}
+
+/** The connections could not be read: nothing was sent, and the question stays. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 390, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun Kept_ShowToProblem() {
+    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, question = showToTom, hasQuestionProblem = true) }
+}
+
+/** Refused: they are named, with the way to try again. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 390, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 390, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 390, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun Kept_ShowToRefused() {
+    PebblesTheme { KeptPreview(withTom, sharing = seenByLea, notice = ShareNotice.NotAdded(AddedPerson("Sam", "c-tom", "Tom"))) }
 }

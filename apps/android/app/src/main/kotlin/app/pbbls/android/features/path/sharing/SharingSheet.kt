@@ -247,7 +247,7 @@ private fun PartsPage(
     actions: SharingActions,
 ) {
     val summary =
-        if (state.needsPeople) stringResource(state.level.labelRes) else sharingSummary(state.choice, state.connections)
+        if (state.needsPeople) stringResource(state.level.labelRes) else sharingSummary(state.choice, state.named)
     ListGroup(
         items =
             listOf {

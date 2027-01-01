@@ -131,12 +131,12 @@ class ReferenceDataService
                 }
                 Log.i(TAG, "loaded ${domains.size} domains, ${souls.size} souls, ${collections.size} collections")
             } catch (e: CancellationException) {
-                Log.w(TAG, "reference data load was given up", e)
+                logFailure(TAG, "reference data load was given up", e, Log.WARN)
                 // A request the client dropped by itself is a failure: only the caller's own end may travel.
                 currentCoroutineContext().ensureActive()
                 loadFailed = !hasLoaded
             } catch (e: Exception) {
-                Log.e(TAG, "reference data load failed; pickers offer a retry", e)
+                logFailure(TAG, "reference data load failed; pickers offer a retry", e)
                 loadFailed = !hasLoaded
             }
         }
@@ -148,7 +148,7 @@ class ReferenceDataService
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "domains refresh failed", e)
+                logFailure(TAG, "domains refresh failed", e)
                 false
             }
 
@@ -157,7 +157,7 @@ class ReferenceDataService
                 souls = fetchSouls()
                 true
             } catch (e: Exception) {
-                Log.e(TAG, "souls refresh failed", e)
+                logFailure(TAG, "souls refresh failed", e)
                 false
             }
 
@@ -166,7 +166,7 @@ class ReferenceDataService
                 collections = fetchCollections()
                 true
             } catch (e: Exception) {
-                Log.e(TAG, "collections refresh failed", e)
+                logFailure(TAG, "collections refresh failed", e)
                 false
             }
 
@@ -204,7 +204,7 @@ class ReferenceDataService
                 souls = (souls + inserted).sortedBy { it.name }
                 inserted
             } catch (e: Exception) {
-                Log.e(TAG, "createSoul failed", e)
+                logFailure(TAG, "createSoul failed", e)
                 null
             }
         }

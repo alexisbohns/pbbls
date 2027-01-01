@@ -250,7 +250,7 @@ private fun EditPage(
                         FailedLine(
                             text = stringResource(error),
                             // Without its lost collection the edit may have nothing left to send.
-                            button = stringResource(R.string.action_retry).takeIf { uiState.canSave || uiState.isSaving },
+                            button = stringResource(R.string.flow_retry).takeIf { uiState.canSave || uiState.isSaving },
                             isBusy = uiState.isSaving,
                             onPress = actions.onSave,
                         )
@@ -337,7 +337,7 @@ internal fun DiscardDialog(
         dismissButton = {
             TextButton(onClick = onKeepEditing) {
                 Text(
-                    stringResource(R.string.edit_pebble_keep_editing),
+                    stringResource(R.string.action_keep_editing),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )

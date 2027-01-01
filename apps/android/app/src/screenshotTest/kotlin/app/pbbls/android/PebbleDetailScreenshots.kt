@@ -22,6 +22,9 @@ import app.pbbls.android.core.ui.MomentDeleteDialog
 import app.pbbls.android.features.path.PebbleDetailContent
 import app.pbbls.android.features.path.PebbleDetailUiState
 import app.pbbls.android.features.path.card.MarkPrintState
+import app.pbbls.android.features.path.sharing.AddedPerson
+import app.pbbls.android.features.path.sharing.ShowProposal
+import app.pbbls.android.features.path.sharing.ShowToState
 import app.pbbls.android.features.path.voice.MomentVoiceContent
 import app.pbbls.android.features.path.voice.machine.VoiceMachine
 import app.pbbls.android.features.path.voice.machine.VoiceMachinePhase
@@ -108,6 +111,7 @@ private fun PagePreview(
     voiceUnavailable: Boolean = false,
     hasDraft: Boolean = false,
     isAudienceUnsure: Boolean = false,
+    showTo: ShowToState = ShowToState(),
 ) {
     val print = remember(printProgress) { printProgress?.let { MarkPrintState(frozenAt = it) } }
     CompositionLocalProvider(LocalReferenceDataService provides detailPreviewRefs) {
@@ -130,6 +134,7 @@ private fun PagePreview(
             onDelete = {},
             onRetry = {},
             onWhoWasThere = {},
+            showTo = showTo,
             ratio = if (detail.snaps.isEmpty()) null else PebbleCardFixtures.ROOFTOP_RATIO,
             soulsById = PebbleCardFixtures.soulsById,
             domains = PebbleCardFixtures.domains,
@@ -541,4 +546,36 @@ fun PebbleDetail_AudienceUnsure() {
 fun PebbleDetail_WhoWasThereLargeText() {
     val people = listOf("Camille", "Inès", "Léa", "Mamie Jo", "Théo", "Tom").map { SoulRef("s-$it", it) }
     PebblesTheme { PagePreview(detail = momentWithPeople.copy(souls = people)) }
+}
+
+private val showToTom = ShowProposal("soul-tom", Connection("c-tom", "2026-10-02T00:00:00Z", ConnectionPeer(displayName = "Tom")))
+
+/** "Show this moment to Tom too?" (F15), on a pebble. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 412, heightDp = 1500, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 412, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 412, heightDp = 1500, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_ShowToAsked() {
+    PebblesTheme { PagePreview(showTo = ShowToState(sending = showToTom)) }
+}
+
+/** Refused, on a bare moment. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 412, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 412, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 412, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_ShowToRefused() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4, showTo = ShowToState(owed = AddedPerson("soul-tom", "c-tom", "Tom"))) }
+}
+
+/** They are no longer a connection. */
+@PreviewTest
+@Preview(name = "fr", showBackground = true, widthDp = 412, heightDp = 1100, locale = "fr")
+@Preview(name = "fr fs2", showBackground = true, widthDp = 412, heightDp = 1900, locale = "fr", fontScale = 2f)
+@Preview(name = "night", showBackground = true, widthDp = 412, heightDp = 1100, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+fun PebbleDetail_ShowToGone() {
+    PebblesTheme { PagePreview(detail = PebbleCardFixtures.f4, showTo = ShowToState(isSomeoneGone = true)) }
 }

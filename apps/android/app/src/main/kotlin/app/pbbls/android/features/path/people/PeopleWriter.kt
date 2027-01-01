@@ -1,10 +1,10 @@
 package app.pbbls.android.features.path.people
 
-import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.DataError
 import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.storedNothing
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.model.mergePeople
@@ -71,7 +71,7 @@ class PeopleWriter(
         touched: Set<String>,
         failure: Throwable,
     ): PeopleAnswer.Failed {
-        Log.e(TAG, "set_moment_souls failed", failure)
+        logFailure(TAG, "set_moment_souls failed", failure)
         val error = failure.toDataError()
         val isLost = !error.storedNothing()
         if (isLost) {

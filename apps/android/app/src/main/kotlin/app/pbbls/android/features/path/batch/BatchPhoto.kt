@@ -2,12 +2,15 @@ package app.pbbls.android.features.path.batch
 
 import android.net.Uri
 import android.util.Log
+import app.pbbls.android.core.data.AnotherAccount
 import app.pbbls.android.core.data.KeepOnce
 import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.MomentWriteServicing
+import app.pbbls.android.core.data.OwnedWrites
 import app.pbbls.android.core.data.PebbleSnapRepository
 import app.pbbls.android.core.data.SnapWriteRepositing
 import app.pbbls.android.core.data.isRefusal
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.PebbleSnapPayload
 import app.pbbls.android.features.path.ReadPhoto
@@ -37,9 +40,6 @@ class BatchServer(
 
 /** Nothing was sent: the photo gave no bytes. */
 class UnreadablePhoto : Exception("the photo could not be read")
-
-/** Nothing was sent: nobody is signed in, or not the account this photo is for. */
-class AnotherAccount : Exception("not the account this photo is for")
 
 /**
  * One photo of a batch on its way to its own moment (F5, F6; iOS `BatchPhoto`): it is read, it uploads, then one
@@ -74,17 +74,7 @@ class BatchPhoto(
     private var reading: Deferred<ReadPhoto?>? = null
 
     /** This photo's alone: reused for another, it would write over a lost moment. */
-    private val once = KeepOnce(OwnedWrites(server.writes), server.reads)
-
-    /** `save_moment` for the owner only: looking for a lost save takes time, and the account may have changed since. */
-    private inner class OwnedWrites(
-        private val writes: MomentWriteServicing,
-    ) : MomentWriteServicing by writes {
-        override suspend fun saveMoment(payload: MomentSavePayload): String {
-            checkOwner()
-            return writes.saveMoment(payload)
-        }
-    }
+    private val once = KeepOnce(OwnedWrites(server.writes) { isOwners }, server.reads)
 
     private fun checkOwner() {
         if (!isOwners) throw AnotherAccount()
@@ -135,7 +125,7 @@ class BatchPhoto(
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (isLeft || !e.isUnanswered()) throw e
-                Log.i(TAG, "a photo of a batch got no answer, asking again", e)
+                logFailure(TAG, "a photo of a batch got no answer, asking again", e, Log.INFO)
                 send(picture, at)
             }
         } finally {

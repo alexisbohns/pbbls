@@ -60,10 +60,13 @@ data class UnansweredSave(
     fun withMediaOf(other: UnansweredSave) = copy(photos = photos + other.photos, voices = voices + other.voices)
 }
 
-/** Nobody could tell whether the moment is there, so nothing more was sent. Never a refusal, whatever [cause] says. */
+/**
+ * Nobody could tell whether the moment is there, so nothing more was sent. Never a refusal, whatever [why] says. It holds no
+ * cause: that one names what was looked for.
+ */
 class SaveUnchecked(
-    cause: Throwable,
-) : Exception(cause)
+    val why: DataError,
+) : Exception("the moment could not be looked for")
 
 /** Another payload's save is running: this one was not sent, so its words must not be taken for saved. */
 class StillSaving : Exception("another save of this moment is running")
@@ -146,7 +149,7 @@ class KeepOnce(
         inFlight = null
         val error = result.exceptionOrNull()
         // Whoever waits was not cancelled itself, and nobody knows whether this one landed.
-        mine.answer.complete(if (error is CancellationException) Result.failure(SaveUnchecked(error)) else result)
+        mine.answer.complete(if (error is CancellationException) Result.failure(SaveUnchecked(DataError.Unknown(null))) else result)
         return result.getOrThrow()
     }
 
@@ -283,7 +286,7 @@ class KeepOnce(
         try {
             reads.loadMoment(momentId)
         } catch (e: NoSuchElementException) {
-            Log.w(TAG, "the moment found is gone", e)
+            logFailure(TAG, "the moment found is gone", e, Log.WARN)
             null
         }
 
@@ -306,8 +309,8 @@ class KeepOnce(
 
     private suspend fun <T> checked(read: suspend () -> T): T =
         runCatchingCancellable { read() }.getOrElse {
-            Log.e(TAG, "looking for a kept moment failed; nothing sent", it)
-            throw SaveUnchecked(it)
+            logFailure(TAG, "looking for a kept moment failed; nothing sent", it)
+            throw SaveUnchecked(it.toDataError())
         }
 
     /** [save] with the id of its moment, or null when it made none. */
@@ -389,6 +392,6 @@ suspend fun discardUnused(
             Discarded.REMOVED
         }
     }.getOrElse {
-        Log.e(TAG, "discard failed, the files stay", it)
+        logFailure(TAG, "discard failed, the files stay", it)
         Discarded.UNKNOWN
     }

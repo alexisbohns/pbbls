@@ -3,8 +3,10 @@ package app.pbbls.android.core.ui.souls
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +41,7 @@ import app.pbbls.android.core.model.SoulWithGlyph
 import app.pbbls.android.core.ui.SoulMark
 
 private val ROW_GLYPH = 28.dp
+private val BADGE_OVERHANG = 6.dp
 
 /** How many moments, beside the small pebble mark of the mocks. */
 @Composable
@@ -78,6 +81,8 @@ fun SoulRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     hapticsOn: Boolean,
+    /** They are a connection (F16). */
+    isLinked: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val chosen = showsSelection && isSelected
@@ -113,7 +118,12 @@ fun SoulRow(
                         hapticFeedbackEnabled = hapticsOn,
                     ),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            leadingContent = { SoulMark(glyph = soul.glyph, ink = colors.onSurface, modifier = Modifier.size(ROW_GLYPH)) },
+            leadingContent = {
+                Box {
+                    SoulMark(glyph = soul.glyph, ink = colors.onSurface, modifier = Modifier.size(ROW_GLYPH))
+                    if (isLinked) LinkedBadge(Modifier.align(Alignment.BottomEnd).offset(BADGE_OVERHANG, BADGE_OVERHANG))
+                }
+            },
             headlineContent = {
                 Text(
                     text = name,
@@ -121,6 +131,7 @@ fun SoulRow(
                     fontWeight = if (chosen) FontWeight.Bold else null,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.saysLinked(soul.name, isLinked),
                 )
             },
             trailingContent = {
@@ -142,10 +153,50 @@ fun SoulRow(
 }
 
 /** The Add row: first slot of the results while the query matches nobody exactly. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SoulAddRow(
     name: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = AddRow(
+    stringResource(R.string.souls_add_named, name),
+    stringResource(R.string.souls_add_caption),
+    PbblsGlyph.PLUS_CIRCLE,
+    onClick,
+    modifier,
+)
+
+/** The same, linked at once to the [connection] by that name. */
+@Composable
+internal fun SoulAddLinkedRow(
+    name: String,
+    connection: String,
+    onClick: () -> Unit,
+) = AddRow(
+    title = stringResource(R.string.souls_add_linked, name),
+    caption = stringResource(R.string.souls_add_linked_detail, connection),
+    glyph = PbblsGlyph.LINK,
+    onClick = onClick,
+)
+
+/** The same, for someone else who has the name of a connection. */
+@Composable
+internal fun SoulAddApartRow(
+    name: String,
+    onClick: () -> Unit,
+) = AddRow(
+    title = stringResource(R.string.souls_add_apart, name),
+    caption = stringResource(R.string.souls_add_apart_detail),
+    glyph = PbblsGlyph.PLUS_CIRCLE,
+    onClick = onClick,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AddRow(
+    title: String,
+    caption: String,
+    glyph: PbblsGlyph,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -157,22 +208,22 @@ fun SoulAddRow(
             leadingContent = { SoulMark(glyph = null, ink = colors.onSurface, modifier = Modifier.size(ROW_GLYPH)) },
             headlineContent = {
                 Text(
-                    text = stringResource(R.string.souls_add_named, name),
+                    text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             supportingContent = {
                 Text(
-                    text = stringResource(R.string.souls_add_caption),
+                    text = caption,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
             },
             trailingContent = {
                 PbblsGlyphImage(
-                    glyph = PbblsGlyph.PLUS_CIRCLE,
+                    glyph = glyph,
                     contentDescription = null,
                     size = PbblsGlyphSize.TOOLBAR,
                     tint = colors.primary,

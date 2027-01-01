@@ -57,22 +57,6 @@ class SaveWordsTest {
         assertEquals(SaveWords.Many(2), saveWords(people("a", "b"), listOf("Léa")))
     }
 
-    @Test
-    fun `the button says what Keep or Show would do`() {
-        assertEquals(ButtonWords(SaveVerb.KEEP, idle = false), buttonWords(SaveVerb.KEEP, SaveWords.Me, changed = false))
-        assertEquals(ButtonWords(SaveVerb.SHOW, idle = false), buttonWords(SaveVerb.SHOW, SaveWords.One("Léa"), changed = true))
-    }
-
-    @Test
-    fun `a kept moment left at Me has nothing to do`() {
-        assertEquals(ButtonWords(SaveVerb.SHOW, idle = true), buttonWords(SaveVerb.SHOW, SaveWords.Me, changed = false))
-    }
-
-    @Test
-    fun `a shared moment taken back to Me is kept for you`() {
-        assertEquals(ButtonWords(SaveVerb.KEEP, idle = false), buttonWords(SaveVerb.SHOW, SaveWords.Me, changed = true))
-    }
-
     private val everyWords =
         listOf(
             SaveWords.Me,

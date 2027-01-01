@@ -432,6 +432,33 @@
     <string name="souls_search">Chercher une âme</string>
     <string name="souls_add_named">Ajouter %1$s</string>
     <string name="souls_add_caption">Le dessin peut attendre</string>
+    <string name="soul_link_ask">%1$s est sur Pebbles ?</string>
+    <string name="soul_link_choose">Choisis sa connexion</string>
+    <string name="soul_link_connection">Connexion : %1$s</string>
+    <string name="soul_link_undo">Défaire</string>
+    <string name="soul_link_undo_a11y">Défaire le lien avec %1$s</string>
+    <string name="soul_link_action">Relier</string>
+    <string name="soul_link_note">Ce lien est pour toi. %1$s n\'en saura rien, et rien n\'est partagé.</string>
+    <string name="soul_link_which">Quelle connexion est %1$s ?</string>
+    <string name="soul_link_taken">Correspond déjà à %1$s</string>
+    <string name="soul_link_since">Connexion depuis le %1$s</string>
+    <string name="soul_link_invite">Pas encore sur Pebbles</string>
+    <string name="soul_link_invite_detail">Envoie une invitation, tu relieras après</string>
+    <string name="soul_link_error_taken">Cette connexion correspond déjà à quelqu\'un d\'autre.</string>
+    <string name="soul_link_error_gone">Cette connexion n\'existe plus.</string>
+    <string name="soul_link_error">Impossible de relier. Réessaie.</string>
+    <string name="soul_link_undo_error">Impossible de défaire ce lien. Réessaie.</string>
+    <string name="soul_link_also">%1$s, c’est aussi ta connexion ?</string>
+    <string name="soul_link_also_detail">Une de tes connexions porte le même nom.</string>
+    <string name="soul_link_yes">Oui, relier</string>
+    <string name="people_question_no">Non</string>
+    <string name="soul_link_linked_a11y">%1$s, une de tes connexions</string>
+    <string name="souls_add_linked">Ajouter %1$s et relier</string>
+    <string name="souls_add_linked_detail">À ta connexion %1$s, c’est privé</string>
+    <string name="souls_add_apart">Ajouter %1$s sans relier</string>
+    <string name="souls_add_apart_detail">C’est quelqu’un d’autre</string>
+    <string name="show_too_ask">Montrer aussi ce moment à %1$s ?</string>
+    <string name="show_too_yes">Montrer</string>
     <string name="souls_done_count">OK · %1$d</string>
     <string name="souls_done">Terminé</string>
     <string name="souls_remove_named">Retirer %1$s</string>
@@ -619,7 +646,6 @@
     <string name="edit_pebble_discard_title">Abandonner les modifications ?</string>
     <string name="edit_pebble_discard_text">Tes modifications ne seront pas enregistrées.</string>
     <string name="edit_pebble_discard">Abandonner</string>
-    <string name="edit_pebble_keep_editing">Continuer</string>
 
     <!-- ==== Photos de pebble (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -664,7 +690,6 @@
     <string name="complete_page_name">En faire un galet, une question à la fois</string>
     <string name="kept_leave_title">Ce que tu as écrit sur un moment n’est pas enregistré.</string>
     <string name="kept_leave">Quitter</string>
-    <string name="kept_keep_editing">Continuer à modifier</string>
     <string name="kept_done">Terminé</string>
     <string name="kept_more">Et si tu veux</string>
     <string name="kept_people_detail">Pour toi seulement, personne n\'est prévenu</string>
@@ -762,6 +787,7 @@
     <string name="lab_reaction_count_a11y">%1$d rocks</string>
     <!-- ==== Shared actions ==== -->
     <string name="action_retry">Réessayer</string>
+    <string name="action_keep_editing">Continuer à modifier</string>
     <string name="action_delete">Supprimer</string>
     <!-- ==== Connexions (M49) ==== -->
     <string name="action_close">Fermer</string>
@@ -971,7 +997,7 @@
     <string name="record_action_continue">Continuer</string>
     <string name="record_back_a11y">Retour</string>
     <string name="record_name_remaining_a11y">Il reste %1$d caractères</string>
-    <string name="record_photo_retry">Réessayer</string>
+    <string name="flow_retry">Réessayer</string>
     <string name="record_close_keep_going">Continuer l\'édition</string>
     <string name="record_close_discard">Abandonner</string>
     <string name="record_karma">+%1$d karma</string>

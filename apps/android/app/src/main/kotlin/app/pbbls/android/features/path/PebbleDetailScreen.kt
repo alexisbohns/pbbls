@@ -1,6 +1,7 @@
 package app.pbbls.android.features.path
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -78,6 +81,9 @@ import androidx.compose.ui.unit.max
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.pbbls.android.R
 import app.pbbls.android.core.common.ObserveUiEffects
 import app.pbbls.android.core.data.Connection
@@ -137,6 +143,9 @@ import app.pbbls.android.features.path.sharing.SharingLine
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheet
 import app.pbbls.android.features.path.sharing.SharingViewModel
+import app.pbbls.android.features.path.sharing.ShowToEffect
+import app.pbbls.android.features.path.sharing.ShowToState
+import app.pbbls.android.features.path.sharing.ShowToViewModel
 import app.pbbls.android.features.path.sharing.sharingSummary
 import app.pbbls.android.features.path.voice.MomentVoiceMachine
 import app.pbbls.android.features.path.voice.OnAppStopped
@@ -152,8 +161,9 @@ import kotlin.math.min
  * decides which. Loads a `MomentDetail` through [PebbleDetailViewModel], owns
  * its loading/error/retry state, hosts the top bar, and shows a pebble as the
  * held [PebbleCard], a bare moment as its object, both on the [OpenedPage].
- * System back is `NavDisplay`'s own — its one write, the delete, runs
- * uncancellable in the ViewModel, so it needs no back handler.
+ * System back is `NavDisplay`'s own: the delete runs uncancellable in the
+ * ViewModel. Only while the moment is being shown to one more person
+ * ([ShowToViewModel]) does back wait, for what came of it to be read.
  *
  * The object signs its photo through the ambient `LocalSnapURLCache`, and the ratio
  * comes from the Spine's own probe ([PebbleDetailViewModel.snapAspect]),
@@ -181,6 +191,7 @@ import kotlin.math.min
  *   way back, and system back still pops.
  * @param haptics plays the print's tick; a seam for tests.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PebbleDetailScreen(
     momentId: String,
@@ -195,6 +206,7 @@ fun PebbleDetailScreen(
     viewModel: PebbleDetailViewModel = hiltViewModel(),
     sharing: SharingViewModel = hiltViewModel(),
     people: WhoWasThereViewModel = hiltViewModel(),
+    showing: ShowToViewModel = hiltViewModel(),
     haptics: (TapHaptic) -> Unit = rememberTapHaptics { viewModel.hapticsOn },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -222,7 +234,11 @@ fun PebbleDetailScreen(
                 ?.let { stones.warm(it, PAGE_WARM_WAIT_MS) }
         }
     }
-    LaunchedEffect(momentId) { viewModel.start(momentId, isAsked = !isLanding) }
+    LaunchedEffect(momentId) {
+        showing.start(momentId)
+        viewModel.start(momentId, isAsked = !isLanding)
+    }
+    val showTo by showing.state.collectAsStateWithLifecycle()
 
     // Every way out silences the voice: leaving the page for good (a rotation is not one), the app going, and the
     // back arrow and the entries this page opens (the callbacks below); the delete dialog does it in the ViewModel.
@@ -234,17 +250,28 @@ fun PebbleDetailScreen(
         viewModel.stopVoice()
         onBack()
     }
+    // Nothing leaves the page while it shows the moment to one more person: what came of it is to be read here.
     val editMoment = {
         viewModel.stopVoice()
-        onEditMoment()
+        if (!showTo.isRunning) onEditMoment()
     }
     val editPebble = {
         viewModel.stopVoice()
-        onEditPebble()
+        if (!showTo.isRunning) onEditPebble()
     }
     val complete = {
         viewModel.stopVoice()
-        onCompleteRequested()
+        if (!showTo.isRunning) onCompleteRequested()
+    }
+    val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(state = backState, isBackEnabled = showTo.isRunning) { showing.leaveOnceSent() }
+    ObserveUiEffects(showing.effects) { effect ->
+        when (effect) {
+            ShowToEffect.Changed -> viewModel.onOneMoreAnswered()
+            is ShowToEffect.Gone -> viewModel.onMomentGone(effect.momentId)
+            is ShowToEffect.ChangeSharing -> sharing.open(effect.detail, SharingPage.PARTS, effect.picked)
+            ShowToEffect.Leave -> back()
+        }
     }
 
     // The moment is deleted and the page closing: its card fades out with the page rather
@@ -369,10 +396,25 @@ fun PebbleDetailScreen(
         }
     }
 
+    val sharingSheet by sharing.sheet.collectAsStateWithLifecycle()
+    val peopleSheet by people.sheet.collectAsStateWithLifecycle()
+    val isCovered =
+        sharingSheet != null ||
+            peopleSheet != null ||
+            cardChoice != null ||
+            pendingDelete ||
+            didDeleteFail ||
+            sharingUnavailable ||
+            WindowInsets.isImeVisible
+
     PebbleDetailContent(
         uiState = uiState,
         palette = palette,
         families = families,
+        showTo = showTo,
+        showToActions = ShowToActions(onShow = showing::show, onNo = showing::decline, onRetry = showing::retry),
+        isCovered = isCovered,
+        saidBySheet = sharingSheet?.errorRes,
         onEditMoment = editMoment,
         onEditPebble = editPebble,
         onChangeCard = { viewModel.openCardChoice(ratio) },
@@ -383,7 +425,7 @@ fun PebbleDetailScreen(
         soulsById = soulsById,
         domains = reference.domains,
         showBack = showBack,
-        onBack = back,
+        onBack = { if (showTo.isRunning) showing.leaveOnceSent() else back() },
         modifier = modifier.onSizeChanged { pageWidthPx = it.width },
         onComplete = complete,
         print = print,
@@ -452,7 +494,11 @@ fun PebbleDetailScreen(
     WhoWasThereSheet(
         viewModel = people,
         haptics = haptics,
-        onPeople = viewModel::onPeople,
+        onPeople = { id, now ->
+            showing.onPeople(now)
+            viewModel.onPeople(id, now)
+        },
+        onAdded = { _, added -> showing.onAdded(added) },
         onPeopleUnknown = viewModel::onPeopleUnknown,
         onMomentGone = viewModel::onMomentGone,
     )
@@ -546,6 +592,13 @@ internal fun PebbleDetailContent(
     onCheckAudience: () -> Unit = {},
     /** The people row: who was there. Null draws no row (previews and tests that are not about it). */
     onWhoWasThere: (() -> Unit)? = null,
+    /** "Show this moment to Tom too?", and what became of it, under the people row. */
+    showTo: ShowToState = ShowToState(),
+    showToActions: ShowToActions = ShowToActions(),
+    /** A sheet or a dialog is over the page: no question is asked behind. */
+    isCovered: Boolean = false,
+    /** The failure that a sheet over the page says by itself. */
+    @StringRes saidBySheet: Int? = null,
     voice: (@Composable (VoiceNote) -> Unit)? = null,
     /** The models' pictures; a seam for tests and the lab, never passed by the page. */
     drawing: (MomentObjectSpec) -> MomentObject? = MomentObjectDrawings::of,
@@ -567,6 +620,10 @@ internal fun PebbleDetailContent(
         }
     }
 
+    // Once the page is still: nothing is asked of a moment that loads, prints or goes.
+    val content = uiState as? PebbleDetailUiState.Content
+    val asked = content?.takeIf { !it.completing && !leaving && !deleting }?.let { showToLine(showTo, it, isCovered) } ?: ShowToLine()
+
     // The page's own blocks, held back while the Path's object is still flying to the one they stand under.
     val chrome = rememberPageChrome(remember { seed != null && CardFlight.spineCardFlies(MomentObjects.drawsObject(seed)) })
 
@@ -575,6 +632,13 @@ internal fun PebbleDetailContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
+        ShowToAnnounced(
+            asked,
+            isAudienceUnsure = content?.isAudienceUnsure == true,
+            showTo.failures,
+            content?.failedChecks ?: 0,
+            saidBySheet,
+        )
         val locale = LocalConfiguration.current.locales[0]
         // The Path's pressed moment, as a detail with what the Path knew: drawn while the moment loads, in the very place
         // the loaded card takes, so the object that flew in is one node from the first frame to the loaded page.
@@ -588,7 +652,7 @@ internal fun PebbleDetailContent(
             onBack = onBack,
             // Off while the moment loads (no detail), prints, deletes or leaves: nothing in it may pull the page from
             // under itself.
-            menuEnabled = detail != null && running == null && !deleting && !leaving,
+            menuEnabled = detail != null && running == null && !deleting && !leaving && !showTo.isRunning,
             items =
                 DetailMenu.items(
                     hasPebble = detail?.pebble != null,
@@ -621,7 +685,6 @@ internal fun PebbleDetailContent(
                 }
             }
         } else {
-            val content = uiState as? PebbleDetailUiState.Content
             // Content, or the seed while it loads.
             val shown = content?.detail ?: requireNotNull(seeded) { "a loading page here has a seed" }
             val loading = content == null
@@ -674,7 +737,7 @@ internal fun PebbleDetailContent(
                         label = sharingSummary(it, connections),
                         level = it.level,
                         photoStaysPrivate = moment.photoStaysPrivate,
-                        onTap = onWhoCanSee.takeIf { !loading && running == null },
+                        onTap = onWhoCanSee.takeIf { !loading && running == null && !showTo.isRunning },
                     )
                 } ?: SharingLine(
                     label = stringResource(R.string.sharing_unchecked),
@@ -687,7 +750,11 @@ internal fun PebbleDetailContent(
             // None while the moment loads: the Path's seed does not know its people, and the question would be a wrong answer.
             val peopleLine: @Composable (MomentDetail) -> WhoWasThereLine? = { moment ->
                 onWhoWasThere?.takeIf { !loading }?.let { open ->
-                    WhoWasThereLine(peopleNames(moment.people), onTap = open.takeIf { running == null })
+                    WhoWasThereLine(
+                        names = peopleNames(moment.people),
+                        onTap = open.takeIf { running == null && !showTo.isRunning },
+                        below = { ShowToBlock(asked, showTo, showToActions) },
+                    )
                 }
             }
             val pageVoice: (@Composable (MomentDetail) -> Unit) = { moment ->

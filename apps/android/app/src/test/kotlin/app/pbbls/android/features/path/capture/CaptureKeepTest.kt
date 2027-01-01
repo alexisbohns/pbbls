@@ -7,7 +7,7 @@ import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.FormSnap
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.features.path.kept.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShare
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.testing.FakeMomentServer
 import app.pbbls.android.testing.FakeMomentServer.Fault
@@ -16,6 +16,7 @@ import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
+import app.pbbls.android.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.io.IOException
 import java.time.OffsetDateTime
 
@@ -600,5 +602,65 @@ class CaptureKeepTest {
             advanceUntilIdle()
             settle()
             assertTrue("it never came", h.viewModel.isPageUntouched)
+        }
+
+    @Test
+    fun `a share answered after the sign-out leaves nobody's name behind`() =
+        runTest {
+            val server = FakeMomentServer()
+            val h = page(server = server)
+            h.viewModel.choice.tapPerson("lea-1")
+            val gate = CompletableDeferred<Unit>()
+            server.audienceGate = gate
+            server.audienceFaults += Fault.Refused("audience_not_allowed")
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, server.audiences.size)
+            h.pendingShares.clearAll()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertNull(h.pendingShares.get(server.moments.single().id))
+        }
+
+    @Test
+    fun `a look-up that fails leaves nothing of the moment in the log`() =
+        runTest {
+            ShadowLog.clear()
+            val server = FakeMomentServer().apply { faults += Fault.LostAnswer }
+            val h = page(server = server, name = "Zanzibar")
+            h.viewModel.save()
+            advanceUntilIdle()
+            server.readsFail = true
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(listOf("name Zanzibar"), server.lookups)
+            val logs = ShadowLog.getLogs()
+            assertTrue("it is logged", logs.any { it.tag == "capture-flow" })
+            val printed = logs.joinToString("\n") { "${it.msg} ${it.throwable?.stackTraceToString().orEmpty()}" }
+            assertFalse(printed, "Zanzibar" in printed || "https" in printed)
+        }
+
+    /** The look-up takes time, and the account may change meanwhile: this moment is nobody else's. */
+    @Test
+    fun `a moment is not kept in the journal of whoever signed in while it was looked for`() =
+        runTest {
+            val server = FakeMomentServer().apply { faults += Fault.NeverArrived }
+            val h = page(server = server)
+            h.viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, server.saves.size)
+            for ((now, session) in mapOf("another account" to testSession("user-2"), "nobody" to null)) {
+                server.onLookup = { h.supabase.session = session }
+                h.supabase.session = testSession("user-1")
+                h.viewModel.save()
+                advanceUntilIdle()
+                assertEquals("$now gets nothing", 1, server.saves.size)
+                assertEquals(now, R.string.record_signed_out_error, h.ui.flow.errorRes)
+            }
+            // Back to the account it is for, it goes.
+            server.onLookup = {}
+            h.supabase.session = testSession("user-1")
+            assertEquals(1, h.ends(this) { h.viewModel.save() }.size)
+            assertEquals("Swim", server.moments.single().name)
         }
 }

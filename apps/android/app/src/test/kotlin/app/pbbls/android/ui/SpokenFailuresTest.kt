@@ -30,6 +30,8 @@ import app.pbbls.android.features.path.EditMomentUiState
 import app.pbbls.android.features.path.EditPebbleActions
 import app.pbbls.android.features.path.EditPebbleContent
 import app.pbbls.android.features.path.EditPebbleUiState
+import app.pbbls.android.features.path.PebbleDetailContent
+import app.pbbls.android.features.path.PebbleDetailUiState
 import app.pbbls.android.features.path.capture.AtOnce
 import app.pbbls.android.features.path.capture.CaptureDraft
 import app.pbbls.android.features.path.capture.CaptureFlowContent
@@ -48,6 +50,7 @@ import app.pbbls.android.features.path.kept.KeptWayOut
 import app.pbbls.android.features.path.kept.ShareNotice
 import app.pbbls.android.features.path.sentence.SentenceModel
 import app.pbbls.android.features.path.sentence.SentenceState
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingActions
@@ -55,6 +58,8 @@ import app.pbbls.android.features.path.sharing.SharingChoiceState
 import app.pbbls.android.features.path.sharing.SharingPage
 import app.pbbls.android.features.path.sharing.SharingSheetContent
 import app.pbbls.android.features.path.sharing.SharingState
+import app.pbbls.android.features.path.sharing.ShowProposal
+import app.pbbls.android.features.path.sharing.ShowToState
 import app.pbbls.android.features.path.voice.VoiceListeningSheetContent
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PageWindow
@@ -62,6 +67,7 @@ import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.afterAnnouncement
 import app.pbbls.android.testing.announced
+import app.pbbls.android.testing.connection
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -121,7 +127,7 @@ class SpokenFailuresTest {
 
     @Test
     fun `the kept page says a share that failed once the moment is known to be there`() {
-        val refused = kept.copy(notice = ShareNotice.NotAdded("Léa"), failures = KeptFailures(share = 1))
+        val refused = kept.copy(notice = ShareNotice.NotAdded(AddedPerson("s-lea", "c-1", "Léa")), failures = KeptFailures(share = 1))
         assertSaid(
             keptPage,
             refused.copy(isNoticeSettled = false) to emptyList(),
@@ -552,6 +558,169 @@ class SpokenFailuresTest {
             words to listOf(str(R.string.moment_error_empty)),
             words.copy(flow = words.flow.copy(errorRes = R.string.moment_error_empty, failures = 2)) to emptyList(),
             words to emptyList(),
+        )
+    }
+
+    // ---- The opened page ----
+
+    /** An opened moment, whom it asks about, and what is over it. */
+    private data class Opened(
+        val showTo: ShowToState = ShowToState(),
+        val isUnsure: Boolean = false,
+        val hasSheet: Boolean = false,
+        val isKeyboardUp: Boolean = false,
+        val saidBySheet: Int? = null,
+        val failedChecks: Int = 0,
+    )
+
+    private val openedPage: @Composable (Opened) -> Unit = {
+        PageWindow(isFocused = !it.hasSheet) {
+            PebbleDetailContent(
+                uiState = PebbleDetailUiState.Content(kept.detail, isAudienceUnsure = it.isUnsure, failedChecks = it.failedChecks),
+                palette = null,
+                families = null,
+                onEditMoment = {},
+                onEditPebble = {},
+                onDelete = {},
+                onRetry = {},
+                ratio = null,
+                soulsById = emptyMap(),
+                domains = emptyList(),
+                showBack = true,
+                onBack = {},
+                showTo = it.showTo,
+                isCovered = it.isKeyboardUp,
+                saidBySheet = it.saidBySheet,
+                drawing = { null },
+            )
+        }
+    }
+
+    @Test
+    fun `what the sharing sheet said of an unanswered save the opened page does not repeat`() {
+        assertSaid(
+            openedPage,
+            Opened(hasSheet = true) to emptyList(),
+            Opened(isUnsure = true, hasSheet = true, saidBySheet = R.string.sharing_unchecked) to emptyList(),
+            Opened(isUnsure = true) to emptyList(),
+            Opened(hasSheet = true) to emptyList(),
+            // The sheet had other words for it.
+            Opened(isUnsure = true, hasSheet = true, saidBySheet = R.string.sharing_error_person_gone) to emptyList(),
+            Opened(isUnsure = true) to listOf(str(R.string.sharing_unchecked)),
+        )
+    }
+
+    // ---- "Show this moment to Tom too?" ----
+
+    private fun showTo(soulId: String) = ShowProposal(soulId, connection("c-$soulId", "Tom"))
+
+    /** The keyboard, or a sheet, is over the question; [Opened.hasSheet] alone is a sheet still sliding away. */
+    private val keptAsking: @Composable (Opened) -> Unit = {
+        PageWindow(isFocused = !it.hasSheet) {
+            KeptContent(
+                uiState = kept.copy(question = it.showTo.sending, hasQuestionProblem = it.showTo.problemOf != null),
+                keptAtOnce = true,
+                actions = KeptActions(),
+                isCovered = it.isKeyboardUp,
+                drawing = { null },
+            )
+        }
+    }
+
+    private fun assertAskedOnceHeard(page: @Composable (Opened) -> Unit) {
+        val tom = Opened(showTo = ShowToState(sending = showTo("tom")))
+        val otherTom = Opened(showTo = ShowToState(sending = showTo("other")))
+        val line = listOf(str(R.string.show_too_ask, "Tom"))
+        assertSaid(
+            page,
+            Opened() to emptyList(),
+            // The sheet is still sliding away: TalkBack hears the page only once it is gone.
+            tom.copy(hasSheet = true) to emptyList(),
+            tom to line,
+            tom.copy(isKeyboardUp = true) to emptyList(),
+            tom to emptyList(),
+            otherTom to line,
+            otherTom.copy(isKeyboardUp = true) to emptyList(),
+            // Another came while it was hidden.
+            tom.copy(isKeyboardUp = true) to emptyList(),
+            tom to line,
+            Opened() to emptyList(),
+            tom to line,
+        )
+    }
+
+    @Test
+    fun `the kept page asks aloud once it is heard, and once`() = assertAskedOnceHeard(keptAsking)
+
+    @Test
+    fun `the opened page asks aloud once it is heard, and once`() = assertAskedOnceHeard(openedPage)
+
+    /** Its line goes with the question behind a sheet or the keyboard, and nothing new has happened when both are back. */
+    private fun assertProblemSaidOnce(page: @Composable (Opened) -> Unit) {
+        val asked = Opened(showTo = ShowToState(sending = showTo("tom")))
+        val failed = Opened(showTo = ShowToState(sending = showTo("tom"), problemOf = "tom", failures = 1))
+        assertSaid(
+            page,
+            asked to listOf(str(R.string.show_too_ask, "Tom")),
+            failed to listOf(str(R.string.connections_error_generic)),
+            failed.copy(isKeyboardUp = true) to emptyList(),
+            failed to emptyList(),
+            failed.copy(isKeyboardUp = true, hasSheet = true) to emptyList(),
+            failed to emptyList(),
+        )
+    }
+
+    @Test
+    fun `the kept page says once that whom to show it to could not be read`() = assertProblemSaidOnce(keptAsking)
+
+    @Test
+    fun `the opened page says once that whom to show it to could not be read`() = assertProblemSaidOnce(openedPage)
+
+    @Test
+    fun `the opened page says each time that nobody could check who sees the moment`() {
+        val unsure = Opened(isUnsure = true)
+        val line = listOf(str(R.string.sharing_unchecked))
+        assertSaid(openedPage, Opened() to emptyList(), unsure to line, unsure.copy(failedChecks = 1) to line)
+    }
+
+    /** The question about leaving speaks of the text alone. */
+    @Test
+    fun `a voice that fails under the leaving question is said once the person goes on editing`() {
+        val text = kept.copy(fieldsErrorRes = R.string.moment_save_error_generic, failures = KeptFailures(fields = 1))
+        val both = text.copy(takeErrorRes = R.string.voice_save_error_failed, failures = KeptFailures(fields = 2, take = 1))
+        assertSaid<Pair<KeptUiState, KeptWayOut>>(
+            { (page, wayOut) ->
+                PageWindow(isFocused = wayOut != KeptWayOut.ASKS) {
+                    KeptContent(page, keptAtOnce = true, actions = KeptActions(), wayOut = wayOut, drawing = { null })
+                }
+            },
+            (text to KeptWayOut.HELD) to listOf(str(R.string.moment_save_error_generic)),
+            (text.copy(failures = KeptFailures(fields = 2)) to KeptWayOut.ASKS) to emptyList(),
+            (both to KeptWayOut.ASKS) to emptyList(),
+            (both to KeptWayOut.HELD) to listOf(str(R.string.voice_save_error_failed)),
+            // Before the page is read, its first line is the text's too.
+            (KeptUiState.Loading to KeptWayOut.ASKS) to emptyList(),
+            (KeptUiState.Loading to KeptWayOut.HELD) to emptyList(),
+        )
+    }
+
+    @Test
+    fun `the listening sheet says nothing as it leaves`() {
+        val failed = AttachedVoice.UploadState.FAILED
+        assertSaid<Pair<AttachedVoice.UploadState, Boolean>>(
+            { (upload, isLeaving) ->
+                VoiceListeningSheetContent(
+                    upload = upload,
+                    isLoading = false,
+                    isUnavailable = false,
+                    onDone = {},
+                    onRetry = {},
+                    onRemove = {},
+                    isLeaving = isLeaving,
+                ) {}
+            },
+            (AttachedVoice.UploadState.UPLOADING to true) to listOf(str(R.string.voice_uploading)),
+            (failed to true) to emptyList(),
         )
     }
 }

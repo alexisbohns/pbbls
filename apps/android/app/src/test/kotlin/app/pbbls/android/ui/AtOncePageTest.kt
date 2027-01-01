@@ -86,7 +86,7 @@ class AtOncePageTest {
         compose.onNodeWithText(str(R.string.kept_photo_title)).assertIsDisplayed()
         compose.onNodeWithContentDescription(str(R.string.capture_field_name)).assertDoesNotExist()
         compose.onNodeWithText(str(R.string.sharing_keep_me)).assertDoesNotExist()
-        compose.onNodeWithText(str(R.string.record_photo_retry)).assertDoesNotExist()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertDoesNotExist()
         compose.onNodeWithContentDescription(str(R.string.action_close)).performClick()
         assertEquals(listOf("close"), calls)
     }
@@ -96,7 +96,7 @@ class AtOncePageTest {
         host(voice(AttachedVoice.UploadState.FAILED))
         compose.onNodeWithText(str(R.string.kept_voice_title)).assertIsDisplayed()
         compose.onNodeWithText(str(R.string.voice_not_kept)).assertIsDisplayed()
-        compose.onNodeWithText(str(R.string.record_photo_retry)).performClick()
+        compose.onNodeWithText(str(R.string.flow_retry)).performClick()
         compose.onNodeWithText(str(R.string.record_close_discard)).performClick()
         assertEquals(listOf("retry", "discard"), calls)
     }

@@ -416,7 +416,7 @@ private fun QuestionBar(
     val isLast = question == SentenceQuestion.DOMAIN
     if (isLast && end.error != null) {
         Box(Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.sm)) {
-            val retry = stringResource(R.string.action_retry).takeIf { end.takesPress }
+            val retry = stringResource(R.string.flow_retry).takeIf { end.takesPress }
             FailedLine(end.error, retry, isBusy = end.isBusy, onPress = end.onPress)
         }
     }
@@ -449,7 +449,7 @@ private fun MissingRows(
         if (sources.hasFailed(question)) {
             FailedLine(
                 stringResource(missingRes(question)),
-                stringResource(R.string.action_retry),
+                stringResource(R.string.flow_retry),
                 isBusy = sources.isAsking,
                 onPress = sources.askAgain,
             )

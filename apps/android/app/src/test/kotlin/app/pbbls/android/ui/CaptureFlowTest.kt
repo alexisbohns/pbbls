@@ -162,7 +162,7 @@ class CaptureFlowTest : AppUiTest() {
         compose.waitForIdle()
         // The line names who will see it, over the web's own words.
         onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
-        onText(R.string.action_retry).performClick()
+        onText(R.string.flow_retry).performClick()
         compose.waitForIdle()
 
         assertEquals(1, writes.saved.size)
@@ -186,7 +186,7 @@ class CaptureFlowTest : AppUiTest() {
         assertEquals(1, writes.audienceCalls)
         onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
 
-        onText(R.string.action_retry).performClick()
+        onText(R.string.flow_retry).performClick()
         compose.waitForIdle()
         assertEquals(listOf(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))), writes.audiences.map { it.second })
     }
@@ -206,10 +206,10 @@ class CaptureFlowTest : AppUiTest() {
         onText(string(R.string.sharing_kept_one, "Léa")).assertIsDisplayed()
 
         writes.failOnAudience = IOException("timed out")
-        onText(R.string.action_retry).performClick()
+        onText(R.string.flow_retry).performClick()
         compose.waitForIdle()
         onText(R.string.sharing_unchecked).assertIsDisplayed()
-        onText(R.string.action_retry).assertDoesNotExist()
+        onText(R.string.flow_retry).assertDoesNotExist()
         onText(R.string.kept_check_again).performClick()
         compose.waitForIdle()
         assertEquals(2, writes.audienceCalls)

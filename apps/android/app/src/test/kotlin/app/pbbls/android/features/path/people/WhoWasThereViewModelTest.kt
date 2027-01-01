@@ -6,14 +6,17 @@ import app.pbbls.android.core.model.CompleteSnapshot
 import app.pbbls.android.core.model.KarmaReason
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentPebble
+import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
+import app.pbbls.android.testing.FakeConnectionsService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakeReferenceDataService
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.postgrestException
 import app.pbbls.android.testing.recordEffects
@@ -52,8 +55,9 @@ class WhoWasThereViewModelTest {
         val achievements = FakeAchievementsService()
         val karma = KarmaNotificationService(scope)
         private val peopleWrites = PeopleWrites()
+        val connections = FakeConnectionsService(listOf(connection("c-lea", "Léa"))).apply { links = listOf(SoulLink("s-lea", "Léa")) }
 
-        fun page() = fakeWhoWasThere(reads, writes, refs, snapshots, karma, achievements, peopleWrites)
+        fun page() = fakeWhoWasThere(reads, writes, refs, snapshots, karma, achievements, peopleWrites, connections)
 
         val viewModel = page()
 
@@ -173,7 +177,10 @@ class WhoWasThereViewModelTest {
             h.viewModel.save(listOf("s-lea"))
             advanceUntilIdle()
             assertNull(h.viewModel.sheet.value)
-            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(lea))), effects.values)
+            assertEquals(
+                listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(lea), added = listOf("s-lea"))),
+                effects.values,
+            )
             assertEquals(1, h.writes.people.size)
             effects.stop()
         }
@@ -266,7 +273,10 @@ class WhoWasThereViewModelTest {
             h.viewModel.save(listOf("s-tom", "s-lea"))
             advanceUntilIdle()
             assertEquals(listOf(listOf("s-lea", "s-tom", "s-zoe")), h.writes.people.map { it.second })
-            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(lea, tom, zoe))), effects.values)
+            assertEquals(
+                listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(lea, tom, zoe), added = listOf("s-lea"))),
+                effects.values,
+            )
             effects.stop()
         }
 
@@ -364,7 +374,10 @@ class WhoWasThereViewModelTest {
             h.open(moment())
             h.viewModel.save(listOf("s-ana"))
             advanceUntilIdle()
-            assertEquals(listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(SoulRef("s-ana", "Ana")))), effects.values)
+            assertEquals(
+                listOf<WhoWasThereEffect>(WhoWasThereEffect.Saved("moment-1", listOf(SoulRef("s-ana", "Ana")), added = listOf("s-ana"))),
+                effects.values,
+            )
             effects.stop()
         }
 
@@ -611,5 +624,49 @@ class WhoWasThereViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf(listOf("s-lea", "s-tom"), listOf("s-lea"), listOf("s-lea")), h.writes.people.map { it.second })
             assertNull(h.viewModel.sheet.value)
+        }
+
+    // --- what the page asks next ---
+
+    @Test
+    fun `those just added are told in the order chosen, even when the first Done failed`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            val effects = recordEffects(h.viewModel.effects)
+            val zoe = SoulRef("s-zoe", "Zoé")
+            h.open(moment(zoe))
+            h.writes.failOnPeople = postgrestException("nope")
+            h.viewModel.save(listOf("s-zoe", "s-tom", "s-lea"))
+            advanceUntilIdle()
+            h.writes.failOnPeople = null
+            h.viewModel.save(listOf("s-zoe", "s-tom", "s-lea"))
+            advanceUntilIdle()
+            val saved = effects.values.single() as WhoWasThereEffect.Saved
+            assertEquals(listOf("s-tom", "s-lea"), saved.added)
+            effects.stop()
+        }
+
+    @Test
+    fun `while a link is written the sheet neither closes nor saves`() =
+        runTest {
+            val h = Harness(backgroundScope)
+            h.open(moment())
+            advanceUntilIdle()
+            val linking =
+                h.viewModel.sheet.value!!
+                    .linking!!
+            h.connections.linkGate = CompletableDeferred()
+            linking.link(linking.question(listOf("s-lea"))!!)
+            advanceUntilIdle()
+            h.viewModel.close()
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertNotNull(h.viewModel.sheet.value)
+            assertTrue(h.writes.people.isEmpty())
+            h.connections.linkGate?.complete(Unit)
+            advanceUntilIdle()
+            h.viewModel.save(listOf("s-lea"))
+            advanceUntilIdle()
+            assertEquals(1, h.writes.people.size)
         }
 }

@@ -110,7 +110,7 @@ class PebbleSnapRepository(
             remove(storagePrefix)
         } catch (e: Exception) {
             // Best-effort by contract — the orphan-sweep follow-up catches residue.
-            Log.e(TAG, "snap delete failed for prefix $storagePrefix", e)
+            logFailure(TAG, "snap delete failed", e)
         }
     }
 

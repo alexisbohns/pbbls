@@ -492,7 +492,7 @@ private fun LargePhoto(
                 Box(Modifier.weight(1f)) { PhotoLine(stringResource(R.string.photo_state_failed)) }
                 if (enabled) {
                     TextButton(onClick = actions.onRetry, modifier = Modifier.heightIn(min = MinTarget)) {
-                        Text(stringResource(R.string.record_photo_retry), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.flow_retry), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

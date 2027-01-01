@@ -18,6 +18,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.forgetAnswers
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.toDataError
 import app.pbbls.android.core.data.voice.VoiceMachineFactory
 import app.pbbls.android.core.data.voice.VoicePlayer
@@ -35,11 +36,19 @@ import app.pbbls.android.features.path.PathChange
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.capture.CaptureFlowModel
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.PeoplePhase
 import app.pbbls.android.features.path.sharing.ShareOutcome
 import app.pbbls.android.features.path.sharing.SharingChoice
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
+import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.sharing.ShowOutcome
+import app.pbbls.android.features.path.sharing.ShowProposal
+import app.pbbls.android.features.path.sharing.ShowToOneMore
+import app.pbbls.android.features.path.sharing.ShowToOneMoreFactory
 import app.pbbls.android.features.path.voice.VoiceFormController
 import app.pbbls.android.features.path.voice.VoiceFormControllerFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -67,6 +76,12 @@ private const val KEY_NAME = "kept-name"
 private const val KEY_WORDS = "kept-words"
 private const val KEY_WHEN = "kept-when-epoch"
 private val TYPED_KEYS = listOf(KEY_NAME, KEY_WORDS, KEY_WHEN)
+
+/** Beside each, what the server may hold of it that is not another device's ([OwnFields]). */
+private const val KEY_OWN_NAMES = "kept-own-names"
+private const val KEY_OWN_WORDS = "kept-own-words"
+private const val KEY_OWN_WHENS = "kept-own-when-epochs"
+private val OWN_KEYS = listOf(KEY_OWN_NAMES, KEY_OWN_WORDS, KEY_OWN_WHENS)
 
 /** A voice recorded here, on its way to the moment. */
 private enum class Take { NONE, GOING, FAILED }
@@ -106,6 +121,7 @@ class KeptViewModel
         private val haptics: HapticsPreference,
         val snapAspect: SnapAspectCache,
         sharing: SharingChoiceFactory,
+        showing: ShowToOneMoreFactory,
         voices: VoiceFormControllerFactory,
         machines: VoiceMachineFactory,
     ) : ViewModel() {
@@ -122,6 +138,9 @@ class KeptViewModel
         val player: VoicePlayer = machines.player(viewModelScope)
 
         private val choice: SharingChoice = sharing.create(viewModelScope)
+
+        /** "Show this moment to Tom too?", and the share to that one person when it did not go through. */
+        private val oneMore: ShowToOneMore = showing.create()
 
         private var momentId = ""
         private var keptAtOnce = false
@@ -173,8 +192,9 @@ class KeptViewModel
 
         // ---- Shares ----
 
-        /** The share on the page that was refused, or lost: null once it is settled. */
+        /** The share the bar's button asked for that was refused, or lost: null once it is settled. */
         private var pending: PendingShare? = null
+        private var era = pendingShares.era
 
         /** What is left to say of a share that is over without having shown the moment to everyone picked. */
         private var lastWord: ShareNotice? = null
@@ -188,6 +208,9 @@ class KeptViewModel
         /** The read that follows a share that failed is on its way. */
         private var isReadingShare = false
 
+        /** The last share of [oneMore] left something for the page to say or to open. */
+        private var isOneMoreHeld = false
+
         init {
             viewModelScope.launch { merge(audiences.named, audiences.unsure).collect { publish() } }
             viewModelScope.launch {
@@ -197,6 +220,7 @@ class KeptViewModel
                     publish()
                 }
             }
+            viewModelScope.launch { oneMore.state.collect { publish() } }
             viewModelScope.launch { voiceForm.voice.collect(::onVoice) }
         }
 
@@ -210,7 +234,9 @@ class KeptViewModel
             if (momentId == id) return
             momentId = id
             this.keptAtOnce = keptAtOnce
-            pendingShares.get(id)?.let {
+            oneMore.start(id)
+            era = pendingShares.era
+            pendingShares.get(id)?.takeIf { it.adds == null }?.let {
                 pending = it
                 choice.resume(it.choice)
             }
@@ -263,7 +289,7 @@ class KeptViewModel
                     if (peopleBefore == peopleTurn) people = People.KNOWN
                     onRead(it, crossedASave = turn != saver?.turn)
                 }.onFailure {
-                    Log.e(TAG, "moment load failed", it)
+                    logFailure(TAG, "moment load failed", it)
                     if (people == People.READING) people = People.UNREADABLE
                     if (it is NoSuchElementException) onGone() else hasFailed = detail == null
                 }
@@ -321,7 +347,7 @@ class KeptViewModel
             val moment = detail
             mutableState.value =
                 when {
-                    moment != null -> contentOf(moment)
+                    moment != null -> contentOf(moment).withQuestion()
                     hasFailed -> KeptUiState.Error
                     else -> KeptUiState.Loading
                 }
@@ -349,6 +375,23 @@ class KeptViewModel
                 isNoticeSettled = !isOver && !isReadingShare,
                 hasStartedPebble = hasStartedPebble,
             )
+
+        /** Never beside the bar, which asks the same of everyone, nor while who sees the moment is to be settled. */
+        private fun KeptUiState.Content.withQuestion(): KeptUiState.Content {
+            val isSettled =
+                when (notice) {
+                    ShareNotice.Refused, ShareNotice.Unchecked, is ShareNotice.NotAdded -> false
+                    ShareNotice.StaysWithYou, ShareNotice.SomeoneGone, null -> true
+                }
+            val showing = oneMore.state.value
+            val canAsk = isSettled && !showsBar && arePeopleKnown
+            val asked = showing.sending ?: if (canAsk) showing.question(detail) else null
+            return copy(
+                question = asked,
+                hasQuestionProblem = asked != null && showing.hasProblem(asked),
+                failures = failures.copy(share = failures.share + showing.failures),
+            )
+        }
 
         // MARK: - The fields
 
@@ -407,7 +450,7 @@ class KeptViewModel
                 saver.save(typed)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                Log.e(TAG, "save_moment of the fields failed", failure)
+                logFailure(TAG, "save_moment of the fields failed", failure)
                 if (failure.toDataError() == DataError.NotFound) {
                     onGone()
                 } else {
@@ -428,6 +471,8 @@ class KeptViewModel
         }
 
         private suspend fun sendFields(payload: MomentSavePayload) {
+            // Before it leaves: the app may be stopping, and killed before the answer.
+            fields?.let(::keepTyped)
             writes.saveMoment(payload)
             detail =
                 detail?.let { moment ->
@@ -481,23 +526,32 @@ class KeptViewModel
             savedState[KEY_NAME] = now.name.takeIf { changes?.name != null }
             savedState[KEY_WORDS] = now.description.takeIf { changes?.description != null }
             savedState[KEY_WHEN] = now.happenedAt.toEpochSecond().takeIf { changes?.happenedAt != null }
+            val own = saver?.own
+            savedState[KEY_OWN_NAMES] = own?.names?.takeIf { changes?.name != null }?.let(::ArrayList)
+            savedState[KEY_OWN_WORDS] = own?.descriptions?.takeIf { changes?.description != null }?.let(::ArrayList)
+            savedState[KEY_OWN_WHENS] = own?.dates?.takeIf { changes?.happenedAt != null }?.toLongArray()
         }
 
-        private fun forgetTyped() = TYPED_KEYS.forEach { savedState.remove<Any>(it) }
+        private fun forgetTyped() = (TYPED_KEYS + OWN_KEYS).forEach { savedState.remove<Any>(it) }
 
         /** A key holds a value only while its field is not saved. */
         private fun hasTypedBefore(): Boolean = TYPED_KEYS.any { savedState.get<Any>(it) != null }
 
-        /** Over the moment as read, what an earlier process had typed and not seen saved. */
-        private fun typedBefore(fresh: KeptFields): KeptFields {
-            val epoch = savedState.get<Long>(KEY_WHEN)
-            return KeptFields(
-                name = savedState.get<String>(KEY_NAME) ?: fresh.name,
-                description = savedState.get<String>(KEY_WORDS) ?: fresh.description,
+        /** Over the moment as read, what an earlier process had typed and not seen saved, unless another device wrote since. */
+        private fun typedBefore(fresh: KeptFields): KeptFields =
+            restoredFields(
+                fresh = fresh,
+                name = savedState[KEY_NAME],
+                description = savedState[KEY_WORDS],
                 happenedAt =
-                    epoch?.let { OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) } ?: fresh.happenedAt,
+                    savedState.get<Long>(KEY_WHEN)?.let { OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) },
+                own =
+                    OwnFields(
+                        names = savedState.get<ArrayList<String>>(KEY_OWN_NAMES).orEmpty(),
+                        descriptions = savedState.get<ArrayList<String>>(KEY_OWN_WORDS).orEmpty(),
+                        dates = savedState.get<LongArray>(KEY_OWN_WHENS)?.toList().orEmpty(),
+                    ),
             )
-        }
 
         // MARK: - The ways out
 
@@ -541,7 +595,7 @@ class KeptViewModel
         private suspend fun awaitShare(): Boolean {
             val share = shareJob?.takeIf { it.isActive } ?: return true
             share.join()
-            return noticeNow() == null
+            return noticeNow() == null && !isOneMoreHeld
         }
 
         /** A text is not saved: the first way out stays and the page says why, the next one asks. */
@@ -705,7 +759,7 @@ class KeptViewModel
                         tellChoice()
                         reload()
                     } else {
-                        Log.e(TAG, "save_moment of the voice failed", failure)
+                        logFailure(TAG, "save_moment of the voice failed", failure)
                         val error = if (failure is CancellationException) DataError.Unknown(failure) else failure.toDataError()
                         voiceForm.abortCommit(error)
                         if (error ==
@@ -752,6 +806,7 @@ class KeptViewModel
         }
 
         private fun forgetShare(lastWord: ShareNotice? = null) {
+            oneMore.forget()
             pending = null
             pendingShares.clear(momentId)
             this.lastWord = lastWord
@@ -760,7 +815,7 @@ class KeptViewModel
 
         private fun holdShare(share: PendingShare) {
             pending = share
-            pendingShares.set(momentId, share)
+            pendingShares.set(momentId, share, era)
         }
 
         private fun countShareFailure() {
@@ -768,12 +823,13 @@ class KeptViewModel
         }
 
         private fun noticeNow(): ShareNotice? {
-            val owed = pending
+            val showing = oneMore.state.value
             return when {
                 choice.state.value.isUnchecked -> ShareNotice.Unchecked
-                owed?.adds != null -> ShareNotice.NotAdded(owed.adds.name)
-                owed != null -> ShareNotice.Refused
+                pending != null -> ShareNotice.Refused
+                showing.owed != null && !showing.isOwedUnsure -> ShareNotice.NotAdded(showing.owed)
                 audiences.isUnsure(momentId) -> ShareNotice.Unchecked
+                showing.isSomeoneGone -> ShareNotice.SomeoneGone
                 else -> lastWord
             }
         }
@@ -783,29 +839,40 @@ class KeptViewModel
             val known = audiences.of(momentId) ?: return
             if (choice.state.value.isHeld) return
             choice.momentRead(known)
+            oneMore.settle(known)
             val owed = pending ?: return
             if (owed.isOwed(known)) holdShare(owed.copy(choice = choice.state.value)) else forgetShare()
         }
 
         /**
-         * The bar's button and Try again: the only way to show the moment to anyone, and to who is picked at this tap.
+         * The bar's button, and Try again when it was refused: the moment is shown to who the button names, and to nobody
+         * else. [said] is the choice it was drawn from: one that has changed since sends nothing, the new words are there.
          * When the line cannot name them all, this tap only reads the people, and the next one shares. They are shown
          * what is on screen: nothing leaves before the last text is saved.
          */
-        fun onShow() {
+        fun onShow(said: SharingChoiceState) {
             val now = choice.state.value
+            if (now.pick != said.pick || now.sharing != said.sharing) return
             if (isOver || shareJob?.isActive == true || leaving?.isActive == true || now.isUnchecked) return
-            val adds = pending?.adds
             runShare {
                 when {
                     // The moment first: the share may have landed since, or been made elsewhere.
                     now.mustReadPeople -> if (fetch(isAsked = true)) choice.readPeople() else countShareFailure()
-                    adds != null -> if (flushOrHold() && takeUpAdding(adds)) share(adds)
                     now.pick.isMe || !now.isReady || !choice.hold() -> Unit
-                    flushOrHold() -> share(adds = null)
+                    flushOrHold() -> {
+                        // Whoever else was to be added is given up: who sees the moment is chosen anew.
+                        oneMore.forget()
+                        share()
+                    }
                     else -> choice.release()
                 }
             }
+        }
+
+        /** Try again, on the line that names [person]: they alone are asked for again. */
+        fun onShowAgain(person: AddedPerson) {
+            if (isOver || shareJob?.isActive == true || leaving?.isActive == true) return
+            if (oneMore.beginRetry(person)) showToOneMore()
         }
 
         private fun runShare(block: suspend () -> Unit) {
@@ -814,24 +881,12 @@ class KeptViewModel
             publish()
         }
 
-        /** Who sees the moment is read first: the person is added to them, and nobody leaves. False when there is nothing to send. */
-        private suspend fun takeUpAdding(adds: AddedPerson): Boolean {
-            if (!fetch()) {
-                countShareFailure()
-                return false
-            }
-            val known = audiences.of(momentId)
-            if (known == null || pending == null) return false
-            choice.resumeAdding(adds.connectionId, seenBy = known)
-            return choice.hold()
-        }
-
-        private suspend fun share(adds: AddedPerson?) {
+        private suspend fun share() {
             val outcome =
                 try {
                     choice.share(momentId)
                 } catch (e: CancellationException) {
-                    Log.i(TAG, "the page went before its share was answered", e)
+                    logFailure(TAG, "the page went before its share was answered", e, Log.INFO)
                     return
                 }
             // A lost answer is settled by Check again. The rest is read again: a refusal may be of a moment that is gone.
@@ -842,16 +897,15 @@ class KeptViewModel
                     forgetShare()
                     pathChanges.send(PathChange.Audience(momentId))
                 }
-                ShareOutcome.Refused -> holdShare(PendingShare(choice.state.value, adds))
+                ShareOutcome.Refused -> holdShare(PendingShare(choice.state.value))
                 ShareOutcome.Unchecked -> {
-                    holdShare(PendingShare(choice.state.value, adds))
+                    holdShare(PendingShare(choice.state.value))
                     pathChanges.send(PathChange.Audience(momentId))
                 }
-                // Whoever is left is named by the line, and asked for again. Someone to add who is gone is nobody's share.
+                // Whoever is left is named by the line, and asked for again.
                 ShareOutcome.PersonGone ->
                     when {
                         choice.state.value.pick.isMe -> forgetShare(ShareNotice.StaysWithYou)
-                        adds != null -> forgetShare(ShareNotice.SomeoneGone)
                         else -> {
                             holdShare(PendingShare(choice.state.value))
                             countShareFailure()
@@ -859,10 +913,51 @@ class KeptViewModel
                     }
             }
             if (outcome != ShareOutcome.Unchecked) {
-                reload().invokeOnCompletion {
-                    isReadingShare = false
-                    publish()
+                readAfterShare()
+            }
+        }
+
+        private fun readAfterShare() {
+            isReadingShare = true
+            reload().invokeOnCompletion {
+                isReadingShare = false
+                publish()
+            }
+        }
+
+        /** Show, on the question about one person: they are added to whoever sees the moment by then, and nobody else is. */
+        fun onShowToo(proposal: ShowProposal) {
+            val shown = (uiState.value as? KeptUiState.Content)?.takeIf { it.question == proposal } ?: return
+            if (isOver || shareJob?.isActive == true || leaving?.isActive == true) return
+            if (oneMore.begin(proposal, shown.detail)) showToOneMore()
+        }
+
+        fun onNotToo(proposal: ShowProposal) {
+            if (shareJob?.isActive != true) oneMore.decline(proposal)
+        }
+
+        /** They are shown what is on screen, as [onShow]. Whatever is then left on the page keeps a Done that waited. */
+        private fun showToOneMore() {
+            isOneMoreHeld = false
+            // What was said of an earlier share is not true of this one.
+            lastWord = null
+            runShare {
+                if (!flushOrHold()) {
+                    oneMore.release()
+                    return@runShare
                 }
+                val failuresBefore = oneMore.state.value.failures
+                val outcome = oneMore.send()
+                isOneMoreHeld = oneMore.state.value.failures != failuresBefore || outcome is ShowOutcome.Sheet
+                when (outcome) {
+                    ShowOutcome.Gone -> onGone()
+                    is ShowOutcome.Sheet -> effectsOut.emit(KeptEffect.ChangeSharing(outcome.detail, outcome.picked))
+                    ShowOutcome.Shown, ShowOutcome.Unchecked, ShowOutcome.Nothing -> Unit
+                }
+                // A lost answer is settled by Check again, and so is a read that has just failed: another one, unasked for,
+                // would take back the line that says it. A refusal may be of a moment that is gone.
+                val isReadLater = outcome == ShowOutcome.Unchecked || outcome == ShowOutcome.Gone || audiences.isUnsure(momentId)
+                if (!isReadLater) readAfterShare()
             }
         }
 
@@ -907,10 +1002,19 @@ class KeptViewModel
             if (id != momentId) return
             detail = detail?.withPeople(people)
             this.people = People.KNOWN
+            oneMore.peopleSaved(people.map { it.id })
             publish()
             pathChanges.send(PathChange.People(id))
             choice.load(id)
             reload()
+        }
+
+        /** The Done of "Who was there?" added these people. */
+        fun onAdded(
+            id: String,
+            people: List<String>,
+        ) {
+            if (id == momentId) viewModelScope.launch { oneMore.offer(people) }
         }
 
         /** Nobody knows who is noted now: the moment is read again, and no old list shows meanwhile. */

@@ -2,6 +2,7 @@ package app.pbbls.android.core.data.voice
 
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.RecordedVoice
@@ -276,7 +277,7 @@ class VoiceUploadCoordinator(
         val paths = detachedPaths.toList()
         detachedPaths.clear()
         paths.forEach { path ->
-            runCatchingCancellable { repo.delete(path) }.onFailure { Log.w(TAG, "voice delete failed: $path", it) }
+            runCatchingCancellable { repo.delete(path) }.onFailure { logFailure(TAG, "voice delete failed", it, Log.WARN) }
         }
     }
 
@@ -360,7 +361,7 @@ class VoiceUploadCoordinator(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "voice upload failed ($label)", e)
+            logFailure(TAG, "voice upload failed ($label)", e, Log.WARN)
             false
         }
 

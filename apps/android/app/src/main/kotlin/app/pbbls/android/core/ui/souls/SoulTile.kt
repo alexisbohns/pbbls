@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +36,7 @@ private val GLYPH_SIDE = 44.dp
 private val TILE_MIN_HEIGHT = 88.dp
 private val BADGE_SIDE = 20.dp
 private val BADGE_ICON = 12.dp
+private val BADGE_OVERHANG = 4.dp
 private const val CHOSEN_ALPHA = 0.20f
 
 /**
@@ -52,6 +54,8 @@ fun SoulTile(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     hapticsOn: Boolean,
+    /** They are a connection (F16). */
+    isLinked: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val chosen = showsSelection && isSelected
@@ -84,7 +88,10 @@ fun SoulTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(PebblesTheme.spacing.xs),
         ) {
-            SoulMark(glyph = soul.glyph, ink = if (chosen) colors.primary else colors.onSurface, modifier = Modifier.size(GLYPH_SIDE))
+            Box {
+                SoulMark(glyph = soul.glyph, ink = if (chosen) colors.primary else colors.onSurface, modifier = Modifier.size(GLYPH_SIDE))
+                if (isLinked) LinkedBadge(Modifier.align(Alignment.BottomEnd).offset(BADGE_OVERHANG, BADGE_OVERHANG))
+            }
             Text(
                 text = soul.name,
                 style = MaterialTheme.typography.bodyMedium,
@@ -93,6 +100,7 @@ fun SoulTile(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.saysLinked(soul.name, isLinked),
             )
         }
         if (chosen) {

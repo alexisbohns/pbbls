@@ -2,10 +2,13 @@ package app.pbbls.android.features.path.kept
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import app.pbbls.android.core.data.Connection
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.sharing.ShowProposal
 
 /** What the page says of a share that did not go through. */
 sealed interface ShareNotice {
@@ -14,7 +17,7 @@ sealed interface ShareNotice {
 
     /** As [Refused], for the one person who was to be added to those who see it. */
     data class NotAdded(
-        val name: String,
+        val person: AddedPerson,
     ) : ShareNotice
 
     /** The answer was lost: nobody is named, and Check again reads the moment. */
@@ -73,6 +76,10 @@ sealed interface KeptUiState {
         val holds: Int = 0,
         val failures: KeptFailures = KeptFailures(),
         val isNoticeSettled: Boolean = true,
+        /** "Show this moment to Tom too?", once nothing else is to be settled of who sees the moment. */
+        val question: ShowProposal? = null,
+        /** The question's Show could not read what it needs, and sent nothing. */
+        val hasQuestionProblem: Boolean = false,
         /** A sentence was begun and not finished: the pebble's door says so. */
         val hasStartedPebble: Boolean = false,
     ) : KeptUiState {
@@ -129,5 +136,7 @@ sealed interface KeptEffect {
 
     data class ChangeSharing(
         val detail: MomentDetail,
+        /** Someone to find picked there: the photo is to be answered for first. */
+        val picked: Connection? = null,
     ) : KeptEffect
 }

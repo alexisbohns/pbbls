@@ -427,6 +427,33 @@
     <string name="souls_search">Search souls</string>
     <string name="souls_add_named">Add %1$s</string>
     <string name="souls_add_caption">A drawing can wait</string>
+    <string name="soul_link_ask">Is %1$s one of your connections?</string>
+    <string name="soul_link_choose">Choose which one</string>
+    <string name="soul_link_connection">Connection: %1$s</string>
+    <string name="soul_link_undo">Undo</string>
+    <string name="soul_link_undo_a11y">Undo the link with %1$s</string>
+    <string name="soul_link_action">Link</string>
+    <string name="soul_link_note">This link is yours. %1$s will never know, and nothing is shared.</string>
+    <string name="soul_link_which">Which connection is %1$s?</string>
+    <string name="soul_link_taken">Already matched with %1$s</string>
+    <string name="soul_link_since">Connected since %1$s</string>
+    <string name="soul_link_invite">Not on Pebbles yet</string>
+    <string name="soul_link_invite_detail">Send an invite, then link</string>
+    <string name="soul_link_error_taken">This connection is already matched with someone else.</string>
+    <string name="soul_link_error_gone">This connection doesn\'t exist anymore.</string>
+    <string name="soul_link_error">Couldn\'t link. Try again.</string>
+    <string name="soul_link_undo_error">Couldn\'t undo this link. Try again.</string>
+    <string name="soul_link_also">Is %1$s also your connection?</string>
+    <string name="soul_link_also_detail">One of your connections has the same name.</string>
+    <string name="soul_link_yes">Yes, link</string>
+    <string name="people_question_no">No</string>
+    <string name="soul_link_linked_a11y">%1$s, one of your connections</string>
+    <string name="souls_add_linked">Add %1$s and link</string>
+    <string name="souls_add_linked_detail">To your connection %1$s, only you know</string>
+    <string name="souls_add_apart">Add %1$s without linking</string>
+    <string name="souls_add_apart_detail">It’s someone else</string>
+    <string name="show_too_ask">Show this moment to %1$s too?</string>
+    <string name="show_too_yes">Show</string>
     <string name="souls_done_count">Done · %1$d</string>
     <string name="souls_done">Done</string>
     <string name="souls_remove_named">Remove %1$s</string>
@@ -618,7 +645,6 @@
     <string name="edit_pebble_discard_title">Discard changes?</string>
     <string name="edit_pebble_discard_text">Your edits won’t be saved.</string>
     <string name="edit_pebble_discard">Discard</string>
-    <string name="edit_pebble_keep_editing">Keep editing</string>
 
     <!-- ==== Pebble photos (M42 · Android Snaps) ==== -->
     <string name="create_photo_header">Photo</string>
@@ -663,7 +689,6 @@
     <string name="complete_page_name">Make it a pebble, one question at a time</string>
     <string name="kept_leave_title">What you wrote on one moment isn’t saved.</string>
     <string name="kept_leave">Leave</string>
-    <string name="kept_keep_editing">Keep editing</string>
     <string name="kept_done">Done</string>
     <string name="kept_more">If you like</string>
     <string name="kept_people_detail">Just for you, nobody is told</string>
@@ -761,6 +786,7 @@
     <string name="lab_reaction_count_a11y">%1$d upvotes</string>
     <!-- ==== Shared actions ==== -->
     <string name="action_retry">Try again</string>
+    <string name="action_keep_editing">Keep editing</string>
     <string name="action_delete">Delete</string>
     <!-- ==== Connections (M49) ==== -->
     <string name="action_close">Close</string>
@@ -966,7 +992,7 @@
     <string name="record_action_continue">Continue</string>
     <string name="record_back_a11y">Back</string>
     <string name="record_name_remaining_a11y">%1$d characters left</string>
-    <string name="record_photo_retry">Retry</string>
+    <string name="flow_retry">Retry</string>
     <string name="record_close_keep_going">Keep going</string>
     <string name="record_close_discard">Discard</string>
     <string name="record_karma">+%1$d karma</string>

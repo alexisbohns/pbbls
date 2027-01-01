@@ -109,7 +109,7 @@ class BatchTest : AppUiTest() {
         onText(R.string.batch_finish_later).performClick()
         compose.waitForIdle()
         failed().assertIsDisplayed()
-        onText(R.string.action_retry).performScrollTo().performClick()
+        compose.onNodeWithText("Retry").performScrollTo().performClick()
         compose.waitForIdle()
         failed().assertDoesNotExist()
         assertEquals(3, writes.saved.size)

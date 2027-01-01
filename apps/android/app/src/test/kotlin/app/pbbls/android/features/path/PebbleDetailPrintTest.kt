@@ -68,6 +68,7 @@ import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures
 import app.pbbls.android.testing.fakeSharing
+import app.pbbls.android.testing.fakeShowing
 import app.pbbls.android.testing.fakeWhoWasThere
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.testSession
@@ -260,7 +261,13 @@ class PebbleDetailPrintTest {
         compose.onNode(announced).assertExists()
     }
 
-    private val liveRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+    /** What is being said: the page's own announcers stand there from the start, with nothing in them. */
+    private val liveRegion =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and
+            (
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription) or
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+            )
 
     /** The stone's cell while it says that the pebble arrived. */
     private val announced
@@ -488,7 +495,13 @@ class PebbleDetailPrintTest {
         compose.setContent {
             PebblesTheme {
                 PebblesTestHarness(FakeServices(referenceData = reference)) {
-                    PebbleDetailScreen(momentId = "m1", viewModel = vm, sharing = fakeSharing(), people = fakeWhoWasThere())
+                    PebbleDetailScreen(
+                        momentId = "m1",
+                        viewModel = vm,
+                        sharing = fakeSharing(),
+                        people = fakeWhoWasThere(),
+                        showing = fakeShowing(),
+                    )
                 }
             }
         }
@@ -534,6 +547,7 @@ class PebbleDetailPrintTest {
                             momentId = "m1",
                             viewModel = vm,
                             sharing = fakeSharing(),
+                            showing = fakeShowing(),
                             people = fakeWhoWasThere(),
                             onCompleteRequested = onComplete,
                             haptics = { haptics += it },

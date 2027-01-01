@@ -1,6 +1,7 @@
 package app.pbbls.android.testing
 
 import app.pbbls.android.core.data.SupabaseService
+import app.pbbls.android.core.data.logWithoutWords
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
@@ -36,6 +37,7 @@ class MockSupabase(
                     requests += request
                     answer(request)
                 }
+            logWithoutWords()
             install(Auth) {
                 sessionManager = MemorySessionManager()
                 codeVerifierCache = MemoryCodeVerifierCache()

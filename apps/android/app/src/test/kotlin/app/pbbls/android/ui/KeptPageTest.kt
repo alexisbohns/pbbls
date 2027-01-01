@@ -2,9 +2,11 @@ package app.pbbls.android.ui
 
 import android.app.Application
 import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -28,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import app.pbbls.android.R
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -35,7 +39,10 @@ import app.pbbls.android.core.model.AttachedVoice
 import app.pbbls.android.core.model.FormVoice
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
+import app.pbbls.android.core.model.SoulLink
+import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.core.ui.QUESTION_SETTLES_MS
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.kept.KeptActions
 import app.pbbls.android.features.path.kept.KeptContent
@@ -44,10 +51,11 @@ import app.pbbls.android.features.path.kept.KeptScreen
 import app.pbbls.android.features.path.kept.KeptUiState
 import app.pbbls.android.features.path.kept.KeptViewModel
 import app.pbbls.android.features.path.kept.KeptWayOut
-import app.pbbls.android.features.path.kept.PendingShares
 import app.pbbls.android.features.path.people.PeopleWrites
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
+import app.pbbls.android.features.path.sharing.ShowToOneMoreFactory
 import app.pbbls.android.features.path.voice.VoiceTimeFormat
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
@@ -60,6 +68,8 @@ import app.pbbls.android.testing.FakeVoiceForms
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import app.pbbls.android.testing.UiFixtures.momentDetail
+import app.pbbls.android.testing.afterAnnouncement
+import app.pbbls.android.testing.announced
 import app.pbbls.android.testing.connection
 import app.pbbls.android.testing.fakeSharing
 import app.pbbls.android.testing.fakeWhoWasThere
@@ -107,15 +117,21 @@ class KeptPageTest {
     private fun host(
         keptAtOnce: Boolean = true,
         voice: VoiceNote? = VoiceNote("v-1", "user-1/v-1", 5_000),
+        sharing: MomentSharing = MomentSharing.ONLY_ME,
     ): KeptViewModel {
         val id =
             server.add(
                 momentDetail(name = "Canal", voice = voice, pebble = null, souls = emptyList())
-                    .withSharing(MomentSharing.ONLY_ME),
+                    .withSharing(sharing),
             )
         val audiences = AudienceKnowledge()
+        val pendings = PendingShares()
         voices = FakeVoiceForms(voiceClock)
-        val connections = FakeConnectionsService(listOf(connection("c-1", "Léa")))
+        val connections =
+            FakeConnectionsService(listOf(connection("c-1", "Léa"), connection("c-2", "Tom"))).apply {
+                links =
+                    listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            }
         val viewModel =
             KeptViewModel(
                 savedState = SavedStateHandle(),
@@ -123,7 +139,7 @@ class KeptPageTest {
                 writes = server,
                 supabase = FakeSupabaseService(session = testSession("user-1")),
                 audiences = audiences,
-                pendingShares = PendingShares(),
+                pendingShares = pendings,
                 peopleWrites = PeopleWrites(),
                 pathChanges = PathChanges(),
                 snapshots = FakeCompleteSnapshotStore(),
@@ -131,10 +147,11 @@ class KeptPageTest {
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(Dispatchers.Main)),
                 sharing = SharingChoiceFactory(connections, FakeProfileService(), server, audiences),
+                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings, PathChanges()),
                 voices = voices.controllers,
                 machines = voices.machines,
             )
-        val sharing = fakeSharing(connections = connections)
+        val sharingSheet = fakeSharing(connections = connections)
         val people = fakeWhoWasThere()
         compose.setContent {
             PebblesTestHarness {
@@ -148,7 +165,7 @@ class KeptPageTest {
                             onMakePebble = { calls += "pebble" },
                             onInvite = { calls += "invite" },
                             viewModel = viewModel,
-                            sharing = sharing,
+                            sharing = sharingSheet,
                             people = people,
                         )
                     }
@@ -245,11 +262,11 @@ class KeptPageTest {
             compose.waitForIdle()
         }
         back()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText("Retry").assertIsDisplayed()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         back()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertIsDisplayed()
-        compose.onNodeWithText(str(R.string.kept_keep_editing)).performClick()
+        compose.onNodeWithText(str(R.string.action_keep_editing)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(str(R.string.kept_leave_title)).assertDoesNotExist()
         assertTrue(calls.isEmpty())
@@ -270,7 +287,7 @@ class KeptPageTest {
         name.performTextInput("Le ")
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
     }
 
     /** On a short window the lines scroll with the page, to leave room to the fields: Done brings them back. */
@@ -284,7 +301,7 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.complete_cta)).performScrollTo()
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
     }
 
     @Test
@@ -317,10 +334,75 @@ class KeptPageTest {
         gate.complete(Unit)
         compose.waitForIdle()
         assertTrue(calls.isEmpty())
-        compose.onNodeWithText(str(R.string.action_retry)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.flow_retry)).assertIsDisplayed()
         compose.onNodeWithText(str(R.string.kept_done)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("done"), calls)
+    }
+
+    private val question get() = str(R.string.show_too_ask, "Tom")
+
+    private fun KeptViewModel.noteTom() {
+        val people = listOf(SoulRef("s-tom", "Tommy"))
+        val id = server.moments.single().id
+        server.change(id) { it.withPeople(people) }
+        onPeople(id, people)
+        onAdded(id, listOf("s-tom"))
+        compose.waitForIdle()
+    }
+
+    private fun shareWithLea() = MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1"))
+
+    @Test
+    fun `who was noted is asked about, but not behind a sheet or over the keyboard`() {
+        val page = host(sharing = shareWithLea())
+        page.noteTom()
+        compose.onNodeWithText(question).performScrollTo().assertIsDisplayed()
+
+        page.onSharingRow()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertExists()
+
+        name.performClick()
+        raiseKeyboard()
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Show adds them once the question has settled, and a tap before that does nothing`() {
+        val page = host(sharing = shareWithLea())
+        compose.mainClock.autoAdvance = false
+        page.noteTom()
+        repeat(4) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        val show = compose.onNodeWithText(str(R.string.show_too_yes))
+        show.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertTrue(server.audiences.isEmpty())
+        compose.mainClock.advanceTimeBy(QUESTION_SETTLES_MS)
+        show.performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(listOf(MomentSharing.of(MomentAudience.PEOPLE, setOf("c-1", "c-2"))), server.audiences)
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the question is said as it comes, and a refusal once, by name`() {
+        val page = host(sharing = shareWithLea())
+        page.noteTom()
+        assertTrue(question in compose.announced())
+        compose.afterAnnouncement()
+        server.audienceFaults += FakeMomentServer.Fault.Refused("rate_limited")
+        compose.onNodeWithText(str(R.string.show_too_yes)).performScrollTo().performClick()
+        val said = str(R.string.kept_not_added, "Tom")
+        assertEquals(1, compose.announced().count { it == said })
+        compose.onNodeWithText(said).assertExists()
     }
 
     /** Beside the player of a voice found on the moment meanwhile. */
@@ -352,7 +434,7 @@ class KeptPageTest {
             compose.onNodeWithText("player of v-1").assertExists()
             compose.onNodeWithText(str(R.string.voice_save_error_failed)).assertIsDisplayed()
             val screen = compose.onRoot().getUnclippedBoundsInRoot()
-            for (button in listOf(R.string.action_retry, R.string.voice_remove_confirm)) {
+            for (button in listOf(R.string.flow_retry, R.string.voice_remove_confirm)) {
                 val node = compose.onNodeWithText(str(button))
                 if (isCramped) node.performScrollTo()
                 node.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
@@ -510,5 +592,21 @@ class KeptPageTest {
         compose.onNodeWithText(str(R.string.complete_cta)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("pebble"), calls)
+    }
+
+    @Test
+    fun `nothing is asked while the recorder is up, and the question comes back once it is gone`() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val page = host(voice = null, sharing = shareWithLea())
+        page.noteTom()
+        compose.onNodeWithText(question).assertExists()
+        page.onDoor(KeptDoor.VOICE)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.voice_recorder_title)).assertExists()
+        compose.onNodeWithText(question).assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.voice_recorder_title)).assertDoesNotExist()
+        compose.onNodeWithText(question).assertExists()
     }
 }

@@ -10,15 +10,21 @@ import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.MomentSavePayload
 import app.pbbls.android.core.model.MomentSharing
 import app.pbbls.android.core.model.MomentSnap
+import app.pbbls.android.core.model.SoulLink
 import app.pbbls.android.core.model.SoulRef
 import app.pbbls.android.core.model.VoiceNote
+import app.pbbls.android.features.path.PathChange
 import app.pbbls.android.features.path.PathChanges
 import app.pbbls.android.features.path.people.PeopleWrites
+import app.pbbls.android.features.path.sharing.AddedPerson
 import app.pbbls.android.features.path.sharing.AudienceKnowledge
+import app.pbbls.android.features.path.sharing.PendingShare
+import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.PhotoAnswer
 import app.pbbls.android.features.path.sharing.Pick
 import app.pbbls.android.features.path.sharing.SharingChoiceFactory
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.features.path.sharing.ShowToOneMoreFactory
 import app.pbbls.android.features.path.voice.VoiceQuestion
 import app.pbbls.android.features.path.voice.machine.VoiceMachineIntent
 import app.pbbls.android.testing.FakeAchievementsService
@@ -73,14 +79,12 @@ class KeptViewModelTest {
     private fun failed(
         vararg ids: String,
         isUnchecked: Boolean = false,
-        adds: AddedPerson? = null,
     ) = PendingShare(
         SharingChoiceState(
             connections = listOf(lea, tom),
             pick = Pick(MomentAudience.PEOPLE, ids.toList()),
             isUnchecked = isUnchecked,
         ),
-        adds,
     )
 
     private inner class Page(
@@ -96,6 +100,7 @@ class KeptViewModelTest {
         val achievements = FakeAchievementsService()
         val supabase = FakeSupabaseService(session = testSession("user-1"))
         val peopleWrites = PeopleWrites()
+        val pathChanges = PathChanges()
         val snapshots = FakeCompleteSnapshotStore()
         val profiles = FakeProfileService().apply { usualPhotoAnswer = false }
         val vm =
@@ -107,12 +112,13 @@ class KeptViewModelTest {
                 audiences = audiences,
                 pendingShares = pendings,
                 peopleWrites = peopleWrites,
-                pathChanges = PathChanges(),
+                pathChanges = pathChanges,
                 snapshots = snapshots,
                 achievements = achievements,
                 haptics = HapticsPreference(inMemorySettings()),
                 snapAspect = noSnapRatios(CoroutineScope(mainDispatcherRule.dispatcher)),
                 sharing = SharingChoiceFactory(connections, profiles, server, audiences),
+                showing = ShowToOneMoreFactory(connections, server, server, audiences, pendings, pathChanges),
                 voices = voices.controllers,
                 machines = voices.machines,
             )
@@ -144,6 +150,13 @@ class KeptViewModelTest {
         scope.advanceUntilIdle()
         effects.stop()
         return effects.values
+    }
+
+    /** The bar's button, or Try again, as the page draws it now. */
+    private fun KeptViewModel.onShow() {
+        val shown = uiState.value as KeptUiState.Content
+        val notice = shown.notice
+        if (notice is ShareNotice.NotAdded && !shown.showsBar) onShowAgain(notice.person) else onShow(shown.choice)
     }
 
     private fun Page.name(value: String) = MomentSavePayload(id = id, name = value)
@@ -478,6 +491,78 @@ class KeptViewModelTest {
             advanceUntilIdle()
             assertEquals("La Seine", page.stored.name)
             assertEquals("Réécrit ailleurs", page.stored.description)
+        }
+
+    /** What the system copied of the page as the app stopped, given back to a new process. */
+    private fun SavedStateHandle.copied() = SavedStateHandle(keys().associateWith { get<Any>(it) })
+
+    @Test
+    fun `after a kill, a text whose save landed never goes back over a newer one`() =
+        runTest {
+            val typed = OffsetDateTime.parse("2026-10-11T18:05:00+02:00")
+            val later = typed.plusHours(2)
+            val page = open()
+            page.server.gate = CompletableDeferred()
+            page.vm.onNameChange("La Seine")
+            page.vm.onWordsChange("Froid")
+            page.vm.onWhenChange(typed)
+            page.vm.onAppStopped()
+            runCurrent()
+            // The copy is taken while the save is on its way; it lands, and the process goes later.
+            val copy = page.handle.copied()
+            page.server.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("La Seine", page.stored.name)
+            page.server.change(page.id) { it.copy(name = "La Seine, le soir", description = "Froid et beau", happenedAt = later) }
+            val before = page.sent.size
+
+            val again = open(Page(handle = copy, server = page.server))
+            assertEquals(KeptFields("La Seine, le soir", "Froid et beau", later), again.ui.fields)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), again.ends(this) { again.vm.onDone() })
+            assertEquals("nothing is sent", before, page.sent.size)
+        }
+
+    /** Typed over a text of this page's own whose save landed unheard: no other device wrote, so what was typed stays. */
+    @Test
+    fun `after a kill, a text typed during a save that landed comes back over it`() =
+        runTest {
+            val page = open()
+            page.server.gate = CompletableDeferred()
+            page.vm.onNameChange("La Seine")
+            page.vm.onAppStopped()
+            page.vm.onNameChange("La Seine, le soir")
+            runCurrent()
+            val copy = page.handle.copied()
+            // It lands, and the process goes before what follows it leaves.
+            page.server.faults += listOf(Fault.LostAnswer, Fault.NeverArrived)
+            page.server.gate?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("La Seine", page.stored.name)
+
+            val again = open(Page(handle = copy, server = page.server))
+            assertEquals("La Seine, le soir", again.ui.fields.name)
+            again.vm.onDone()
+            advanceUntilIdle()
+            assertEquals("La Seine, le soir", page.stored.name)
+        }
+
+    /** Each field for itself: the words were changed elsewhere, the name was not. */
+    @Test
+    fun `after a kill, only the field another device changed takes its value`() =
+        runTest {
+            val page = open()
+            page.server.faults += Fault.NeverArrived
+            page.vm.onNameChange("La Seine")
+            page.vm.onWordsChange("Froid")
+            page.vm.onAppStopped()
+            advanceUntilIdle()
+            page.server.change(page.id) { it.copy(description = "Réécrit ailleurs") }
+            val again = open(Page(handle = page.handle.copied(), server = page.server))
+            assertEquals("La Seine", again.ui.fields.name)
+            assertEquals("Réécrit ailleurs", again.ui.fields.description)
+            again.vm.onDone()
+            advanceUntilIdle()
+            assertEquals(MomentSavePayload(id = page.id, name = "La Seine"), page.sent.last())
         }
 
     /** The web's `sentence-door.ts`: the page a pebble was begun from says so, before any read. */
@@ -1154,14 +1239,14 @@ class KeptViewModelTest {
     fun checkFindsThePersonStillLeftOut() =
         runTest {
             val page = Page()
-            page.server.change(page.id) { it.withSharing(people("c-2")) }
+            page.server.change(page.id) { it.withSharing(people("c-2")).withPeople(listOf(SoulRef("s-lea", "Léa"))) }
             page.server.readsFail = true
-            page.pendings.set(page.id, failed("c-1", isUnchecked = true, adds = AddedPerson("c-1", "Léa")))
+            page.pendings.set(page.id, PendingShare(SharingChoiceState(isUnchecked = true), AddedPerson("s-lea", "c-1", "Léa")))
             open(page, keptAtOnce = false)
             page.server.readsFail = false
             page.vm.retry()
             advanceUntilIdle()
-            assertEquals(ShareNotice.NotAdded("Léa"), page.ui.notice)
+            assertEquals(ShareNotice.NotAdded(AddedPerson("s-lea", "c-1", "Léa")), page.ui.notice)
             assertEquals("who sees it is still said", people("c-2"), page.ui.seenBy)
             page.vm.onShow()
             advanceUntilIdle()
@@ -1173,8 +1258,8 @@ class KeptViewModelTest {
     fun `the person to add is added to whoever sees the moment at the tap`() =
         runTest {
             val page = Page()
-            page.server.change(page.id) { it.withSharing(people("c-2")) }
-            page.pendings.set(page.id, failed("c-1", adds = AddedPerson("c-1", "Léa")))
+            page.server.change(page.id) { it.withSharing(people("c-2")).withPeople(listOf(SoulRef("s-lea", "Léa"))) }
+            page.pendings.set(page.id, PendingShare(adds = AddedPerson("s-lea", "c-1", "Léa")))
             open(page, keptAtOnce = false)
             page.server.readsFail = true
             page.vm.onShow()
@@ -1690,5 +1775,380 @@ class KeptViewModelTest {
             page.vm.onFieldLeft()
             advanceUntilIdle()
             assertNull(page.stored.name)
+        }
+
+    // ---- "Show this moment to Tom too?" (F15) ----
+
+    private val tommy = SoulRef("s-tom", "Tommy")
+
+    private fun wordsMoment(sharing: MomentSharing) =
+        momentDetail(name = "Le canal", snaps = emptyList(), pebble = null, souls = emptyList()).withSharing(sharing)
+
+    /** The sheet's Done, with Tommy, on a page opened from a kept moment. */
+    private fun TestScope.noted(
+        sharing: MomentSharing = withLea,
+        moment: MomentDetail = wordsMoment(sharing),
+        keptAtOnce: Boolean = false,
+    ): Page {
+        val page = open(Page(moment = moment), keptAtOnce)
+        page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+        assertNull(page.ui.question)
+        page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+        page.vm.onPeople(page.id, listOf(tommy))
+        page.vm.onAdded(page.id, listOf("s-tom"))
+        advanceUntilIdle()
+        return page
+    }
+
+    @Test
+    fun `someone just noted is asked about, and shown the moment on a tap`() =
+        runTest {
+            val page = noted()
+            assertEquals(tom, page.ui.question?.connection)
+            assertTrue(page.server.audiences.isEmpty())
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertEquals(people("c-1", "c-2"), page.ui.seenBy)
+            assertNull(page.ui.question)
+            assertNull(page.ui.notice)
+        }
+
+    @Test
+    fun `No shows it to nobody`() =
+        runTest {
+            val page = noted()
+            page.vm.onNotToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertNull(page.ui.question)
+            assertTrue(page.server.audiences.isEmpty())
+        }
+
+    @Test
+    fun `what was typed is saved first, and when it cannot be nobody is shown anything and the question stays`() =
+        runTest {
+            val page = noted(sharing = withLea, keptAtOnce = true)
+            page.vm.onWordsChange("Froid")
+            page.server.faults += Fault.NeverArrived
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertTrue(page.server.audiences.isEmpty())
+            assertNotNull(page.ui.fieldsErrorRes)
+            assertFalse(page.ui.isSharing)
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertEquals("Froid", page.stored.description)
+            assertEquals(1, page.server.audiences.size)
+        }
+
+    @Test
+    fun `Done waits for that share, then leaves`() =
+        runTest {
+            val page = noted()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertTrue(page.ends(this) { page.vm.onDone() }.isEmpty())
+            assertTrue(page.ui.isLeaving)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { gate.complete(Unit) })
+        }
+
+    @Test
+    fun `a refusal keeps the page of a Done that waited, names them, and Retry adds them`() =
+        runTest {
+            val page = noted()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.server.audienceFaults += Fault.Refused("rate_limited")
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            assertTrue(page.ends(this) { gate.complete(Unit) }.isEmpty())
+            assertEquals(ShareNotice.NotAdded(AddedPerson("s-tom", "c-2", "Tom")), page.ui.notice)
+            assertEquals(1, page.ui.holds)
+            assertEquals(1, page.ui.failures.share)
+            assertEquals(withLea, page.ui.seenBy)
+            assertNull(page.ui.question)
+            assertTrue(page.ui.canRetryShare)
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(people("c-1", "c-2"), page.ui.seenBy)
+            assertNull(page.ui.notice)
+        }
+
+    @Test
+    fun `without an answer nobody is named until Check again`() =
+        runTest {
+            val page = noted()
+            page.server.audienceFaults += Fault.LostAnswer
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertNull(page.ui.seenBy)
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertEquals(people("c-1", "c-2"), page.ui.seenBy)
+            assertNull(page.ui.notice)
+        }
+
+    @Test
+    fun `at Me with a photo the sheet opens with them picked, and a Done that waited stays`() =
+        runTest {
+            val page = noted(moment = photoMoment())
+            page.server.readGate = CompletableDeferred()
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            val effect = page.ends(this) { page.server.readGate?.complete(Unit) }.single() as KeptEffect.ChangeSharing
+            assertEquals(tom, effect.picked)
+            assertTrue(page.server.audiences.isEmpty())
+        }
+
+    @Test
+    fun `behind the bar the question waits, and comes once the moment is shared`() =
+        runTest {
+            val page = noted(sharing = MomentSharing.ONLY_ME, keptAtOnce = true)
+            assertTrue(page.ui.showsBar)
+            assertNull(page.ui.question)
+            page.vm.onPerson("c-1")
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(tom, page.ui.question?.connection)
+        }
+
+    @Test
+    fun `it waits for a share that did not go through`() =
+        runTest {
+            val page = Page(moment = wordsMoment(MomentSharing.ONLY_ME))
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+            page.pendings.set(page.id, failed("c-1"))
+            open(page, keptAtOnce = false)
+            page.vm.onAdded(page.id, listOf("s-tom"))
+            advanceUntilIdle()
+            assertEquals(ShareNotice.Refused, page.ui.notice)
+            assertNull(page.ui.question)
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(tom, page.ui.question?.connection)
+        }
+
+    @Test
+    fun `a moment deleted meanwhile closes the page`() =
+        runTest {
+            val page = noted()
+            page.server.moments.clear()
+            assertEquals(listOf<KeptEffect>(KeptEffect.Gone), page.ends(this) { page.vm.onShowToo(page.ui.question!!) })
+            assertTrue(page.server.audiences.isEmpty())
+        }
+
+    @Test
+    fun `connections that cannot be read are said under the question`() =
+        runTest {
+            val page = noted()
+            page.connections.readsFail = true
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertTrue(page.ui.hasQuestionProblem)
+            assertEquals(1, page.ui.failures.share)
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { page.vm.onDone() })
+        }
+
+    /** Léa was shown it from the bar, Tom was refused, then another device put the moment back to Only me. */
+    private fun TestScope.backAtMeWithTomRefused(): Page {
+        val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+        page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+        page.vm.onPerson("c-1")
+        page.vm.onShow()
+        advanceUntilIdle()
+        page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+        page.vm.onPeople(page.id, listOf(tommy))
+        page.vm.onAdded(page.id, listOf("s-tom"))
+        advanceUntilIdle()
+        page.server.audienceFaults += Fault.Refused("rate_limited")
+        page.vm.onShowToo(page.ui.question!!)
+        advanceUntilIdle()
+        page.server.change(page.id) { it.withSharing(MomentSharing.ONLY_ME) }
+        repeat(2) { page.vm.onResumed() }
+        advanceUntilIdle()
+        assertTrue(page.ui.showsBar)
+        assertEquals(listOf("c-1"), page.ui.choice.pick.connectionIds)
+        assertEquals(ShareNotice.NotAdded(AddedPerson("s-tom", "c-2", "Tom")), page.ui.notice)
+        return page
+    }
+
+    @Test
+    fun `the bar shows it to who it names, though someone else is still to be shown it`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(people("c-1"), page.server.audiences.last())
+            assertEquals(people("c-1"), page.stored.sharing)
+            assertNull("given up: the bar's share came after", page.ui.notice)
+        }
+
+    @Test
+    fun `Try again adds the person its line names, and not who the bar has picked`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            page.vm.onShowAgain((page.ui.notice as ShareNotice.NotAdded).person)
+            advanceUntilIdle()
+            assertEquals(people("c-2"), page.server.audiences.last())
+        }
+
+    @Test
+    fun `a button drawn before the choice changed sends nothing`() =
+        runTest {
+            val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+            page.vm.onPerson("c-1")
+            val drawn = page.ui.choice
+            page.vm.onPerson("c-2")
+            page.vm.onShow(drawn)
+            advanceUntilIdle()
+            assertTrue(page.server.audiences.isEmpty())
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(listOf(people("c-1", "c-2")), page.server.audiences)
+        }
+
+    @Test
+    fun `a line drawn for someone else sends nothing`() =
+        runTest {
+            val page = backAtMeWithTomRefused()
+            val sent = page.server.audiences.size
+            page.vm.onShowAgain(AddedPerson("s-lea", "c-1", "Léa"))
+            advanceUntilIdle()
+            assertEquals(sent, page.server.audiences.size)
+        }
+
+    /** "Your moment is kept, for you only", over a row that names Tom. */
+    @Test
+    fun `what was said of an earlier share goes once someone is shown the moment, and holds no Done`() =
+        runTest {
+            val page = Page(moment = wordsMoment(MomentSharing.ONLY_ME))
+            page.pendings.set(page.id, failed("c-1"))
+            open(page, keptAtOnce = false)
+            page.connections.connections = listOf(tom)
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            page.server.audienceFaults += personGone
+            page.vm.onShow()
+            advanceUntilIdle()
+            assertEquals(ShareNotice.StaysWithYou, page.ui.notice)
+            page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+            page.vm.onPeople(page.id, listOf(tommy))
+            page.vm.onAdded(page.id, listOf("s-tom"))
+            advanceUntilIdle()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            assertEquals(listOf<KeptEffect>(KeptEffect.Done), page.ends(this) { gate.complete(Unit) })
+            assertEquals(people("c-2"), page.ui.seenBy)
+            assertNull(page.ui.notice)
+        }
+
+    @Test
+    fun `a Show that could not read the moment says so, though the network is back at once`() =
+        runTest {
+            val page = noted()
+            val gate = CompletableDeferred<Unit>()
+            page.server.readGate = gate
+            page.server.failingReads = 1
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            page.vm.onDone()
+            assertTrue("a Done that waited stays, to be read", page.ends(this) { gate.complete(Unit) }.isEmpty())
+            assertEquals(ShareNotice.Unchecked, page.ui.notice)
+            assertTrue(page.ui.isNoticeSettled)
+            assertEquals(1, page.ui.holds)
+            assertTrue(page.server.audiences.isEmpty())
+            page.vm.onCheckAgain()
+            advanceUntilIdle()
+            assertNull(page.ui.notice)
+            assertEquals("asked again", tom, page.ui.question?.connection)
+        }
+
+    /** The other half of it: what was saved from here is still known, so the question stays and says that it did not work. */
+    @Test
+    fun `a Show that could not read a moment shared from here keeps the question, with its error`() =
+        runTest {
+            val page = open(Page(moment = wordsMoment(MomentSharing.ONLY_ME)))
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"))
+            page.vm.onPerson("c-1")
+            // The save is what is known of it, and no read has come after it.
+            page.server.readsFail = true
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.server.change(page.id) { it.withPeople(listOf(tommy)) }
+            page.vm.onPeople(page.id, listOf(tommy))
+            page.vm.onAdded(page.id, listOf("s-tom"))
+            advanceUntilIdle()
+            assertEquals(withLea, page.ui.seenBy)
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertEquals(tom, page.ui.question?.connection)
+            assertTrue(page.ui.hasQuestionProblem)
+            assertNull(page.ui.notice)
+            assertEquals(1, page.server.audiences.size)
+        }
+
+    @Test
+    fun `what went wrong for one person is not said under the question about the next`() =
+        runTest {
+            val page =
+                Page(moment = wordsMoment(withLea), connections = FakeConnectionsService(listOf(lea, tom, connection("c-3", "Inès"))))
+            open(page, keptAtOnce = false)
+            page.connections.links = listOf(SoulLink("s-tom", "Tommy", "c-2"), SoulLink("s-ines", "Inès", "c-3"))
+            val ines = SoulRef("s-ines", "Inès")
+            page.server.change(page.id) { it.withPeople(listOf(tommy, ines)) }
+            page.vm.onPeople(page.id, listOf(tommy, ines))
+            page.vm.onAdded(page.id, listOf("s-tom", "s-ines"))
+            advanceUntilIdle()
+            page.connections.readsFail = true
+            page.vm.onShowToo(page.ui.question!!)
+            advanceUntilIdle()
+            assertTrue(page.ui.hasQuestionProblem)
+            page.server.change(page.id) { it.withPeople(listOf(ines)) }
+            page.vm.onPeople(page.id, listOf(ines))
+            advanceUntilIdle()
+            assertEquals("s-ines", page.ui.question?.soulId)
+            assertFalse(page.ui.hasQuestionProblem)
+        }
+
+    @Test
+    fun `the bar's share answered after the sign-out leaves nobody's name behind`() =
+        runTest {
+            val page = open()
+            val gate = CompletableDeferred<Unit>()
+            page.server.audienceGate = gate
+            page.server.audienceFaults += refused
+            page.vm.onPerson("c-1")
+            page.vm.onPhotoAnswer(false)
+            page.vm.onShow()
+            advanceUntilIdle()
+            page.pendings.clearAll()
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, page.server.audiences.size)
+            assertNull(page.pendings.get(page.id))
+        }
+
+    @Test
+    fun `the Path hears once of someone shown the moment, answered or not`() =
+        runTest {
+            for (fault in listOf(null, Fault.LostAnswer)) {
+                val page = noted()
+                val seen = mutableListOf<PathChange>()
+                backgroundScope.launch { page.pathChanges.changes.collect { seen += it } }
+                runCurrent()
+                page.server.audienceFaults += fault
+                page.vm.onShowToo(page.ui.question!!)
+                advanceUntilIdle()
+                // The collector is in the background, which advanceUntilIdle does not wait for.
+                runCurrent()
+                assertEquals("$fault", listOf<PathChange>(PathChange.Audience(page.id)), seen)
+            }
         }
 }

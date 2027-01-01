@@ -38,6 +38,7 @@ import app.pbbls.android.testing.FakeVoiceMicrophone
 import app.pbbls.android.testing.FakeVoiceRepository
 import app.pbbls.android.testing.LooperTimeSource
 import app.pbbls.android.testing.PIXEL_TEST_SDK
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -395,5 +396,54 @@ class VoiceFormSheetsTest {
         assertNull(form.state.value.sheet)
         text(R.string.voice_recorder_title).assertDoesNotExist()
         assertEquals(1, repo.uploads.size)
+    }
+
+    /** It has no time left to say it: the page is told nothing, and says it by itself. */
+    @Test
+    fun `an upload that fails as the listening sheet leaves is not said to be the sheet's`() {
+        repo.uploadResults += List(2) { IOException("offline") }
+        val gate = CompletableDeferred<Unit>()
+        repo.onUpload = { gate.await() }
+        record()
+        finishTake()
+        text(R.string.voice_keep).performClick()
+        pass(1)
+        compose.runOnUiThread(form::openListening)
+        compose.waitForIdle()
+        text(R.string.voice_done).assertExists()
+        says.clear()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread(form::closeListening)
+        compose.mainClock.advanceTimeByFrame()
+        gate.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        compose.mainClock.advanceTimeByFrame()
+        text(R.string.voice_done).assertExists()
+        text(R.string.voice_upload_failed).assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(emptyList<Int?>(), says.filterNotNull())
+    }
+
+    /** Confirmed, the question takes the sheet away; put aside, the sheet says it. */
+    @Test
+    fun `an upload that fails under the sheet's question is the sheet's only once the question is put aside`() {
+        repo.uploadResults += List(2) { IOException("offline") }
+        val gate = CompletableDeferred<Unit>()
+        repo.onUpload = { gate.await() }
+        record()
+        finishTake()
+        text(R.string.voice_keep).performClick()
+        pass(1)
+        compose.runOnUiThread(form::openListening)
+        compose.waitForIdle()
+        key(R.string.voice_key_redo).performClick()
+        text(R.string.voice_redo_title).assertExists()
+        gate.complete(Unit)
+        pass(3)
+        assertNull(says.last())
+        compose.runOnUiThread(form::dismissQuestion)
+        compose.waitForIdle()
+        assertEquals(R.string.voice_save_error_failed, says.last())
     }
 }

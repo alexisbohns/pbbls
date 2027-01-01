@@ -1,17 +1,19 @@
-package app.pbbls.android.features.path.kept
+package app.pbbls.android.features.path.sharing
 
 import androidx.compose.runtime.Immutable
 import app.pbbls.android.core.model.MomentAudience
 import app.pbbls.android.core.model.MomentSharing
-import app.pbbls.android.features.path.sharing.SharingChoiceState
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The one person a share was to add to those who see the moment already. */
 @Immutable
 data class AddedPerson(
+    /** Who they are in the journal: taken off the moment, they are not asked for any more. */
+    val soulId: String,
     val connectionId: String,
-    val name: String,
+    /** Null when their profile has none. */
+    val name: String?,
 )
 
 /**
@@ -19,11 +21,11 @@ data class AddedPerson(
  *
  * @property choice who it was for and the photo answer, as the button had them; its `isUnchecked` says whether the answer
  *   was lost or a no.
- * @property adds set when only this person was to be added, whoever else sees the moment.
+ * @property adds set when only this person was to be added, whoever else sees the moment: [choice] is then nobody's.
  */
 @Immutable
 data class PendingShare(
-    val choice: SharingChoiceState,
+    val choice: SharingChoiceState = SharingChoiceState(),
     val adds: AddedPerson? = null,
 ) {
     /** [known], who sees the moment now, leaves this share to be made: it is at Me, or the person to add is left out. */
@@ -43,10 +45,17 @@ class PendingShares
     constructor() {
         private val held = mutableMapOf<String, PendingShare>()
 
+        /** Moves at each sign-out. */
+        var era = 0
+            private set
+
+        /** [era] is the one the share was asked in: answered after a sign-out, it is nobody's any more. */
         fun set(
             momentId: String,
             pending: PendingShare,
+            era: Int = this.era,
         ) {
+            if (era != this.era) return
             held[momentId.lowercase()] = pending
         }
 
@@ -56,5 +65,8 @@ class PendingShares
             held -= momentId.lowercase()
         }
 
-        fun clearAll() = held.clear()
+        fun clearAll() {
+            era += 1
+            held.clear()
+        }
     }

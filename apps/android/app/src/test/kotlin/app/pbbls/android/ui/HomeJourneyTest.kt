@@ -212,6 +212,39 @@ class HomeJourneyTest : AppUiTest() {
     }
 
     @Test
+    fun `a pebble begun from Home and left once made ends on Home`() {
+        FakeServicesModule.cannedResponses["/v_emotions_with_palette"] =
+            """
+            [{"id":"emotion-happy","slug":"happy","name":"Happy","emoji":"🙂","category_id":"cat-1",
+              "category_slug":"joy","category_name":"Joy","primary_color":"#6B8F71FF",
+              "secondary_color":"#A3C4A8FF","light_color":"#E4F0E6FF","surface_color":"#F3F8F4FF",
+              "dark_color":"#2F4A34FF","shaded_color":"#4F6B54FF"}]
+            """.trimIndent()
+        refs.domains = listOf(Domain(id = "domain-1", slug = "work", name = "Work", label = "Where tests live"))
+        refs.hasLoaded = true
+        writes.nextMomentId = "moment-new"
+        skipOnboarding()
+        launch()
+        signIn()
+        onText(R.string.home_shortcut_pebble).performClick()
+        onText(R.string.capture_just_write).performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Walk")
+        path.moments = mapOf("moment-new" to UiFixtures.momentDetail(id = "moment-new", name = "Walk", pebble = null))
+        onText(R.string.sharing_keep_me).performClick()
+        onText(R.string.complete_cta).performClick()
+        compose.answerUpToTheDomain(string(R.string.emotion_happy_name))
+        compose.cell(string(R.string.domain_work_name)).performClick()
+        onText(R.string.sentence_see_my_pebble).performClick()
+        compose.passTheCeremony(string(R.string.record_action_continue))
+
+        pressBack()
+        compose.waitForIdle()
+
+        onText(R.string.kept_done).assertDoesNotExist()
+        compose.onNodeWithTag(JourneyTags.HOME).assertIsDisplayed()
+    }
+
+    @Test
     fun `Complete a pebble from Home's task lands on the moment's page on the Path`() {
         FakeServicesModule.cannedResponses["/v_emotions_with_palette"] =
             """

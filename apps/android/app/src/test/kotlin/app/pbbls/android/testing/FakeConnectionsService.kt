@@ -8,6 +8,8 @@ import app.pbbls.android.core.data.ConnectionsServicing
 import app.pbbls.android.core.data.InvitePreview
 import app.pbbls.android.core.model.SharedMoment
 import app.pbbls.android.core.model.SharedMomentsPage
+import app.pbbls.android.core.model.SoulLink
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 
@@ -80,8 +82,58 @@ class FakeConnectionsService(
             armed.next = value
         }
 
+    /** What the server holds of who is whom; [linkSoul] writes it. */
+    var links: List<SoulLink> = emptyList()
+
+    /** Every `(soulId, connectionId)` passed to [linkSoul], oldest first, whatever became of it. */
+    val linkWrites = mutableListOf<Pair<String, String?>>()
+
+    /** What becomes of the next [linkSoul] calls, one each; after them the server answers by itself. */
+    val linkFaults = ArrayDeque<LinkFault>()
+
+    /** Awaited by [linkSoul] before anything is stored. */
+    var linkGate: CompletableDeferred<Unit>? = null
+
+    /** Awaited by [soulLinks] with the answer already read: a slow one is an old one. */
+    var linksReadGate: CompletableDeferred<Unit>? = null
+    var linkReads = 0
+        private set
+
+    /** Neither [list] nor [soulLinks] gets an answer while true. */
+    var readsFail = false
+
+    enum class LinkFault { NEVER_ARRIVED, LOST_ANSWER }
+
+    override suspend fun soulLinks(): List<SoulLink> {
+        linkReads += 1
+        if (readsFail) throw IOException("offline")
+        val read = links
+        linksReadGate?.await()
+        return read
+    }
+
+    override suspend fun linkSoul(
+        soulId: String,
+        connectionId: String?,
+    ) {
+        linkWrites += soulId to connectionId
+        linkGate?.await()
+        val fault = linkFaults.removeFirstOrNull()
+        if (fault == LinkFault.NEVER_ARRIVED) throw IOException("offline")
+        if (connectionId != null && connections.none { it.connectionId == connectionId }) {
+            throw postgrestException("connection_not_found", sqlState = "P0002")
+        }
+        if (links.none { it.id == soulId }) throw postgrestException("soul_not_owned", sqlState = "42501")
+        if (connectionId != null && links.any { it.connectionId == connectionId && it.id != soulId }) {
+            throw postgrestException("connection_already_linked", sqlState = "23505", status = HttpStatusCode.Conflict)
+        }
+        links = links.map { if (it.id == soulId) it.copy(connectionId = connectionId) else it }
+        if (fault == LinkFault.LOST_ANSWER) throw IOException("lost")
+    }
+
     override suspend fun list(): List<Connection> {
         listCount += 1
+        if (readsFail) throw IOException("offline")
         armed.fire()
         return connections
     }

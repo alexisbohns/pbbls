@@ -99,6 +99,7 @@ class CompleteFlowStoneTest {
                     CompleteFlowScreen(
                         momentId = "m-1",
                         onDismiss = {},
+                        onClosed = {},
                         onFinished = {},
                         onOpenSupport = {},
                         onAddWords = {},

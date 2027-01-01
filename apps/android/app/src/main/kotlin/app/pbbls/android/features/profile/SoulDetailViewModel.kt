@@ -1,6 +1,5 @@
 package app.pbbls.android.features.profile
 
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +11,7 @@ import app.pbbls.android.core.data.MomentWriteServicing
 import app.pbbls.android.core.data.ReferenceDataServicing
 import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.delete
+import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.model.MomentDeleteChoice
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -157,7 +157,7 @@ class SoulDetailViewModel
                     isLoaded = true
                 },
                 onFailure = {
-                    Log.e(TAG, "soul detail load failed", it)
+                    logFailure(TAG, "soul detail load failed", it)
                     // A failed post-write refresh keeps the detail that is
                     // already up, rather than replacing it with the error state.
                     if (!isLoaded) hasFailed = true
@@ -196,7 +196,7 @@ class SoulDetailViewModel
                     }.fold(
                         onSuccess = { reload() },
                         onFailure = {
-                            Log.e(TAG, "delete ($choice) failed", it)
+                            logFailure(TAG, "delete ($choice) failed", it)
                             _covers.update { covers -> covers.copy(didDeleteFail = true) }
                         },
                     )
