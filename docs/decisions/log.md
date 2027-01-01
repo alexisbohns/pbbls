@@ -2702,3 +2702,16 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
 - **Consequences:** Every new way to keep a moment on Android goes through the same note. An unanswered save is kept in saved state, not in a file: a crash in the foreground can still lose its trace.
 - **Supersedes / Superseded-by:** —
 - **Refs:** #1915, `docs/superpowers/plans/2026-12-31-android-moment-to-pebble-flows.md`.
+
+## 2027-01-01 — The six firsts invite people to note one negative moment, and keep paying for the set
+
+- **Status:** taken
+- **Scope:** core (db, web, iOS, Android)
+- **Context:** The six firsts are a small, a medium, a large, a positive, a neutral and a negative pebble. Their ceremony pays 50 karma, so it asks for one negative pebble. The entry of 2026-12-31 on emotion marks left this open.
+- **Decision:** We keep the set, its negative pebble and its 50 karma. This is what we want, not a remainder we put up with.
+- **Why:** Pebbles also helps people take the drama out of negative moments. Setting negative beside positive and neutral says that these moments have their place like the others. The set asks for one, once, and a small annoyance is enough.
+- **Consequences:**
+  - The line: we invite people to try once, we never reward repeating. Nothing pays per negative pebble or for a number of them.
+  - The emotions set stays without a ceremony (#1458): filling it means meeting every hard emotion, which is collecting, not trying.
+- **Supersedes / Superseded-by:** settles the point left open by "Emotion marks stay on the achievements page, and deleting a pebble still takes its karma" (2026-12-31), and makes the six firsts a stated exception to the "never hangs on what someone felt" of 2026-11-01.
+- **Refs:** #1458, `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
