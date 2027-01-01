@@ -39,6 +39,14 @@ struct EditMomentLeavingTests: KeepFixtures {
         #expect(leaving.holdsSheet && leaving.way == .stay)
     }
 
+    @Test("once left, nothing on the sheet can be pressed: Save would send a moment without its photo")
+    func leftAlready() {
+        let leaving = EditMomentLeaving(hasChanges: true, isLeaving: true)
+        #expect(leaving.isLocked && leaving.way == .stay)
+        #expect(EditMomentLeaving(isSaving: true).isLocked)
+        #expect(!EditMomentLeaving(isUnsure: true, hasChanges: true).isLocked)
+    }
+
     @Test("a text or a date is a change; put back, or with a space after it, it is none")
     func texts() throws {
         let moment = try moment()
