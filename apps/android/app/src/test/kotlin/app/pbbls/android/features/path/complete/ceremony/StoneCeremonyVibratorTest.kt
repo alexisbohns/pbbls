@@ -2,11 +2,13 @@ package app.pbbls.android.features.path.complete.ceremony
 
 import android.app.Application
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect.Composition
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.core.common.stones.StoneBirthFeel
+import app.pbbls.android.core.data.ANIMATION_VIBRATION
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +63,14 @@ class StoneCeremonyVibratorTest {
         player.stop()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         assertTrue(shadowOf(vibrator).primitiveSegmentsInPrimitiveEffects.isEmpty())
+    }
+
+    /** Touch feedback is often off for the keyboard's sake: an animation does not follow it. */
+    @Test
+    fun `it is an animation's vibration, not a tap's`() {
+        player.play(score, begin = 10.0)
+        assertEquals(VibrationAttributes.USAGE_MEDIA, ANIMATION_VIBRATION.usage)
+        assertEquals(ANIMATION_VIBRATION, shadowOf(vibrator).vibrationAttributesFromLastVibration)
     }
 
     @Test
