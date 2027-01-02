@@ -83,7 +83,7 @@ private val KEPT_PICTURES = listOf("cloth-pictures", "stone-pictures")
  * `month` opens the real month page and its deck ([MonthLabState]: `--ei pebbles`, `--ez plain`, `--ei hold`,
  * `--ei away`, `--ez night`, and `--ez fresh`, which first drops every kept picture). `theme`, sent without `-S`, changes
  * the page's light. `prepared` times the first pictures asked for some seconds after `prepare()` (`--es first sand`), and
- * `disk` a picture read back from the store. It writes `<name>.json` and its pictures in the app's external files
+ * `disk` a picture read back from the store. `--ez alone true` times `prepared` past the queue and the store. It writes `<name>.json` and its pictures in the app's external files
  * (`cloth-lab/`), and ends with one log line, tag `cloth-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `clear` forgets every kept program, the app's and the driver's, and ends its process: the next run builds from
@@ -214,7 +214,14 @@ class ClothLabActivity : ComponentActivity() {
                         "timings" ->
                             lab.timings(intent.getIntExtra("times", 20), intent.getStringExtra("first") == "sand")
                         "memory" -> lab.memory()
-                        "prepared" -> lab.prepared(cloth.get(), intent.getStringExtra("first") == "sand")
+                        "prepared" -> {
+                            val sandFirst = intent.getStringExtra("first") == "sand"
+                            if (intent.getBooleanExtra("alone", false)) {
+                                lab.preparedAlone(sandFirst)
+                            } else {
+                                lab.prepared(cloth.get(), sandFirst)
+                            }
+                        }
                         "disk" -> lab.disk(pictures.get(), intent.getIntExtra("times", 20))
                         "covers" -> covers()
                         "look" -> {
@@ -228,7 +235,8 @@ class ClothLabActivity : ComponentActivity() {
                     listOf(
                         found.optString("programs"),
                         found.optString("first"),
-                    ).filter { name == "timings" || name == "prepared" }
+                        "alone".takeIf { intent.getBooleanExtra("alone", false) }.orEmpty(),
+                    ).filter { it.isNotEmpty() && (name == "timings" || name == "prepared") }
                 File(lab.folder, (listOf(name) + suffix).joinToString("-") + ".json").writeText(report)
             }.onSuccess {
                 said = "$name done"

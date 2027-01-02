@@ -102,6 +102,36 @@ internal class ClothLab(
         return report
     }
 
+    /**
+     * As [prepared] but past the queue and the store: a studio prepares, then paints, and each picture says where its
+     * time went. It tells the drawing's own cost from the queue's.
+     */
+    suspend fun preparedAlone(sandFirst: Boolean): JSONObject {
+        val pieces = listOf("band" to set.cover(), "sand" to set.sand("charge")).let { if (sandFirst) it.reversed() else it }
+        val report =
+            JSONObject()
+                .put("programs", if (keptAtStart) "kept" else "cold")
+                .put("first", pieces.first().first)
+        val (painting, opening) = measureTimedValue { studios.open() }
+        try {
+            val (_, preparing) = measureTimedValue { painting.prepare() }
+            report.put("openMs", hundredths(opening)).put("prepareMs", hundredths(preparing))
+            say("prepared alone, wait")
+            delay(PREPARING_MS)
+            for ((name, piece) in pieces) {
+                val (painted, took) = measureTimedValue { studios.paintMeasured(painting, job(piece)) }
+                val parts = painted.second
+                report.put(
+                    name,
+                    JSONObject().put("ms", hundredths(took)).put("parts", partsOf(parts.plan, parts.names, parts.gl)),
+                )
+            }
+        } finally {
+            painting.close()
+        }
+        return report
+    }
+
     /** A full sand and a band read back from the store, the median of [times]. */
     suspend fun disk(
         store: ClothPictureStoring,
