@@ -53,7 +53,7 @@ One workflow a wave, nine agents in all. Sonnet builds and reviews; Opus takes o
 | Wave | Agents, side by side | Needs |
 |---|---|---|
 | 1 | Task 1 | |
-| 2 | **a** Tasks 2, 3 · **b** Tasks 4, 5 · **c** Task 6 · **d** Task 8 | the types and assets of Task 1 |
+| 2 | **a** Tasks 2, 3, then **b** Tasks 4, 5 · **c** Task 6 · **d** Task 8 | the types and assets of Task 1; **b** draws the plans **a** lays out |
 | | one reviewer over the four, then the coordinator puts them in stack order | wave 2 |
 | 3 | Tasks 7, 9 | wave 2 joined |
 | 4 | Tasks 10, 11, then one reviewer over the whole stack | wave 3 |
