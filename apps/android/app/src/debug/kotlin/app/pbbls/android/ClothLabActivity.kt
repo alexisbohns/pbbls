@@ -63,6 +63,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
@@ -197,6 +198,12 @@ class ClothLabActivity : ComponentActivity() {
         if (next != ClothLabPage.COVER) run("look")
     }
 
+    /** The app's own queue is the main thread's, which the lint holds apart from the other runs of [run]. */
+    private suspend fun prepared(): JSONObject {
+        val sandFirst = intent.getStringExtra("first") == "sand"
+        return if (intent.getBooleanExtra("alone", false)) lab.preparedAlone(sandFirst) else lab.prepared(cloth.get(), sandFirst)
+    }
+
     private fun run(name: String) {
         if (running) {
             Log.w(CLOTH_LAB_TAG, "$name failed: another run is not over")
@@ -214,14 +221,7 @@ class ClothLabActivity : ComponentActivity() {
                         "timings" ->
                             lab.timings(intent.getIntExtra("times", 20), intent.getStringExtra("first") == "sand")
                         "memory" -> lab.memory(intent.getIntExtra("times", 40))
-                        "prepared" -> {
-                            val sandFirst = intent.getStringExtra("first") == "sand"
-                            if (intent.getBooleanExtra("alone", false)) {
-                                lab.preparedAlone(sandFirst)
-                            } else {
-                                lab.prepared(cloth.get(), sandFirst)
-                            }
-                        }
+                        "prepared" -> prepared()
                         "disk" -> lab.disk(pictures.get(), intent.getIntExtra("times", 20))
                         "covers" -> covers()
                         "look" -> {
@@ -267,8 +267,10 @@ class ClothLabActivity : ComponentActivity() {
                 // Not `withTimeout`: its cancellation would end the run without a word.
                 val drawn = withTimeoutOrNull(90_000) { next.await() } ?: error("not drawn in time: ${state.name}")
                 val picture = drawn.asAndroidBitmap()
-                File(out, "${state.name}.png").outputStream().use {
-                    check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "no PNG for ${state.name}" }
+                withContext(thread) {
+                    File(out, "${state.name}.png").outputStream().use {
+                        check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "no PNG for ${state.name}" }
+                    }
                 }
                 lab.log("cover ${state.name}")
             }
