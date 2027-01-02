@@ -17,6 +17,10 @@ function shaders(what: RegExp): number {
   return Number(found)
 }
 
+/** The width of a patch's border, and how far a scalloped patch's ground goes: as shares of the radius and of the plain edge. */
+export const patchBorder = (): number => shaders(/uRadius\*\(uStitching==1\?\.?[\d.]+:([\d.]+)\)/)
+export const scallopGround = (): number => shaders(/return Rim\(inside,\(b\.w\*([\d.]+)\*uRadius-rho\)/)
+
 const number = (value: number) => String(Number(value.toFixed(4)))
 const fields = (values: Record<string, number>) => Object.entries(values).map(([name, value]) => `${name}: ${number(value)}`).join(", ")
 const colour = (c: readonly number[]) => `Colour(${fields({ red: c[0], green: c[1], blue: c[2] })})`
@@ -77,9 +81,9 @@ ${cases(Object.entries(stitches).map(([name, width]) => [name, number(width)]))}
     static func patchPen(radius: Double) -> Double { max(${number(patch.least)}, ${number(patch.share)} * radius) }
 
     /// The width of a patch's border, as a share of its radius.
-    static let border: Double = ${number(shaders(/uRadius\*\(uStitching==1\?\.?[\d.]+:([\d.]+)\)/))}
+    static let border: Double = ${number(patchBorder())}
     /// How far a scalloped patch's ground goes, as a share of its plain edge.
-    static let scallopGround: Double = ${number(shaders(/return Rim\(inside,\(b\.w\*([\d.]+)\*uRadius-rho\)/))}
+    static let scallopGround: Double = ${number(scallopGround())}
 
     /// What the light leaves of a scallop's colours, which come with the piece.
     static func scallopLight(night: Bool) -> Double { night ? ${number(scallopLeft(true))} : ${number(scallopLeft(false))} }

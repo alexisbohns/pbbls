@@ -70,6 +70,12 @@ interface ClothPicturing {
     fun peek(job: ClothJob): ClothPicture
 
     /**
+     * Changes at each sign-out, and is snapshot state as [peek] is. Whoever holds on to a picture of its own drops it
+     * then: it may bear the names of the account before.
+     */
+    val era: Int
+
+    /**
      * The picture, wanted while it is collected. From a sign-out to the next session it is waited for, and asked for
      * once the session has started.
      */
@@ -182,6 +188,13 @@ class ClothPictures(
 
     /** The pictures waiting to be saved, in bytes. */
     private var unsaved = 0L
+
+    override val era: Int
+        get() {
+            // Read for the reader to be told.
+            changes
+            return session.value.era
+        }
 
     override fun peek(job: ClothJob): ClothPicture {
         // Read for the reader to be told.

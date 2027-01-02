@@ -875,4 +875,20 @@ class ClothPicturesTest {
             assertNotNull(asker.image)
             assertEquals(1, studios.prepares)
         }
+
+    @Test
+    fun `the era changes at each sign-out, and only then`() =
+        bench {
+            val first = pictures.era
+            ask()
+            run()
+            pictures.setPaused(true)
+            pictures.trimMemory()
+            assertEquals(first, pictures.era)
+
+            pictures.forget()
+            assertEquals(first + 1, pictures.era)
+            pictures.sessionStarted()
+            assertEquals(first + 1, pictures.era)
+        }
 }

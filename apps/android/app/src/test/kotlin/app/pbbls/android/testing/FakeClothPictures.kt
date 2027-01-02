@@ -47,6 +47,8 @@ class FakeClothPictures : ClothPicturing {
     var onForget: () -> Unit = {}
     var onSessionStarted: () -> Unit = {}
 
+    override var era = 0
+
     override fun peek(job: ClothJob): ClothPicture = picture
 
     override fun ask(job: ClothJob): Flow<ClothPicture> {

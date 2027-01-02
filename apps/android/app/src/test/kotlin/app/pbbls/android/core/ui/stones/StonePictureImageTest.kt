@@ -159,6 +159,7 @@ class StonePictureImageTest {
     private var direction by mutableStateOf(LayoutDirection.Ltr)
     private var isNight by mutableStateOf(false)
     private var isThere by mutableStateOf(true)
+    private var hiddenUntilDrawn = false
     private var scale by mutableFloatStateOf(1f)
     private var place by mutableStateOf(IntOffset.Zero)
     private var isPlaced by mutableStateOf(true)
@@ -210,6 +211,7 @@ class StonePictureImageTest {
                                 width = width,
                                 modifier = CountingModifier(Modifier.offset { place }.testTag(STONE).then(modifier)),
                                 scale = { scale },
+                                hiddenUntilDrawn = hiddenUntilDrawn,
                             )
                         }
                     }
@@ -287,6 +289,53 @@ class StonePictureImageTest {
         b: FloatArray,
         contour: Float,
     ): Float = a.indices.sumOf { abs(a[it] - b[it]).toDouble() }.toFloat() / contour
+
+    @Test
+    fun `hidden until drawn, nothing stands for the picture, which then fades in`() {
+        hiddenUntilDrawn = true
+        show()
+        assertColour(GROUND, pixels().middle())
+
+        compose.mainClock.autoAdvance = false
+        pictures.show(job(), ready(flat(Color.Red)))
+        compose.mainClock.advanceTimeBy(180)
+        val halfway =
+            compose
+                .onNodeWithTag(FRAME)
+                .captureToImage()
+                .toPixelMap()
+                .middle()
+        assertTrue("$halfway", halfway != GROUND && halfway != Color.Red)
+        compose.mainClock.autoAdvance = true
+
+        assertColour(Color.Red, pixels().middle())
+    }
+
+    @Test
+    fun `hidden until drawn, a picture in memory is there at the first frame`() {
+        hiddenUntilDrawn = true
+        pictures.show(job(), ready(flat(Color.Red)))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PebblesTheme {
+                CompositionLocalProvider(LocalDensity provides Density(2f), LocalStonePictures provides pictures) {
+                    Box(Modifier.size(width * 2f).background(GROUND).testTag(FRAME), contentAlignment = Alignment.Center) {
+                        StonePictureImage(inputs, size, polarity, width, hiddenUntilDrawn = true)
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertColour(
+            Color.Red,
+            compose
+                .onNodeWithTag(FRAME)
+                .captureToImage()
+                .toPixelMap()
+                .middle(),
+        )
+    }
 
     @Test
     fun `while waiting, the outline is filled with the main family's first colour`() {

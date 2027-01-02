@@ -61,6 +61,9 @@ fun stoneJob(
  * the box: no parent may clip it, or fade it in a layer of its own. [scale] is read when the stone is drawn, never in
  * composition.
  *
+ * With [hiddenUntilDrawn] a pebble's stone shows nothing until its picture ([StonePictureImage]), nor while its
+ * families are not known.
+ *
  * Silent, the blank stone's own label included: whoever shows it says what it is.
  */
 @Composable
@@ -73,6 +76,7 @@ fun MomentStone(
     modifier: Modifier = Modifier,
     scale: () -> Float = { 1f },
     askedWidth: Dp = width,
+    hiddenUntilDrawn: Boolean = false,
 ) {
     val size = valence.sizeGroup
     if (pebbleId == null) {
@@ -80,10 +84,14 @@ fun MomentStone(
         return
     }
     if (families == null) {
+        if (hiddenUntilDrawn) {
+            Box(modifier.stoneBox(size, width))
+            return
+        }
         GreySilhouette(size, valence.polarity, width, modifier, scale)
         return
     }
     val inputs =
         remember(valence, pebbleId, families, glyph, askedWidth) { stoneInputs(valence, pebbleId, families, glyph, askedWidth) }
-    StonePictureImage(inputs, size, valence.polarity, width, modifier, scale)
+    StonePictureImage(inputs, size, valence.polarity, width, modifier, scale, hiddenUntilDrawn = hiddenUntilDrawn)
 }

@@ -1,6 +1,6 @@
 /**
- * Android's copies: the shaders and the letters' lines as assets, the data and
- * the alphabet's widths as Kotlin, and the golden plans its own layout is held
+ * Android's copies: the shaders and the letters' lines as assets, the data, the
+ * flat cloth's colours and the alphabet's widths as Kotlin, and the golden plans its own layout is held
  * to. `../outputs.ts` writes them and checks that they are fresh.
  */
 import byHand from "../../src/data/letters-by-hand.json"
@@ -12,6 +12,8 @@ import { TWINS } from "../../src/letters"
 import { MAX_MARKS, MAX_SCALLOP, OUTLINE_STEPS, STITCHES, STONES_A_ROW } from "../../src/limits"
 import { TONGUES } from "../../src/tongue"
 import type { RGB } from "../../src/types"
+import { cottonColours, patchColours, scallopLeft, type FlatColours } from "../ios/flat"
+import { patchBorder, scallopGround } from "../ios/flat-swift"
 import { plansGolden } from "./plans-golden"
 
 const ASSETS = "apps/android/app/src/main/assets/cloth"
@@ -250,6 +252,60 @@ ${table("PAIRS", "IntArray", pairs, (row) => 2 * row.length + 4, (row) => `intAr
 `)
 }
 
+const share = (value: number): string => decimal(Number(value.toFixed(4)))
+const shares = (values: readonly number[]): string => `listOf(${values.map(share).join(", ")})`
+
+/** What the flat cloth is drawn from, \`../ios/flat.ts\`, as the iPhone's \`ClothFlatRules\` holds it. */
+function flatData(): Buffer {
+  const flat = ({ cloth, thread, names }: FlatColours, hem: number[] | null) =>
+    `FlatColours(${shares(cloth)}, ${shares(thread)}, ${names ? shares(names) : "null"}, ${hem ? shares(hem) : "null"})`
+  const lights = [["DAY", false], ["NIGHT", true]] as const
+  const cotton = lights.map(([light, night]) => {
+    const colours = cottonColours(night)
+    return `    val COTTON_${light}: FlatColours =
+        ${flat(colours, null)}`
+  })
+  const patches = lights.map(([light, night]) => {
+    const rows = Object.keys(THREAD_SETS).map((slug) => {
+      const colours = patchColours(slug as keyof typeof THREAD_SETS, night)
+      return `            PatchThreads.${slug.toUpperCase()} to
+                ${flat(colours, colours.hem)},`
+    })
+    return `    val PATCH_${light}: Map<PatchThreads, FlatColours> =
+        mapOf(
+${rows.join("\n")}
+        )`
+  })
+  return Buffer.from(`${GENERATED}
+package app.pbbls.android.core.common.cloth
+
+/** Colours as red, green and blue from 0 to 1. [names] are the cotton's only, [hem] a patch's border. */
+class FlatColours(
+    val cloth: List<Double>,
+    val thread: List<Double>,
+    val names: List<Double>?,
+    val hem: List<Double>?,
+)
+
+/** What the flat cloth is drawn from while a picture is awaited, or when it cannot be drawn. */
+object ClothFlatData {
+${cotton.join("\n\n")}
+
+${patches.join("\n\n")}
+
+    /** What the light leaves of a scallop's colours, which come with the piece. */
+    const val SCALLOP_LIGHT_DAY: Double = ${share(scallopLeft(false))}
+    const val SCALLOP_LIGHT_NIGHT: Double = ${share(scallopLeft(true))}
+
+    /** The width of a patch's border, as a share of its radius. */
+    const val PATCH_BORDER: Double = ${share(patchBorder())}
+
+    /** How far a scalloped patch's ground goes, as a share of its plain edge. */
+    const val SCALLOP_GROUND: Double = ${share(scallopGround())}
+}
+`)
+}
+
 /** Path in the repository, and what it must hold. */
 export function androidOutputs(version: string): ReadonlyArray<readonly [path: string, bytes: Buffer]> {
   return [
@@ -257,6 +313,7 @@ export function androidOutputs(version: string): ReadonlyArray<readonly [path: s
     [`${ASSETS}/cloth.vert`, shader(VERTEX)],
     [`${ASSETS}/letters.json`, letters()],
     [`${KOTLIN}/ClothData.kt`, clothData(version)],
+    [`${KOTLIN}/ClothFlatData.kt`, flatData()],
     [`${KOTLIN}/ClothAlphabetData.kt`, alphabetData()],
     ["packages/cloth/golden/plans.json", plansGolden()],
   ]

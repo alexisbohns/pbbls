@@ -25,8 +25,8 @@ private const val REACH = 4
 /** The widest texture every browser and phone can be counted on to have. */
 private const val WIDEST = 4096
 
-private const val COTTON_PAD = 12.0
-private const val PATCH_PAD = 10.0
+internal const val COTTON_PAD = 12.0
+internal const val PATCH_PAD = 10.0
 
 /** Cloth is drawn this much finer than the picture, then reduced. */
 private const val FINER = 2
@@ -366,14 +366,17 @@ private fun tongueCloth(
 }
 
 /** Half the width of the thread a patch's drawing is sewn with. */
-private fun patchPen(radius: Double) = maxOf(1.15, radius * 0.05)
+internal fun patchPen(radius: Double) = maxOf(1.15, radius * 0.05)
 
-private fun shapeDrop(shape: PatchShape) =
+internal fun shapeDrop(shape: PatchShape) =
     when (shape) {
         PatchShape.SHIELD -> -0.06
         PatchShape.PENTAGON -> 0.03
         else -> 0.0
     }
+
+/** The side of the room a patch's drawing is sewn in, in points. */
+internal fun patchRoom(patch: ClothPatch): Double = patch.radius * (if (patch.stitching >= 3) 1.0 else 1.08)
 
 private fun groundCode(ground: PatchGround) =
     when (ground) {
@@ -391,7 +394,7 @@ private fun patchCloth(patch: ClothPatch): Cloth {
     }
     val centre = radius + PATCH_PAD
     val pen = patchPen(radius)
-    val room = radius * (if (patch.stitching >= 3) 1.0 else 1.08)
+    val room = patchRoom(patch)
     val outline = outlineTable(patch.shape, radius, colours.isNotEmpty())
 
     fun way(step: Int) = outline[step * 4 + 2].toDouble()

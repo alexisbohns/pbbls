@@ -107,7 +107,7 @@ class ClothLetters(
     ): ByteArray {
         val bytes = ByteArray(slice.width * slice.height)
         for (name in names) {
-            val letters = outline(name, strip, pad, perPoint) ?: continue
+            val letters = written(name, strip, pad, perPoint) ?: continue
             val bounds = RectF().also { letters.computeBounds(it, true) }
             val around = (ClothData.Lettering.STROKE * perPoint).toFloat()
             val left = floor(bounds.left - around).toInt()
@@ -165,9 +165,10 @@ class ClothLetters(
 
     /**
      * A name's letters in the picture's drawn pixels, or null when nothing of it shows. One taller than the strip, as
-     * accents piled up or another script's letters can be, is made smaller until it is whole.
+     * accents piled up or another script's letters can be, is made smaller until it is whole. The flat cloth writes
+     * with it too, so that a name waits where it will be.
      */
-    private fun outline(
+    internal fun written(
         name: ClothName,
         strip: ClothStrip,
         pad: Double,

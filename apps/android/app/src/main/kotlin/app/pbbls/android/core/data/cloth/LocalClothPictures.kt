@@ -28,6 +28,8 @@ private object NoClothPictures : ClothPicturing {
             ) = 0.0
         }
 
+    override val era = 0
+
     override fun peek(job: ClothJob): ClothPicture = ClothPicture.Waiting
 
     override fun ask(job: ClothJob): Flow<ClothPicture> = flowOf(ClothPicture.Waiting)
