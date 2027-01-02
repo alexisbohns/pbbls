@@ -28,6 +28,8 @@ import app.pbbls.android.core.data.SettingsStore
 import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
+import app.pbbls.android.core.data.cloth.ClothPicturing
+import app.pbbls.android.core.data.cloth.LocalClothPictures
 import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.parseInviteToken
 import app.pbbls.android.core.data.stones.LocalStonePictures
@@ -53,7 +55,7 @@ private const val SPLASH_CEILING_MILLIS = 8_000L
 
 /**
  * The single activity hosting the Compose tree and the auth gate (D5). Provides
- * the four permanent ambient CompositionLocals — injected from
+ * the five permanent ambient CompositionLocals — injected from
  * the Hilt graph, not read off [PebblesApp] — and forwards OAuth deep-link
  * returns (`pebbles://auth-callback`) to supabase-kt so the session lands
  * (D15). `launchMode="singleTask"` (manifest) means the redirect reuses this
@@ -104,6 +106,10 @@ class MainActivity : ComponentActivity() {
     /** Read by the stones on screen, and told when the app comes, goes, and must give memory back (#1899). */
     @Inject
     internal lateinit var stones: StonePicturing
+
+    /** As [stones], for the cloth of a month's cover. */
+    @Inject
+    internal lateinit var cloth: ClothPicturing
 
     /**
      * The same instance `RootScreen` reads via `hiltViewModel()` (#852):
@@ -160,6 +166,7 @@ class MainActivity : ComponentActivity() {
                     LocalReferenceDataService provides referenceData,
                     LocalSnapURLCache provides snapUrls,
                     LocalStonePictures provides stones,
+                    LocalClothPictures provides cloth,
                 ) {
                     // Exposes every `testTag` to UiAutomator as a resource id, which
                     // is how the baseline-profile journey finds its way (#856,
@@ -176,17 +183,22 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         stones.setPaused(false)
+        cloth.setPaused(false)
     }
 
     override fun onStop() {
         super.onStop()
         // A rotation is not a departure.
-        if (!isChangingConfigurations) stones.setPaused(true)
+        if (isChangingConfigurations) return
+        stones.setPaused(true)
+        cloth.setPaused(true)
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) stones.trimMemory()
+        if (level < ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) return
+        stones.trimMemory()
+        cloth.trimMemory()
     }
 
     override fun onNewIntent(intent: Intent) {

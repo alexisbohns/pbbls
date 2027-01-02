@@ -54,6 +54,9 @@ interface ClothPainting {
     /** The picture of [job], premultiplied, in real pixels. */
     suspend fun paint(job: ClothJob): Bitmap
 
+    /** Builds what the first picture of cotton or sand waits for, and draws nothing. */
+    suspend fun prepare()
+
     suspend fun close()
 }
 

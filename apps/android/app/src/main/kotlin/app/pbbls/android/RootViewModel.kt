@@ -15,6 +15,8 @@ import app.pbbls.android.core.data.LinkDeclining
 import app.pbbls.android.core.data.ProfileServicing
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.cloth.ClothPictureStoring
+import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.stones.StonePictureStoring
 import app.pbbls.android.core.data.stones.StonePicturing
@@ -102,6 +104,8 @@ class RootViewModel
         private val wrapCache: WrapDiskCaching,
         private val stones: StonePicturing,
         private val stoneStore: StonePictureStoring,
+        private val cloth: ClothPicturing,
+        private val clothStore: ClothPictureStoring,
         private val haptics: HapticsPreference,
         private val pendingShares: PendingShares,
         private val linkDeclines: LinkDeclining,
@@ -134,7 +138,7 @@ class RootViewModel
          */
         private var hasHadSession = false
 
-        /** Whose stones may still be here. Kept across a sign-out: a screen on its way out can have some drawn after it. */
+        /** Whose pictures may still be here. Kept across a sign-out: a screen on its way out can have some drawn after it. */
         private var lastSignedInUserId: String? = null
 
         init {
@@ -197,8 +201,8 @@ class RootViewModel
                 // Also the recent domains an older build kept: which domains someone tagged is private too.
                 completeSnapshots.clearAll()
                 wrapCache.clearAll()
-                // The stones are drawn from the same private moments (#1899).
-                clearStones()
+                // The stones are drawn from the same private moments (#1899), and the cloth bears people's names.
+                clearPictures()
                 // Who a failed share was for (F12): people's names, in memory only.
                 pendingShares.clearAll()
                 // Which of someone's people are not their connections (F16).
@@ -206,10 +210,12 @@ class RootViewModel
             }
             if (!isInitializing && userId != null) {
                 if (lastSignedInUserId != null && lastSignedInUserId != userId) {
-                    clearStones()
+                    clearPictures()
                     pendingShares.clearAll()
                 }
                 lastSignedInUserId = userId
+                // Nothing of the cloth is drawn from a sign-out to here.
+                cloth.sessionStarted()
             }
             // Only a resolved status updates hasHadSession — Unresolved must
             // never be mistaken for a session, real or absent.
@@ -228,9 +234,11 @@ class RootViewModel
         }
 
         /** What is being drawn first: the clearing cancels only the writes begun before it. */
-        private fun clearStones() {
+        private fun clearPictures() {
             stones.forget()
             stoneStore.clearAll()
+            cloth.forget()
+            clothStore.clearAll()
         }
 
         private fun readOnboardingCompleted(userId: String) {

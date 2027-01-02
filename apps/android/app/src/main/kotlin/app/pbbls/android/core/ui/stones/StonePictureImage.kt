@@ -1,5 +1,8 @@
 package app.pbbls.android.core.ui.stones
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +68,9 @@ private const val SIGN_STROKE = 9f
 /** What that square takes of the stone's longest side. As on the web. */
 private const val SIGN_SHARE = 0.42f
 
+/** How long a stone hidden until drawn takes to fade in. */
+private const val FADE_MS = 350
+
 /** More than any screen: what is on it always comes before what is not, like the next week's page. As on the web. */
 private const val OFF_SCREEN = 100_000f
 
@@ -84,6 +90,9 @@ private val NEAR = 800.dp
  *
  * [scale] is read when the layer is drawn, never in composition. Decorative: the caller's [modifier] carries the label
  * and the click. [lit], once it has an image, is drawn in place of the stone's own picture, and only while that one is there.
+ *
+ * With [hiddenUntilDrawn], nothing is seen before the picture, not even the silhouette, and the picture fades in: one
+ * that memory has at the first frame is there at once. A stone that cannot be drawn fades in as its silhouette.
  */
 @Composable
 fun StonePictureImage(
@@ -94,6 +103,7 @@ fun StonePictureImage(
     modifier: Modifier = Modifier,
     scale: () -> Float = { 1f },
     lit: LitImage? = null,
+    hiddenUntilDrawn: Boolean = false,
 ) {
     val pictures = LocalStonePictures.current
     val window = LocalWindowInfo.current
@@ -107,6 +117,11 @@ fun StonePictureImage(
     // A new job starts from its own picture, never from the one before.
     var picture by remember(pictures, job) { mutableStateOf(pictures.peek(job)) }
     val place = remember { StonePlace() }
+
+    val isHidden = hiddenUntilDrawn && picture == StonePicture.Waiting
+    val fade = remember(pictures, job) { Animatable(if (isHidden) 0f else 1f) }
+    // Only ever upward: a stone back from off screen with its picture is there at once.
+    LaunchedEffect(fade, isHidden) { if (!isHidden) fade.animateTo(1f, tween(FADE_MS, easing = EaseOut)) }
     LaunchedEffect(pictures, job) {
         place.isNear.collectLatest { isNear ->
             when (isNear) {
@@ -143,11 +158,13 @@ fun StonePictureImage(
         val pxPerUnit = this.size.width / box.width
         val middle = Offset(box.width, box.height) * (pxPerUnit / 2)
         val longestSide = maxOf(box.width, box.height) * pxPerUnit
+        val alpha = if (hiddenUntilDrawn) fade.value else 1f
         when (val shown = picture) {
-            is StonePicture.Ready -> drawPicture(lit?.image?.takeIf { shown.exact } ?: shown.image, middle, longestSide)
-            StonePicture.Waiting, StonePicture.Failed -> {
-                drawSilhouette(outline, colour, pxPerUnit)
-                if (shown == StonePicture.Failed) drawSign(sign.value, middle, longestSide)
+            is StonePicture.Ready -> drawPicture(lit?.image?.takeIf { shown.exact } ?: shown.image, middle, longestSide, alpha)
+            StonePicture.Waiting -> if (!hiddenUntilDrawn) drawSilhouette(outline, colour, pxPerUnit)
+            StonePicture.Failed -> {
+                drawSilhouette(outline, colour, pxPerUnit, alpha)
+                drawSign(sign.value, middle, longestSide, alpha)
             }
         }
     }
@@ -201,7 +218,8 @@ private fun DrawScope.drawSilhouette(
     outline: StoneOutline,
     colour: Color,
     pxPerUnit: Float,
-) = scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour) }
+    alpha: Float = 1f,
+) = scale(pxPerUnit, Offset.Zero) { drawPath(outline.path, colour, alpha) }
 
 /**
  * The engine draws the outline's box in the middle of the picture, whose side is [EXTENT] times the box's longest. Not
@@ -211,6 +229,7 @@ private fun DrawScope.drawPicture(
     image: ImageBitmap,
     middle: Offset,
     longestSide: Float,
+    alpha: Float,
 ) {
     val wanted = longestSide * EXTENT.toFloat()
     // Within a pixel, only roundings differ: left as it is, the picture stays sharp.
@@ -219,6 +238,7 @@ private fun DrawScope.drawPicture(
         image = image,
         dstOffset = IntOffset((middle.x - side / 2f).roundToInt(), (middle.y - side / 2f).roundToInt()),
         dstSize = IntSize(side, side),
+        alpha = alpha,
     )
 }
 
@@ -226,6 +246,7 @@ private fun DrawScope.drawSign(
     strokes: List<Path>,
     middle: Offset,
     longestSide: Float,
+    alpha: Float,
 ) {
     val pxPerUnit = SIGN_SHARE * longestSide / SIGN_SIDE
     val style = Stroke(SIGN_STROKE, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -234,7 +255,7 @@ private fun DrawScope.drawSign(
         scale(pxPerUnit, pxPerUnit, Offset.Zero)
         translate(-SIGN_SIDE / 2, -SIGN_SIDE / 2)
     }) {
-        strokes.forEach { drawPath(it, Color.White, style = style) }
+        strokes.forEach { drawPath(it, Color.White, alpha, style = style) }
     }
 }
 

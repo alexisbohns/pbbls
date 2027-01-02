@@ -48,6 +48,10 @@ import app.pbbls.android.core.data.SupabaseService
 import app.pbbls.android.core.data.SupabaseServicing
 import app.pbbls.android.core.data.WrapDiskCache
 import app.pbbls.android.core.data.WrapDiskCaching
+import app.pbbls.android.core.data.cloth.ClothPictureStore
+import app.pbbls.android.core.data.cloth.ClothPictureStoring
+import app.pbbls.android.core.data.cloth.ClothPictures
+import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.stones.GlStoneStudios
 import app.pbbls.android.core.data.stones.StonePictureStore
 import app.pbbls.android.core.data.stones.StonePictureStoring
@@ -104,6 +108,14 @@ interface ServiceBindings {
     @Binds
     @Singleton
     fun bindStoneStudios(impl: GlStoneStudios): StoneStudios
+
+    @Binds
+    @Singleton
+    fun bindClothPicturing(impl: ClothPictures): ClothPicturing
+
+    @Binds
+    @Singleton
+    fun bindClothPictureStoring(impl: ClothPictureStore): ClothPictureStoring
 
     @Binds
     @Singleton
