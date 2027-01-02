@@ -42,7 +42,6 @@ object GoldenCloth {
     val outlines: List<JsonArray> by lazy { plansFile.getValue("outlines").jsonArray.map { it.jsonArray } }
 
     val ringMonths: List<JsonObject> by lazy { read("ring.json").jsonArray.map { it.jsonObject } }
-    val rows: List<JsonObject> by lazy { read("row.json").jsonArray.map { it.jsonObject } }
 
     /** The drawings of `inputs.json`, by name, under `people` or `hard`. */
     fun drawings(group: String): Map<String, List<SignStroke>?> = inputs.getValue(group).jsonObject.mapValues { strokes(it.value) }

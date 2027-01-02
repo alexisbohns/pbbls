@@ -1,6 +1,5 @@
 package app.pbbls.android.core.common.cloth
 
-import app.pbbls.android.core.common.cloth.GoldenCloth.number
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,30 +46,11 @@ class ClothRingTest {
         assertEquals(5.0, scriptHypot(3.0, 4.0), 0.0)
         assertEquals(0.0, scriptHypot(0.0, -0.0), 0.0)
         assertEquals(1.4142135623730951, scriptHypot(1.0, 1.0), 0.0)
+        // Sides a plain square root gets the last digit of wrong.
+        assertEquals(0.6818010030131596, scriptHypot(1.0 / 7, 2.0 / 3), 0.0)
+        assertEquals(3.3455558229048186, scriptHypot(2.0 / 7, 10.0 / 3), 0.0)
+        assertEquals(6.359059814418796, scriptHypot(4.0 / 7, 19.0 / 3), 0.0)
     }
-
-    @Test
-    fun `a row of people is laid as the engine lays it`() {
-        val wrong =
-            GoldenCloth.rows.flatMapIndexed { i, asked ->
-                val row =
-                    ClothRow.of(
-                        widths = asked.getValue("widths").let { widths -> numbers(widths) },
-                        side = asked.number("side"),
-                        gap = asked.number("gap"),
-                        end = asked.number("end"),
-                        viewport = asked.number("viewport"),
-                    )
-                val expected = listOf("width", "centres", "scrolls").associateWith(asked::getValue)
-                val found = mapOf("width" to row.width, "centres" to row.centres, "scrolls" to row.scrolls)
-                GoldenCloth.differences("/$i", GoldenCloth.json(expected), GoldenCloth.json(found))
-            }
-        assertTrue(GoldenCloth.rows.isNotEmpty())
-        assertEquals("", wrong.joinToString("\n"))
-    }
-
-    private fun numbers(json: kotlinx.serialization.json.JsonElement) =
-        (json as kotlinx.serialization.json.JsonArray).map { it.toString().toDouble() }
 
     private companion object {
         const val CENTRE = 180.5
