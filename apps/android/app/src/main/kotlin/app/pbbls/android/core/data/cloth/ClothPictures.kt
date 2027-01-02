@@ -11,11 +11,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import app.pbbls.android.core.common.cloth.ClothNames
 import app.pbbls.android.core.common.cloth.ClothSeat
 import app.pbbls.android.core.common.cloth.RingPebble
+import app.pbbls.android.core.common.cloth.ringOf
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.stones.StoneGlException
 import app.pbbls.android.di.ApplicationScope
 import app.pbbls.android.di.DefaultDispatcher
-import app.pbbls.android.di.clothRing
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -135,7 +135,7 @@ class ClothPictures(
         names: ClothNames,
         @ApplicationScope scope: CoroutineScope,
         @DefaultDispatcher computing: CoroutineDispatcher,
-    ) : this(studios, store, names, clothRing, scope, computing)
+    ) : this(studios, store, names, ::ringOf, scope, computing)
 
     private enum class Stage { READING, TO_DRAW, READY, FAILED }
 

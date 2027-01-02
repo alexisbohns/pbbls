@@ -375,14 +375,19 @@ class ClothPicturesTest {
             assertEquals(2, studios.painted.size)
         }
 
+    // The painter lets out no OutOfMemoryError: it hands it on as a lost studio.
     @Test
-    fun `a lack of memory fails the job and nothing falls`() =
+    fun `a lack of memory is a lost studio, three times and the drawing stops`() =
         bench {
-            studios.bad[job()] = OutOfMemoryError()
-            val asker = ask()
+            studios.bad[job(1)] = StoneGlException("cloth: out of memory", lost = true, OutOfMemoryError())
+            val asker = ask(1)
+            run()
+            val next = ask(2)
             run()
 
             assertEquals(ClothPicture.Failed, asker.last)
+            assertEquals(ClothPicture.Failed, next.last)
+            assertEquals(3, studios.painted.size)
         }
 
     @Test
