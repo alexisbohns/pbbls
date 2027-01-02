@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -237,8 +238,8 @@ class MonthPageReplayTest {
         settle()
         compose.onAllNodesWithText(replay).assertCountEquals(0)
         compose.onAllNodesWithText(replay, useUnmergedTree = true).assertCountEquals(0)
-        // The new deck alone, on its cover: its month's name is the one heading on the page.
-        compose.onAllNodesWithText(copy!!.monthName(wrap.month)).assertCountEquals(1)
+        // The new deck alone, on its cover: its ring is the one that speaks on the page.
+        compose.onAllNodesWithContentDescription(copy!!.coverSpoken(wrap)).assertCountEquals(1)
     }
 
     @Test

@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -104,6 +106,32 @@ class MonthDeckPagerTest {
         assertEquals(listOf(IntroSequence.Cover, weeks), spy.played)
         assertTrue(spy.ticks.isEmpty())
         assertTrue(ledger.contains(wrap.month, weeks))
+    }
+
+    @Test
+    fun `the cover is a card of its own, whole, with no margin beside it`() {
+        deal()
+        // The ring in the middle of the deck: a margin would push it to the right.
+        val ring = compose.onNodeWithContentDescription(RING, substring = true).getBoundsInRoot()
+        assertEquals(195f, ((ring.left + ring.right) / 2).value, 0.5f)
+    }
+
+    @Test
+    fun `the cover moves as its card does, the band with it`() {
+        deal()
+        val ring = compose.onNodeWithContentDescription(RING, substring = true)
+        val band = compose.onNodeWithContentDescription(BAND, substring = true)
+        val ringTop = ring.getBoundsInRoot().top
+        val bandTop = band.getBoundsInRoot().top
+
+        compose.onNodeWithTag(DECK).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -200.dp.toPx()))
+        }
+        compose.waitForIdle()
+
+        assertTrue(ring.getBoundsInRoot().top < ringTop - 100.dp)
+        assertTrue(band.getBoundsInRoot().top < bandTop - 100.dp)
     }
 
     @Test
@@ -260,10 +288,14 @@ class MonthDeckPagerTest {
     private companion object {
         const val DECK = "deck"
 
+        /** How the cover's ring and its band begin, aloud. */
+        const val RING = "October 2026."
+        const val BAND = "With "
+
         /** Where [tapDown] taps, in dp from the deck's top. */
         val DOWN = 100..700 step 25
 
-        /** Past the clock's lead, well inside the cover's garland. */
+        /** Past the clock's lead, well inside the cover's arrival. */
         const val FRAMES = 10
 
         const val AFTER_THROW_MS = 500L

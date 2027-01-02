@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -134,7 +135,7 @@ class MonthPageRestoreTest {
         intro = MonthIntro(IntroLedger(), spy)
         restoreThePage()
         compose.onAllNodesWithText(weeks).assertCountEquals(0)
-        compose.onNodeWithText(copy!!.monthName(wrap.month)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(copy!!.coverSpoken(wrap)).assertIsDisplayed()
         assertEquals(listOf(IntroSequence.Cover, IntroSequence.Section(MonthSection.WEEKS), IntroSequence.Cover), spy.played)
     }
 

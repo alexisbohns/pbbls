@@ -15,7 +15,7 @@ import app.pbbls.android.features.path.wrap.month.MonthPage
 import com.android.tools.screenshot.PreviewTest
 
 /**
- * The month page (#1207, part 11) on the fixture's October: the garland cover, the weeks, the
+ * The month page (#1207, part 11) on the fixture's October: the cover, the weeks, the
  * milestones, the persons with their rings and the domains. Tall, to show every section.
  */
 @Composable

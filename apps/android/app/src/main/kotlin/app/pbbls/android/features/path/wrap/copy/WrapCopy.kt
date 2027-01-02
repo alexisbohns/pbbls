@@ -159,23 +159,6 @@ class WrapCopy(
             it.titlecase(locale)
         }
 
-    fun personsInOrderLabel(): String = resources.getString(R.string.path_month_persons_label)
-
-    /**
-     * "Printed in joy, peace & pride, with anger, sadness & fear, on family, identity & friends." The
-     * inks are the server's ranked families (three, then the rest), the papers its top domains.
-     */
-    fun colophon(
-        inks: List<String>,
-        papers: List<String>,
-    ): String {
-        val parts = mutableListOf<String>()
-        if (inks.isNotEmpty()) parts += resources.getString(R.string.path_month_printed, amp(inks.take(3)))
-        if (inks.size > 3) parts += resources.getString(R.string.path_month_printed_with, amp(inks.drop(3)))
-        if (papers.isNotEmpty()) parts += resources.getString(R.string.path_month_printed_on, amp(papers))
-        return WeekWordsBuilder.sentenceCase(parts.joinToString(", ") + ".", locale)
-    }
-
     fun weeksHeader(n: Int): String = resources.getQuantityString(R.plurals.path_month_weeks, n, words(n, NumberWords.Gender.FEMININE))
 
     fun weeksHint(month: YearMonth): String = resources.getString(R.string.path_month_by_week, monthName(month))
@@ -278,13 +261,6 @@ class WrapCopy(
             ),
             locale,
         )
-
-    private fun amp(items: List<String>): String =
-        when (items.size) {
-            0 -> ""
-            1 -> items[0]
-            else -> resources.getString(R.string.path_month_amp, items.dropLast(1).joinToString(", "), items.last())
-        }
 
     // MARK: - The insights
 

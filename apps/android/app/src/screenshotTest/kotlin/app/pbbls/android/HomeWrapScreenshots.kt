@@ -49,7 +49,7 @@ internal object HomeWrapFixtures {
 }
 
 /** The entry provider's fillers, over the fixture's lookups and with no intro (the settled page). */
-private val previewWrap: HomeWrapSlot = { wrap, dayView, onDayView, _, onWeek, modifier ->
+private val previewWrap: HomeWrapSlot = { wrap, _, dayView, onDayView, _, onWeek, modifier ->
     MonthPage(
         wrap = wrap,
         lookups = SpineFixtureWeek.lookups,
@@ -115,7 +115,7 @@ fun HomeWrapFoldedFailedNight() {
 fun HomeWrapRevealed() {
     SheetPreview(
         HomeWrapFixtures.october.month,
-        HomeWrapUiState.Revealed(HomeWrapFixtures.october, HomeSection.Ready(SpineFixtureWeek.monthWrap)),
+        HomeWrapUiState.Revealed(HomeWrapFixtures.october, HomeSection.Ready(SpineFixtureWeek.monthWrap), emptyMap()),
     )
 }
 
@@ -125,6 +125,6 @@ fun HomeWrapRevealed() {
 fun HomeWrapRevealedNight() {
     SheetPreview(
         HomeWrapFixtures.october.month,
-        HomeWrapUiState.Revealed(HomeWrapFixtures.october, HomeSection.Ready(SpineFixtureWeek.monthWrap)),
+        HomeWrapUiState.Revealed(HomeWrapFixtures.october, HomeSection.Ready(SpineFixtureWeek.monthWrap), emptyMap()),
     )
 }

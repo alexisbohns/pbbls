@@ -174,12 +174,7 @@
     <string name="path_gem_a11y">Les émotions en pierre taillée : %1$s.</string>
     <!-- The month page (#1207): cover, sections and the month sheet. -->
     <string name="path_month_kicker">%1$s partie</string>
-    <string name="path_month_persons_label">les personnes, dans l\'ordre d\'apparition</string>
     <string name="path_month_with_people">Avec %1$s</string>
-    <string name="path_month_printed">Imprimé en %1$s</string>
-    <string name="path_month_printed_with">avec %1$s</string>
-    <string name="path_month_printed_on">sur %1$s</string>
-    <string name="path_month_amp">%1$s &amp; %2$s</string>
     <plurals name="path_month_weeks">
         <item quantity="one">%1$s semaine</item>
         <item quantity="many">%1$s semaines</item>

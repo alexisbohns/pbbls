@@ -151,7 +151,10 @@ internal fun HomeWrapContent(
                 when (val deck = state.deck) {
                     HomeSection.Loading -> Spinner(body)
                     HomeSection.Failed -> Retry(stringResource(R.string.home_wraps_error), onRetry, body)
-                    is HomeSection.Ready -> wrapSlot(deck.value, dayView, onDayView, hapticsOn, onWeek, body)
+                    is HomeSection.Ready -> {
+                        val moments = state.moments
+                        if (moments == null) Spinner(body) else wrapSlot(deck.value, moments, dayView, onDayView, hapticsOn, onWeek, body)
+                    }
                 }
         }
     }

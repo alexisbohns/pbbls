@@ -25,12 +25,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
@@ -38,7 +40,11 @@ import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.features.path.wrap.copy.WrapCopy
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
+import app.pbbls.android.features.path.wrap.month.cover.CoverBand
+import app.pbbls.android.features.path.wrap.month.cover.CoverLayout
+import app.pbbls.android.features.path.wrap.month.cover.MONTH_COVER_TAG
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -140,8 +146,9 @@ class MonthDeckCardTest {
     }
 
     @Test
-    fun `every card the fixture deals lays out within its room, the cover, each section and the end on a card`() {
-        val cards = MonthDeck.cards(wrap, lookups)
+    fun `every card the fixture deals lays out within its room, each section and the end on a card`() {
+        // The cover is a card of its own, not a galley one.
+        val cards = MonthDeck.cards(wrap, lookups) - IntroSequence.Cover
         var shown by mutableStateOf(cards.first())
         compose.setContent {
             PebblesTheme {
@@ -157,7 +164,7 @@ class MonthDeckCardTest {
                         MonthDeckCard(MONTH, MonthDeckStep.of(card, cards), head) { room ->
                             Box(Modifier.testTag(CONTENT)) {
                                 when (card) {
-                                    IntroSequence.Cover -> MonthCover(wrap, lookups)
+                                    IntroSequence.Cover -> error("the cover is no galley card")
                                     is IntroSequence.Section ->
                                         MonthSectionContent(
                                             card.section,
@@ -173,7 +180,7 @@ class MonthDeckCardTest {
                                             onCard = true,
                                             room = room,
                                         )
-                                    IntroSequence.End -> MonthDeckEnd(wrap, lookups, onReplay = {})
+                                    IntroSequence.End -> MonthDeckEnd(wrap, lookups, PAPER, onReplay = {})
                                 }
                             }
                         }
@@ -192,15 +199,61 @@ class MonthDeckCardTest {
     }
 
     @Test
+    fun `the end card shows the cover's ring, whole within the room, with no band, over its replay`() {
+        var copy: WrapCopy? = null
+        show {
+            copy = rememberWrapCopy()
+            MonthDeckEnd(wrap, lookups, PAPER, onReplay = {})
+        }
+        val ring = compose.onNodeWithContentDescription(copy!!.coverSpoken(wrap)).getBoundsInRoot()
+        // As wide as the paper less its margin and what the end card keeps clear on each side.
+        val widest = PAPER.width - MonthDeckLayout.MARGIN - MonthDeckLayout.END_INSET * 2
+        assertTrue((ring.right - ring.left) <= widest + 0.5.dp)
+        assertEquals((ring.right - ring.left).value, (ring.bottom - ring.top).value, 0.5f)
+        compose.onAllNodesWithContentDescription("With ", substring = true).assertCountEquals(0)
+        assertTrue(ring.bottom < compose.onNodeWithText(copy!!.replayMonth()).getBoundsInRoot().top)
+    }
+
+    @Test
+    fun `the plain page shows the cover as a card of the layout's height, inset as the deck's paper`() {
+        compose.setContent {
+            PebblesTheme {
+                PebblesTestHarness {
+                    Box(Modifier.size(390.dp, 1200.dp)) {
+                        MonthPage(
+                            wrap = wrap,
+                            lookups = lookups,
+                            dayView = DayView.CIRCLE,
+                            onDayView = {},
+                            onWeek = {},
+                            onOpen = {},
+                            focused = true,
+                            zone = SpineFixtureWeek.zone,
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val width = 390.0 - 24
+        val band = CoverBand.of(wrap.cover!!, lookups, width, 1.0, FakeClothPictures().names)!!
+        val card = compose.onNodeWithTag(MONTH_COVER_TAG).getBoundsInRoot()
+        assertEquals(width.toFloat(), (card.right - card.left).value, 0.5f)
+        assertEquals(CoverLayout.height(width, band.piece.height).toFloat(), (card.bottom - card.top).value, 0.5f)
+        assertEquals(8f, card.top.value, 0.5f)
+        compose.onNodeWithContentDescription("With ", substring = true).assertExists()
+    }
+
+    @Test
     fun `the end card of a month without a cover names the month over its replay, centred in the room`() {
         val bare = wrap.copy(cover = null)
         var copy: WrapCopy? = null
         show {
             copy = rememberWrapCopy()
-            MonthDeckEnd(bare, lookups, onReplay = {})
+            MonthDeckEnd(bare, lookups, PAPER, onReplay = {})
         }
         val words = copy!!
-        // No garland: its kicker is nowhere, and the month's name stands in, a heading.
+        // No ring: its kicker is nowhere, and the month's name stands in, a heading.
         compose.onAllNodesWithText(words.monthKicker(bare.month)).assertCountEquals(0)
         val name = compose.onNodeWithText(words.monthName(bare.month))
         name.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -386,6 +439,9 @@ class MonthDeckCardTest {
     }
 
     private companion object {
+        /** The deck's paper on a phone, which the end card measures its ring by. */
+        val PAPER = DpSize(366.dp, 770.dp)
+
         const val MONTH = "October 2026"
         const val FOOT = "foot"
         const val CONTENT = "content"
