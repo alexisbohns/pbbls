@@ -33,6 +33,7 @@ internal enum class ClothLabPage(
     SAND("Sand"),
     PATCHES("Patches"),
     TONGUES("Tongues"),
+    COVER("Cover"),
 }
 
 internal class ClothLabPicture(

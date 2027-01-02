@@ -4,6 +4,7 @@ import android.content.res.Resources
 import app.pbbls.android.R
 import app.pbbls.android.core.common.NumberWords
 import app.pbbls.android.core.model.ValencePolarity
+import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.ToneVerdict
 import app.pbbls.android.core.model.wrap.WeekTile
 import app.pbbls.android.features.path.spine.logic.WeekWordsBuilder
@@ -143,6 +144,15 @@ class WrapCopy(
         month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar {
             it.titlecase(locale)
         }
+
+    /** What TalkBack says for the cover's ring: "October 2026. Twenty-four pebbles, six people." */
+    fun coverSpoken(wrap: MonthWrap): String {
+        val counts = line(wrap.pebbles, wrap.people, live = false, hasMoments = true)
+        return "${monthName(wrap.month)} ${wrap.month.year}. $counts"
+    }
+
+    /** And for its band: "With Mara, Alexandre and Grand-Maman", each name whole. */
+    fun withPeople(names: List<String>): String = resources.getString(R.string.path_month_with_people, and(names))
 
     private fun monthShort(month: YearMonth): String =
         month.month.getDisplayName(TextStyle.SHORT, locale).trimEnd('.').replaceFirstChar {

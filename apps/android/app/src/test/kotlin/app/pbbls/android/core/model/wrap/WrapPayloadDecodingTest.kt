@@ -1,7 +1,15 @@
 package app.pbbls.android.core.model.wrap
 
 import app.pbbls.android.core.model.ValencePolarity
+import app.pbbls.android.core.model.home.decodeHomeWraps
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,6 +133,56 @@ class WrapPayloadDecodingTest {
         assertEquals(ToneDay(5, 0, 0), m.tone!!.days[4])
         assertEquals(24, m.hours!!.items.size)
         assertEquals(24, m.hours!!.busiest!!.count)
+    }
+
+    @Test
+    fun `the cover's people come by presence, as the server ranks them`() {
+        val sent = listOf("c", "a", "b")
+        val changed = october { put("souls_by_presence", JsonArray(sent.map(::JsonPrimitive))) }
+        assertEquals(sent, changed.cover!!.soulsByPresence)
+        val verbatim = month("month-full")
+        assertEquals(verbatim.persons!!.map { it.soulId }, verbatim.cover!!.soulsByPresence)
+        assertEquals(6, verbatim.cover!!.soulsByPresence.size)
+    }
+
+    @Test
+    fun `a wrap kept before the server ranked them falls back on the persons, then on the order of appearance`() {
+        val ranked = october { remove("souls_by_presence") }
+        val cover = ranked.cover!!
+        assertEquals(ranked.persons!!.map { it.soulId }, cover.soulsByPresence)
+        assertNotEquals(cover.soulsInOrder, cover.soulsByPresence)
+        val bare = october(persons = false) { remove("souls_by_presence") }
+        assertEquals(cover.soulsInOrder, bare.cover!!.soulsByPresence)
+        // An explicit null reads as a missing key.
+        assertEquals(cover.soulsByPresence, october { put("souls_by_presence", JsonNull) }.cover!!.soulsByPresence)
+    }
+
+    @Test
+    fun `Home's months carry the ranking too, and fall back on the order of appearance`() {
+        val sent = decodeHomeWraps(payload("home-wraps")) { _, cause -> throw cause }.mapNotNull { it.cover }
+        assertTrue(sent.isNotEmpty())
+        assertEquals(listOf("1b702358-115d-4093-9b75-394ea7fa6d11"), sent.first().soulsByPresence)
+        val kept =
+            """{"months":[{"month":"2026-09-01","count":1,"cover":{"days":[],"souls_in_order":["b","a"]}}]}"""
+        assertEquals(listOf("b", "a"), decodeHomeWraps(kept) { _, cause -> throw cause }.single().cover!!.soulsByPresence)
+    }
+
+    /** The server's October with its cover changed. */
+    private fun october(
+        persons: Boolean = true,
+        change: MutableMap<String, JsonElement>.() -> Unit,
+    ): MonthWrap {
+        val month = WrapJson.parseToJsonElement(payload("month-full")).jsonObject.toMutableMap()
+        month["cover"] =
+            JsonObject(
+                month
+                    .getValue("cover")
+                    .jsonObject
+                    .toMutableMap()
+                    .apply(change),
+            )
+        if (!persons) month.remove("persons")
+        return WrapJson.decodeFromJsonElement(MonthWrapDto.serializer(), JsonObject(month)).toModel()
     }
 
     @Test
