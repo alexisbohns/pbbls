@@ -7,6 +7,7 @@ import app.pbbls.android.core.data.HomeShortcutsPreference
 import app.pbbls.android.core.data.LandedMoments
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.home.HomeWrapMonth
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.model.wrap.MonthWrapDto
@@ -14,22 +15,35 @@ import app.pbbls.android.core.model.wrap.WrapJson
 import app.pbbls.android.core.model.wrap.toModel
 import app.pbbls.android.features.home.HomeSection
 import app.pbbls.android.features.home.HomeViewModel
+import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeHomeService
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakePathWrapService
 import app.pbbls.android.testing.MainDispatcherRule
+import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.recordEffects
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.YearMonth
 
 /** The wrap sheet (#1383 D12; iOS `HomeWrapSheet`): the month's state, the unfold, the page, the week tap. */
@@ -46,7 +60,13 @@ class HomeWrapViewModelTest {
     private val tabIntents = TabIntents()
     private val settings = inMemorySettings()
 
-    private fun viewModel() = HomeWrapViewModel(home, wraps, tabIntents, DisplayPreferences(settings), HapticsPreference(settings))
+    private val reads = FakeMomentReadService()
+    private val cloth = FakeClothPictures()
+    private val emotions = EmotionRows("joy")
+    private val palettes = fakeEmotionPaletteService(emotions.engine)
+
+    private fun viewModel() =
+        HomeWrapViewModel(home, wraps, tabIntents, DisplayPreferences(settings), HapticsPreference(settings), reads, cloth, palettes)
 
     /** The server's own month, moved to October. */
     private fun octoberWrap(): MonthWrap =
@@ -79,7 +99,7 @@ class HomeWrapViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                HomeWrapUiState.Revealed(folded.copy(revealedAt = revealedAt), HomeSection.Ready(octoberWrap())),
+                HomeWrapUiState.Revealed(folded.copy(revealedAt = revealedAt), HomeSection.Ready(octoberWrap()), moments = emptyMap()),
                 viewModel.uiState.value,
             )
         }
@@ -180,6 +200,129 @@ class HomeWrapViewModelTest {
 
             assertEquals(listOf(HomeWrapEffect.Close), effects.values)
             effects.stop()
+        }
+
+    private fun revealed() {
+        home.months = listOf(folded.copy(revealedAt = revealedAt))
+        wraps.months[october] = octoberWrap()
+    }
+
+    private fun HomeWrapViewModel.shown() = uiState.value as HomeWrapUiState.Revealed
+
+    @Test
+    fun `the sheet asks for the programs and the month's moments as it opens, folded or not, a day more on each side`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.start(october)
+            assertEquals("before anything has come", 1, cloth.prepareCount)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value is HomeWrapUiState.Folded)
+            assertEquals(listOf(Instant.parse("2026-09-30T00:00:00Z") to Instant.parse("2026-11-03T00:00:00Z")), reads.ranges)
+        }
+
+    @Test
+    fun `the moments are kept by their id in lower case`() =
+        runTest {
+            revealed()
+            val moment = UiFixtures.pathMoment(id = "ABCD-1", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z"))
+            reads.path = listOf(moment)
+            val viewModel = viewModel()
+
+            viewModel.start(october)
+            advanceUntilIdle()
+
+            assertEquals(mapOf("abcd-1" to moment), viewModel.shown().moments)
+        }
+
+    @Test
+    fun `the page waits for the moments three seconds at most, and takes them when they come later`() =
+        runTest {
+            revealed()
+            val gate = CompletableDeferred<Unit>()
+            reads.rangeGate = gate
+            reads.path = listOf(UiFixtures.pathMoment(id = "late", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z")))
+            val viewModel = viewModel()
+
+            viewModel.start(october)
+            runCurrent()
+            assertEquals(HomeSection.Ready(octoberWrap()), viewModel.shown().deck)
+            assertNull(viewModel.shown().moments)
+            advanceTimeBy(2_999)
+            runCurrent()
+            assertNull(viewModel.shown().moments)
+            advanceTimeBy(2)
+            runCurrent()
+            assertEquals(emptyMap<String, PathMoment>(), viewModel.shown().moments)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(setOf("late"), viewModel.shown().moments?.keys)
+        }
+
+    @Test
+    fun `a failed read of the moments still shows the month`() =
+        runTest {
+            revealed()
+            reads.failRange = RuntimeException("offline")
+            val viewModel = viewModel()
+
+            viewModel.start(october)
+            runCurrent()
+
+            assertEquals(HomeSection.Ready(octoberWrap()), viewModel.shown().deck)
+            assertEquals(emptyMap<String, PathMoment>(), viewModel.shown().moments)
+        }
+
+    @Test
+    fun `Try again reads the moments that failed too`() =
+        runTest {
+            revealed()
+            home.failNextWraps = RuntimeException("offline")
+            reads.failRange = RuntimeException("offline")
+            reads.path = listOf(UiFixtures.pathMoment(id = "back", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z")))
+            val viewModel = viewModel()
+            viewModel.start(october)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value is HomeWrapUiState.Error)
+
+            reads.failRange = null
+            viewModel.retry()
+            advanceUntilIdle()
+
+            assertEquals(setOf("back"), viewModel.shown().moments?.keys)
+        }
+
+    @Test
+    fun `Unfold reads the moments that failed too, and only those`() =
+        runTest {
+            wraps.months[october] = octoberWrap()
+            reads.failRange = RuntimeException("offline")
+            reads.path = listOf(UiFixtures.pathMoment(id = "back", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z")))
+            val viewModel = viewModel()
+            viewModel.start(october)
+            advanceUntilIdle()
+
+            reads.failRange = null
+            viewModel.unfold()
+            advanceUntilIdle()
+            assertEquals(setOf("back"), viewModel.shown().moments?.keys)
+            assertEquals(2, reads.ranges.size)
+
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals("they are there", 2, reads.ranges.size)
+        }
+
+    @Test
+    fun `the sheet loads the emotions the launch did not`() =
+        runTest {
+            viewModel().start(october)
+            // The fake server answers on a thread of its own.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (!palettes.hasLoaded) delay(5) } }
+
+            assertTrue(palettes.hasLoaded)
         }
 
     @Test

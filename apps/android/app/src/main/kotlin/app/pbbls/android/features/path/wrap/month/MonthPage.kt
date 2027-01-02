@@ -41,6 +41,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroDrive
 import app.pbbls.android.features.path.wrap.intro.IntroHapticPlaying
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.rememberIntroAllowed
+import app.pbbls.android.features.path.wrap.month.cover.MonthCoverOnPage
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -156,7 +157,7 @@ fun MonthPage(
         }
     } else {
         LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = PAGE_BOTTOM)) {
-            item(key = "cover") { MonthCover(wrap, lookups) }
+            item(key = "cover") { MonthCoverOnPage(wrap, lookups) }
             items(wrap.sections, key = { it.name }) { section ->
                 MonthSectionContent(section, wrap, lookups, dayView, zone, aspect, onWeek, onOpen, onMore)
             }

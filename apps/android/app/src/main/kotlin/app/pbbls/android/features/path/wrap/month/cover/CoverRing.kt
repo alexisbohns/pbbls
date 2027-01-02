@@ -34,6 +34,11 @@ import app.pbbls.android.core.ui.cloth.ClothAwaited
 import app.pbbls.android.core.ui.cloth.ClothImage
 import app.pbbls.android.core.ui.stones.StonePictureImage
 import app.pbbls.android.features.path.wrap.WrapLookups
+import app.pbbls.android.features.path.wrap.intro.IntroKey
+import app.pbbls.android.features.path.wrap.intro.IntroLanding
+import app.pbbls.android.features.path.wrap.intro.IntroReveal
+import app.pbbls.android.features.path.wrap.intro.currentIntroReveal
+import app.pbbls.android.features.path.wrap.intro.introReveal
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
 import kotlinx.coroutines.launch
 import java.time.YearMonth
@@ -48,6 +53,8 @@ private const val AHEAD = 1000f
  * not drawn yet. [seats] are where the stones sit, as `CoverSeating` gives them; none until they are known. [side] is the
  * sand's square, in whole dp. `CoverRing` of the iPhone.
  *
+ * In the month's intro the title rises, the stones land day after day, and the sand comes round after them.
+ *
  * One heading for TalkBack, and nothing else.
  */
 @Composable
@@ -61,6 +68,9 @@ internal fun CoverRing(
     val cover = wrap.cover ?: return
     val spoken = rememberWrapCopy().coverSpoken(wrap)
     val stones = CoverStone.of(cover, seats, lookups, side.value.toDouble())
+    val reveal = currentIntroReveal()
+    val origin = CoverSweep.origin(CoverStone.turns(cover, seats))
+    val ink = PebblesTheme.spine.colors.ink
     DrawnInOrder(stones)
     Box(
         modifier.size(side).clearAndSetSemantics {
@@ -72,11 +82,15 @@ internal fun CoverRing(
         if (side <= 0.dp) return@Box
         // As the sand is raked, whatever the language reads.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            ClothImage(ClothSand(side.value.toDouble(), CoverStone.pebbles(cover)), awaited = ClothAwaited.NOTHING)
-            Stones(stones, side)
+            ClothImage(
+                ClothSand(side.value.toDouble(), CoverStone.pebbles(cover)),
+                awaited = ClothAwaited.NOTHING,
+                mask = sandSweep(reveal, origin, ink),
+            )
+            Stones(stones, side, reveal)
         }
         // Over it, not beside it: the title is laid out wider than a small ring.
-        Title(wrap.month, side)
+        Title(wrap.month, side, reveal)
     }
 }
 
@@ -98,12 +112,20 @@ private fun DrawnInOrder(stones: List<CoverStone>) {
 private fun Stones(
     stones: List<CoverStone>,
     side: Dp,
+    reveal: IntroReveal,
 ) {
     Layout(
         content = {
             for (stone in stones) {
                 key(stone.rank) {
-                    StonePictureImage(stone.inputs, stone.size, stone.polarity, stone.width.dp, hiddenUntilDrawn = true)
+                    StonePictureImage(
+                        stone.inputs,
+                        stone.size,
+                        stone.polarity,
+                        stone.width.dp,
+                        Modifier.introReveal(reveal, IntroKey.Stone(stone.rank), IntroLanding.POP, unclipped = true),
+                        hiddenUntilDrawn = true,
+                    )
                 }
             }
         },
@@ -127,6 +149,7 @@ private fun Stones(
 private fun Title(
     month: YearMonth,
     side: Dp,
+    reveal: IntroReveal,
 ) {
     val colors = PebblesTheme.spine.colors
     val type = PebblesTheme.spine.type
@@ -144,9 +167,27 @@ private fun Title(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(copy.monthKicker(month), style = type.sectionLabel, color = colors.ink2, textAlign = TextAlign.Center)
-            Text(copy.monthName(month), style = type.monthName, color = colors.ink, textAlign = TextAlign.Center)
-            Text(month.year.toString(), style = type.contentsTime, color = colors.ink2, textAlign = TextAlign.Center)
+            Text(
+                copy.monthKicker(month),
+                style = type.sectionLabel,
+                color = colors.ink2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.introReveal(reveal, IntroKey.Kicker),
+            )
+            Text(
+                copy.monthName(month),
+                style = type.monthName,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.introReveal(reveal, IntroKey.MonthName),
+            )
+            Text(
+                month.year.toString(),
+                style = type.contentsTime,
+                color = colors.ink2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.introReveal(reveal, IntroKey.Year),
+            )
         }
     }
 }

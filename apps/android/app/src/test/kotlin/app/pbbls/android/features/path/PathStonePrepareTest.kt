@@ -18,6 +18,7 @@ import app.pbbls.android.core.model.EmotionRef
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.Valence
 import app.pbbls.android.testing.EmotionRows
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
@@ -85,6 +86,7 @@ class PathStonePrepareTest {
             PathSeeds(),
             palettes,
             stones,
+            FakeClothPictures(),
         )
     }
 

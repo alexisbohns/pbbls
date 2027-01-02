@@ -7,6 +7,7 @@ import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.LocalEmotionPaletteService
 import app.pbbls.android.core.data.LocalReferenceDataService
 import app.pbbls.android.core.model.EmotionFamilies
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.ui.stones.familiesOf
 import app.pbbls.android.features.path.wrap.WrapLookups
@@ -27,12 +28,14 @@ private val homeIntros = IntroLedger()
  * the Path's [MonthPage], its intro once per launch ([homeIntros]), focused while the sheet is up. Milestones are
  * inert (Home holds no feed, so no moment to open), and [onWeek] gets a tapped week's Monday.
  *
+ * The cover's stones are drawn from [moments], by their id in lower case (iOS `HomeWrapSheet.withStones`).
  * The ids resolve from the ambient palettes and reference data, as [HomeMonthGrid]'s, plus the souls, so the
  * persons section names them (iOS `HomeLookups`).
  */
 @Composable
 fun HomeWrapPage(
     wrap: MonthWrap,
+    moments: Map<String, PathMoment>,
     dayView: DayView,
     onDayView: (DayView) -> Unit,
     hapticsOn: () -> Boolean,
@@ -42,12 +45,13 @@ fun HomeWrapPage(
     val palettes = LocalEmotionPaletteService.current
     val references = LocalReferenceDataService.current
     val lookups =
-        remember(palettes.byEmotionId, references.domains, references.souls) {
+        remember(palettes.byEmotionId, references.domains, references.souls, moments) {
             val families = EmotionFamilies.of(palettes.byEmotionId.values).associateBy { it.slug }
             val domains = references.domains.associateBy { it.id }
             val souls = references.souls.associateBy { it.id }
             WrapLookups(
                 moment = { null },
+                coverMoment = { moments[it.lowercase()] },
                 soul = souls::get,
                 family = families::get,
                 domain = domains::get,

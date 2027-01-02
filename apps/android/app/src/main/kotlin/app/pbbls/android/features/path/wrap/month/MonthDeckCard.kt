@@ -69,6 +69,9 @@ internal object MonthDeckLayout {
     val SEGMENT_THICKNESS = 3.dp
     val SEGMENT_GAP = 3.dp
 
+    /** What the end card's ring keeps clear on each side of the paper, past the margin's width. */
+    val END_INSET = 8.dp
+
     /** Between the end card's month and its replay. */
     val END_GAP = 20.dp
 }

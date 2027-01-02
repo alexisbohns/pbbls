@@ -1,8 +1,5 @@
 package app.pbbls.android.features.path.wrap.intro
 
-import app.pbbls.android.core.model.ValencePolarity
-import app.pbbls.android.core.model.wrap.CoverDay
-import app.pbbls.android.core.model.wrap.CoverPebble
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,20 +56,15 @@ class IntroHapticsTest {
     }
 
     @Test
-    fun `a 31-day garland keeps its name, every day and its leaf`() {
-        val beats = IntroScore.cover(emptyList(), 31, emptyList(), 0, emptyList())
+    fun `a cover of 31 stones keeps its name, every stone and its band`() {
+        val beats = IntroScore.cover((1..31).map { IntroCoverStone(it / 32.0, 2) }, band = true)
         assertEquals(33, IntroHaptics.events(beats).size)
     }
 
     @Test
-    fun `a 31-day garland with two pebbles every day still ticks every day, its name and its leaf`() {
-        val pebble = { i: Int -> CoverPebble("m", null, i, ValencePolarity.HIGHLIGHT) }
-        val days = (0 until 31).map { CoverDay(it, listOf(pebble(1), pebble(3))) }
-        val beats = IntroScore.cover(days, 31, emptyList(), 0, emptyList())
-        val ticked = IntroHaptics.events(beats).map { it.at }.toSet()
-        ((0 until 31).map { IntroKey.Slot(it) } + listOf(IntroKey.MonthName, IntroKey.Leaf)).forEach { key ->
-            assertTrue("$key lost its tick", beats.first { it.key == key }.at in ticked)
-        }
+    fun `a crowded month loses no tick to the floor, as two stones that land together share one`() {
+        val beats = IntroScore.cover((1..60).map { IntroCoverStone(it / 62.0, 1 + it % 3) }, band = true)
+        assertEquals(beats.count { it.tick != null }, IntroHaptics.events(beats).size)
     }
 
     @Test

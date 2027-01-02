@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 import java.time.OffsetDateTime
 
 class MomentReadServiceTest {
@@ -54,6 +55,21 @@ class MomentReadServiceTest {
             MomentReadService.COLUMNS.replace(" ", ""),
         )
     }
+
+    @Test
+    fun `the moments between two instants are path_moments filtered on the day they happened, in whole seconds`() =
+        runTest {
+            supabase.signIn()
+
+            reads().loadPathBetween(
+                Instant.parse("2026-09-30T00:00:00.123456Z"),
+                Instant.parse("2026-11-03T00:00:00Z"),
+            )
+
+            val url = supabase.requests.single().url
+            assertEquals("/rest/v1/rpc/path_moments", url.encodedPath)
+            assertEquals(listOf("gte.2026-09-30T00:00:00Z", "lt.2026-11-03T00:00:00Z"), url.parameters.getAll("happened_at"))
+        }
 
     // ---- The look-ups that decide whether a file goes or a save is sent again ----
 

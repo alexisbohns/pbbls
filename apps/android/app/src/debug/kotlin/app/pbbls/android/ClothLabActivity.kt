@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.cloth.ClothPictureStoring
 import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.ContrastLevel
@@ -62,11 +63,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 import javax.inject.Inject
+
+/** Where the app keeps its drawn pictures, under `cacheDir`. */
+private val KEPT_PICTURES = listOf("cloth-pictures", "stone-pictures")
 
 /**
  * The cloth lab (#2012): a debug-only launcher entry that shows what the cloth engine draws and times it on a real
@@ -74,7 +79,12 @@ import javax.inject.Inject
  *
  * `am start -S -n <app>/app.pbbls.android.ClothLabActivity --es run <name>`: `clear`, `pictures`, `timings`, `memory`,
  * `look --es page sand` to open a page, `cover --es state <name>` to open one state of the month's cover, or `covers` to
- * save a screenshot of every state of it in `cloth-lab/cover/`. It writes `<name>.json` and its pictures in the app's external files
+ * save a screenshot of every state of it in `cloth-lab/cover/`.
+ *
+ * `month` opens the real month page and its deck ([MonthLabState]: `--ei pebbles`, `--ez plain`, `--ei hold`,
+ * `--ei away`, `--ez night`, and `--ez fresh`, which first drops every kept picture). `theme`, sent without `-S`, changes
+ * the page's light. `prepared` times the first pictures asked for some seconds after `prepare()` (`--es first sand`), and
+ * `disk` a picture read back from the store. `--ez alone true` times `prepared` past the queue and the store. It writes `<name>.json` and its pictures in the app's external files
  * (`cloth-lab/`), and ends with one log line, tag `cloth-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `clear` forgets every kept program, the app's and the driver's, and ends its process: the next run builds from
@@ -90,7 +100,13 @@ class ClothLabActivity : ComponentActivity() {
     @Inject
     lateinit var stones: Lazy<StonePicturing>
 
+    /** The app's own store, for the run that times a picture read back from the disk. */
+    @Inject
+    lateinit var pictures: Lazy<ClothPictureStoring>
+
     private var cover by mutableStateOf(COVER_STATES.first())
+    private var month by mutableStateOf<MonthLabState?>(null)
+    private var night by mutableStateOf(false)
     private var shot by mutableStateOf<CompletableDeferred<ImageBitmap>?>(null)
 
     private var said by mutableStateOf("")
@@ -106,6 +122,8 @@ class ClothLabActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Before a store is made: what was drawn before is drawn again.
+        if (intent.getBooleanExtra("fresh", false)) KEPT_PICTURES.forEach { File(cacheDir, it).deleteRecursively() }
         val priority =
             if (intent.getBooleanExtra("urgent", false)) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND
         thread =
@@ -120,7 +138,10 @@ class ClothLabActivity : ComponentActivity() {
         lab = ClothLab(applicationContext, folder, thread) { said = it }
         setContent {
             PebblesTheme {
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) { Lab() }
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    val state = month
+                    if (state == null) Lab() else MonthLab(lab.set, state, night, cloth.get(), stones.get())
+                }
             }
         }
         if (savedInstanceState == null) start()
@@ -146,6 +167,17 @@ class ClothLabActivity : ComponentActivity() {
     private fun start() {
         when (val name = intent.getStringExtra("run")) {
             null -> Unit
+            "month" -> {
+                night = intent.getBooleanExtra("night", false)
+                month =
+                    MonthLabState(
+                        pebbles = intent.getIntExtra("pebbles", 24),
+                        plain = intent.getBooleanExtra("plain", false),
+                        hold = intent.getIntExtra("hold", 0).toLong(),
+                        away = intent.getIntExtra("away", 0).toLong(),
+                    )
+            }
+            "theme" -> night = !night
             "look" -> open(ClothLabPage.valueOf((intent.getStringExtra("page") ?: "bands").uppercase()))
             "cover" -> {
                 val asked = intent.getStringExtra("state")
@@ -166,6 +198,12 @@ class ClothLabActivity : ComponentActivity() {
         if (next != ClothLabPage.COVER) run("look")
     }
 
+    /** The app's own queue is the main thread's, which the lint holds apart from the other runs of [run]. */
+    private suspend fun prepared(): JSONObject {
+        val sandFirst = intent.getStringExtra("first") == "sand"
+        return if (intent.getBooleanExtra("alone", false)) lab.preparedAlone(sandFirst) else lab.prepared(cloth.get(), sandFirst)
+    }
+
     private fun run(name: String) {
         if (running) {
             Log.w(CLOTH_LAB_TAG, "$name failed: another run is not over")
@@ -182,7 +220,9 @@ class ClothLabActivity : ComponentActivity() {
                         "pictures" -> lab.pictures(::paper)
                         "timings" ->
                             lab.timings(intent.getIntExtra("times", 20), intent.getStringExtra("first") == "sand")
-                        "memory" -> lab.memory()
+                        "memory" -> lab.memory(intent.getIntExtra("times", 40))
+                        "prepared" -> prepared()
+                        "disk" -> lab.disk(pictures.get(), intent.getIntExtra("times", 20))
                         "covers" -> covers()
                         "look" -> {
                             shown = lab.look(checkNotNull(page))
@@ -191,7 +231,12 @@ class ClothLabActivity : ComponentActivity() {
                         else -> error("no run $name")
                     }
                 report = found.toString(1)
-                val suffix = listOf(found.optString("programs"), found.optString("first")).filter { name == "timings" }
+                val suffix =
+                    listOf(
+                        found.optString("programs"),
+                        found.optString("first"),
+                        "alone".takeIf { intent.getBooleanExtra("alone", false) }.orEmpty(),
+                    ).filter { it.isNotEmpty() && (name == "timings" || name == "prepared") }
                 File(lab.folder, (listOf(name) + suffix).joinToString("-") + ".json").writeText(report)
             }.onSuccess {
                 said = "$name done"
@@ -222,8 +267,10 @@ class ClothLabActivity : ComponentActivity() {
                 // Not `withTimeout`: its cancellation would end the run without a word.
                 val drawn = withTimeoutOrNull(90_000) { next.await() } ?: error("not drawn in time: ${state.name}")
                 val picture = drawn.asAndroidBitmap()
-                File(out, "${state.name}.png").outputStream().use {
-                    check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "no PNG for ${state.name}" }
+                withContext(thread) {
+                    File(out, "${state.name}.png").outputStream().use {
+                        check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "no PNG for ${state.name}" }
+                    }
                 }
                 lab.log("cover ${state.name}")
             }

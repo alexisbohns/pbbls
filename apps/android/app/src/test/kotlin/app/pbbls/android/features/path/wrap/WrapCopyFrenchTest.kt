@@ -50,7 +50,6 @@ class WrapCopyFrenchTest {
         assertEquals("cinq semaines", copy.weeksHeader(5))
         assertEquals("deux jalons", copy.milestonesHeader(2))
         assertEquals("les six personnes", copy.morePersons(6))
-        assertEquals("Imprimé en joie & paix, sur famille.", copy.colophon(listOf("joie", "paix"), listOf("famille")))
     }
 
     @Test

@@ -483,8 +483,8 @@ private val glyphCarve: GlyphCarveSlot = { onSaved, onCancel, modifier ->
 private val homeMonth: HomeMonthSlot = { wrap, onWeek, modifier -> HomeMonthGrid(wrap, onWeek, modifier) }
 
 /** Home's revealed wrap (#1383 D12): the Path's month page, intro once per launch. Same reason as [glyphPicker]. */
-private val homeWrapSlot: HomeWrapSlot = { wrap, dayView, onDayView, hapticsOn, onWeek, modifier ->
-    HomeWrapPage(wrap, dayView, onDayView, hapticsOn, onWeek, modifier)
+private val homeWrapSlot: HomeWrapSlot = { wrap, moments, dayView, onDayView, hapticsOn, onWeek, modifier ->
+    HomeWrapPage(wrap, moments, dayView, onDayView, hapticsOn, onWeek, modifier)
 }
 
 /** A folded month's line in Home's wrap sheet (#1383 D12): the Path's words. */

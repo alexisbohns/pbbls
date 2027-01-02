@@ -38,6 +38,13 @@ class MonthDeckTest {
     }
 
     @Test
+    fun `the cover has no stepper of its own, and the other cards still count it`() {
+        val cards = MonthDeck.cards(october, lookups)
+        assertEquals(MonthDeckStep(0, 9), MonthDeckStep.of(IntroSequence.Cover, cards))
+        assertEquals(MonthDeckStep(1, 9), MonthDeckStep.of(section(MonthSection.WEEKS), cards))
+    }
+
+    @Test
     fun `a month with nothing to deal deals no end card either`() {
         val empty = october.copy(sections = emptyList(), cover = null)
         assertTrue(MonthDeck.cards(empty, lookups).isEmpty())
@@ -77,7 +84,6 @@ class MonthDeckTest {
             assertEquals("$s", if (leads) IntroKey.Insights else IntroKey.Header, first.key)
             assertEquals("$s", IntroTick.arrive, first.tick)
         }
-        assertEquals(coverBeats(october, lookups), MonthDeck.beats(IntroSequence.Cover, october, lookups, leadsInsights = false))
         assertEquals(IntroScore.end(), MonthDeck.beats(IntroSequence.End, october, lookups, leadsInsights = false))
     }
 

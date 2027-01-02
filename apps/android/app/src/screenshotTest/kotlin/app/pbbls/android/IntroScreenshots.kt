@@ -1,6 +1,7 @@
 package app.pbbls.android
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
@@ -8,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.designsystem.PebblesTheme
@@ -20,36 +22,18 @@ import app.pbbls.android.features.path.wrap.intro.IntroStage
 import app.pbbls.android.features.path.wrap.intro.LocalIntroStage
 import app.pbbls.android.features.path.wrap.intro.gemRuns
 import app.pbbls.android.features.path.wrap.month.EmotionGem
-import app.pbbls.android.features.path.wrap.month.MonthCover
 import app.pbbls.android.features.path.wrap.month.MonthDeck
 import app.pbbls.android.features.path.wrap.month.MonthDeckCard
+import app.pbbls.android.features.path.wrap.month.MonthDeckLayout
 import app.pbbls.android.features.path.wrap.month.MonthDeckStep
 import app.pbbls.android.features.path.wrap.month.MonthSectionContent
 import app.pbbls.android.features.path.wrap.month.MonthSections
 import app.pbbls.android.features.path.wrap.month.PersonsSection
 import app.pbbls.android.features.path.wrap.month.ToneFigure
-import app.pbbls.android.features.path.wrap.month.coverBeats
+import app.pbbls.android.features.path.wrap.month.cover.MonthCoverCard
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
 import com.android.tools.screenshot.PreviewTest
 import app.pbbls.android.features.path.wrap.month.MonthDeckEnd as EndCard
-
-/** The month's intro, frozen mid-play (#1242; iOS `intro-garland-half`): the cover at 1150 ms, unscaled. */
-@PreviewTest
-@Preview(showBackground = true, widthDp = 390, heightDp = 640)
-@Composable
-fun IntroGarlandHalf() {
-    PebblesTheme {
-        val wrap = SpineFixtureWeek.monthWrap
-        val clock = IntroClock.frozen(wrap.month, IntroSequence.Cover, coverBeats(wrap, SpineFixtureWeek.lookups), elapsed = 1.15)
-        Surface(color = PebblesTheme.spine.colors.ground) {
-            Box(Modifier.width(390.dp)) {
-                CompositionLocalProvider(LocalIntroStage provides IntroStage(clock, IntroSequence.Cover)) {
-                    MonthCover(wrap, SpineFixtureWeek.lookups)
-                }
-            }
-        }
-    }
-}
 
 /**
  * The persons' entrance, frozen mid-play (#1242; iOS `intro-persons-ring`): the first row's glyph and name in,
@@ -139,19 +123,13 @@ private fun DeckPage(content: @Composable () -> Unit) {
 /** The fixture's cards, as the deck deals them: the stepper counts them. */
 private val deckCards get() = MonthDeck.cards(SpineFixtureWeek.monthWrap, SpineFixtureWeek.lookups)
 
-/** The deck's cover card: the margin with the month upright, the stepper on its first segment, the cover in the room. */
+/** The deck's cover card: the ring and the band on their own paper, as the deck insets it. Nothing draws cloth here. */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 390, heightDp = 760)
 @Composable
 fun MonthDeckCover() {
     DeckPage {
-        MonthDeckCard(
-            month = "October 2026",
-            step = MonthDeckStep.of(IntroSequence.Cover, deckCards),
-            head = null,
-        ) {
-            MonthCover(SpineFixtureWeek.monthWrap, SpineFixtureWeek.lookups)
-        }
+        MonthCoverCard(SpineFixtureWeek.monthWrap, SpineFixtureWeek.lookups, Modifier.padding(MonthDeckLayout.INSET))
     }
 }
 
@@ -190,7 +168,7 @@ fun MonthDeckSection() {
 
 /**
  * The deck's end card (D14): the margin with the stepper on its last segment, no title band, and the cover's
- * whole garland, settled, over "Replay the month", centred in the room.
+ * ring, settled and with no band, over "Replay the month", centred in the room.
  */
 @PreviewTest
 @Preview(showBackground = true, widthDp = 390, heightDp = 760)
@@ -202,7 +180,7 @@ fun MonthDeckEnd() {
             step = MonthDeckStep.of(IntroSequence.End, deckCards),
             head = null,
         ) {
-            EndCard(SpineFixtureWeek.monthWrap, SpineFixtureWeek.lookups, onReplay = {})
+            EndCard(SpineFixtureWeek.monthWrap, SpineFixtureWeek.lookups, DpSize(366.dp, 730.dp), onReplay = {})
         }
     }
 }

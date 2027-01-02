@@ -22,6 +22,7 @@ import app.pbbls.android.core.model.wrap.StripItem
 import app.pbbls.android.features.path.strip.PathPage
 import app.pbbls.android.features.path.wrap.WrapState
 import app.pbbls.android.features.path.wrap.shown
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
@@ -76,6 +77,7 @@ class PathViewModelTest {
         tabIntents: TabIntents = TabIntents(),
         pathChanges: PathChanges = PathChanges(),
         seeds: PathSeeds = PathSeeds(),
+        cloth: FakeClothPictures = FakeClothPictures(),
     ) = PathViewModel(
         path,
         stats,
@@ -93,6 +95,7 @@ class PathViewModelTest {
         seeds,
         fakeEmotionPaletteService(),
         FakeStonePictures(),
+        cloth,
     )
 
     /** Never reached from a ViewModel test: the ratio probe belongs to the cards. */
@@ -584,6 +587,21 @@ class PathViewModelTest {
 
             viewModel.onFocus(PathPage.Month(month))
             assertEquals(PathPage.Month(month), (viewModel.uiState.value as PathUiState.Content).focus)
+        }
+
+    @Test
+    fun `a month's page asks for the cloth's programs as it opens, before its wrap has come`() =
+        runTest {
+            val month = java.time.YearMonth.from(now.toLocalDate().minusMonths(1))
+            val wraps = FakePathWrapService(strip = Strip(listOf(StripItem.Month(month, 3))))
+            val cloth = FakeClothPictures()
+            val viewModel = viewModel(path = FakeMomentReadService(path = listOf(moment("a"))), wraps = wraps, cloth = cloth)
+            advanceUntilIdle()
+            assertEquals("a week's page asks for none", 0, cloth.prepareCount)
+
+            viewModel.onFocus(PathPage.Month(month))
+
+            assertEquals(1, cloth.prepareCount)
         }
 
     @Test

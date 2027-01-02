@@ -21,6 +21,7 @@ import app.pbbls.android.core.data.SnapAspectCache
 import app.pbbls.android.core.data.SoulsServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.delete
 import app.pbbls.android.core.data.logFailure
 import app.pbbls.android.core.data.stones.StonePicturing
@@ -204,6 +205,7 @@ class PathViewModel
         /** The emotions' families, which with the loaded pebbles say what the stones are made of. */
         private val palettes: EmotionPaletteService,
         private val stones: StonePicturing,
+        private val cloth: ClothPicturing,
     ) : ViewModel() {
         private val today = LocalDate.now()
 
@@ -540,6 +542,8 @@ class PathViewModel
         private fun loadWraps() {
             val index = pages.indexOf(focus ?: return)
             if (index < 0) return
+            // As a month's page opens, before its wrap has come: its cover then does not wait for the compiler.
+            if (focus is PathPage.Month) cloth.prepare()
             listOf(index, index + 1, index - 1)
                 .mapNotNull { pages.getOrNull(it) }
                 .forEach { page ->

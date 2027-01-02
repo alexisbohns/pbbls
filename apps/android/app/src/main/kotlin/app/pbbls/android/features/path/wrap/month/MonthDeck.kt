@@ -8,7 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -19,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.pbbls.android.core.data.DayView
@@ -36,6 +42,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroScore
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
 import app.pbbls.android.features.path.wrap.intro.end
 import app.pbbls.android.features.path.wrap.intro.onAnyTap
+import app.pbbls.android.features.path.wrap.month.cover.MonthCoverCard
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
 import java.time.LocalDate
 import java.time.ZoneId
@@ -84,7 +91,8 @@ internal object MonthDeck {
         }
 
     /**
-     * What a card plays. The cover its garland; the weeks their columns, one at a time; the milestones their
+     * What a card plays. The cover's beats are its card's own, known once its pictures are (`MonthCoverCard`): here
+     * it has none. The weeks their columns, one at a time; the milestones their
      * stones stamped, each with its words; the persons their rows in turn; the domains their gauges filling;
      * the gem its count, then its families; the tone its sweep and the hours their stones, under the insights
      * head when they lead it; the end card its arrival, then its replay rising.
@@ -96,7 +104,7 @@ internal object MonthDeck {
         leadsInsights: Boolean,
     ): List<IntroBeat> =
         when (card) {
-            IntroSequence.Cover -> coverBeats(wrap, lookups)
+            IntroSequence.Cover -> emptyList()
             is IntroSequence.Section ->
                 when (card.section) {
                     MonthSection.WEEKS -> WeeksSummary.introBeats(wrap)
@@ -117,7 +125,8 @@ internal object MonthDeck {
  * place, a little smaller, its foot peeking; the top leaves upward under the finger, lifted and turned a
  * little; up to two static edges below say how many remain. A card arrives once a throw settles on it:
  * the clock shows it, and the throw ticks. Only vertical, so the Path's pager still takes horizontal
- * swipes. A tap anywhere skips, and still does its job.
+ * swipes. A tap anywhere skips, and still does its job. The cover is a card of its own (`MonthCoverCard`),
+ * with no margin, month or stepper, which the other cards still count it in.
  *
  * The top card is read off the pager's settled page, never driven into it (iOS: never a `scrollPosition`
  * binding). The end card's [onReplay] plays the month again from the cover (D14): the page deals a new deck.
@@ -155,7 +164,15 @@ internal fun MonthDeckPager(
         }
     }
 
-    Box(modifier.onAnyTap(clock::skip)) {
+    BoxWithConstraints(modifier.onAnyTap(clock::skip)) {
+        // The cover's paper, by which the end card sizes the ring it shows again.
+        val inset = MonthDeckLayout.INSET
+        val layoutDirection = LocalLayoutDirection.current
+        val paper =
+            DpSize(
+                maxWidth - inset.calculateStartPadding(layoutDirection) - inset.calculateEndPadding(layoutDirection),
+                maxHeight - inset.calculateTopPadding() - inset.calculateBottomPadding(),
+            )
         MonthDeckEdges(MonthDeckMotion.edges(below = cards.size - 1 - pager.settledPage), Modifier.fillMaxSize())
         VerticalPager(
             state = pager,
@@ -166,40 +183,46 @@ internal fun MonthDeckPager(
         ) { index ->
             val card = cards[index]
             val leads = MonthDeck.leadsInsights(card, cards)
-            MonthDeckCard(
-                month = month,
-                step = MonthDeckStep.of(card, cards),
-                head = MonthDeck.head(card, wrap, lookups, copy, dayView, leads),
-                modifier =
-                    Modifier
-                        // An earlier card lies over a later one.
-                        .zIndex((cards.size - index).toFloat())
-                        // Only the top card speaks to Switch and Voice Access: the one beneath waits under it.
-                        // (TalkBack never sees the deck: touch exploration draws the plain page.)
-                        .then(if (index == pager.settledPage) Modifier else Modifier.clearAndSetSemantics {})
-                        .graphicsLayer {
-                            // The layer is the page: its height is the page's, its bottom the page's bottom.
-                            val d = pager.getOffsetDistanceInPages(index)
-                            val s = MonthDeckMotion.scale(d)
-                            scaleX = s
-                            scaleY = s
-                            rotationZ = MonthDeckMotion.turn(d)
-                            translationY = MonthDeckMotion.offset(d, size.height, MonthDeckMotion.PEEK.dp.toPx())
-                            transformOrigin = if (d > 0) TransformOrigin(0.5f, 1f) else TransformOrigin.Center
-                        }
-                        // The page takes the touch, as iOS's paper does: a tap anywhere on the top card's page (the
-                        // next card's peeking foot included) stops there, and never reaches the card held beneath it
-                        // (a week, a milestone). Inside the layer, so it follows the card as it moves; it consumes
-                        // nothing, so the deck's skip and the pager's throws still see every touch. Never a card
-                        // already thrown: still composed beyond the viewport, lifted and turned above the top card,
-                        // its page dips into the top of the deck, deepest at its left, and would take the touch there
-                        // unseen.
-                        .then(if (index >= pager.settledPage) Modifier.takesTouch() else Modifier),
-            ) { room ->
-                IntroHost(clock, card, { MonthDeck.beats(card, wrap, lookups, leads) }) {
-                    when (card) {
-                        IntroSequence.Cover -> MonthCover(wrap, lookups)
-                        is IntroSequence.Section ->
+            val place =
+                Modifier
+                    // An earlier card lies over a later one.
+                    .zIndex((cards.size - index).toFloat())
+                    // Only the top card speaks to Switch and Voice Access: the one beneath waits under it.
+                    // (TalkBack never sees the deck: touch exploration draws the plain page.)
+                    .then(if (index == pager.settledPage) Modifier else Modifier.clearAndSetSemantics {})
+                    .graphicsLayer {
+                        // The layer is the page: its height is the page's, its bottom the page's bottom.
+                        val d = pager.getOffsetDistanceInPages(index)
+                        val s = MonthDeckMotion.scale(d)
+                        scaleX = s
+                        scaleY = s
+                        rotationZ = MonthDeckMotion.turn(d)
+                        translationY = MonthDeckMotion.offset(d, size.height, MonthDeckMotion.PEEK.dp.toPx())
+                        transformOrigin = if (d > 0) TransformOrigin(0.5f, 1f) else TransformOrigin.Center
+                    }
+                    // The page takes the touch, as iOS's paper does: a tap anywhere on the top card's page (the
+                    // next card's peeking foot included) stops there, and never reaches the card held beneath it
+                    // (a week, a milestone). Inside the layer, so it follows the card as it moves; it consumes
+                    // nothing, so the deck's skip and the pager's throws still see every touch. Never a card
+                    // already thrown: still composed beyond the viewport, lifted and turned above the top card,
+                    // its page dips into the top of the deck, deepest at its left, and would take the touch there
+                    // unseen.
+                    .then(if (index >= pager.settledPage) Modifier.takesTouch() else Modifier)
+            val beats = { MonthDeck.beats(card, wrap, lookups, leads) }
+            if (card == IntroSequence.Cover) {
+                // A card of its own, on the same page as the others': its band hangs past its paper, and turns with it.
+                Box(place.fillMaxSize().padding(MonthDeckLayout.INSET)) {
+                    MonthCoverCard(wrap, lookups, clock = clock)
+                }
+            } else {
+                MonthDeckCard(
+                    month = month,
+                    step = MonthDeckStep.of(card, cards),
+                    head = MonthDeck.head(card, wrap, lookups, copy, dayView, leads),
+                    modifier = place,
+                ) { room ->
+                    IntroHost(clock, card, beats) {
+                        if (card is IntroSequence.Section) {
                             MonthSectionContent(
                                 card.section,
                                 wrap,
@@ -214,7 +237,9 @@ internal fun MonthDeckPager(
                                 onCard = true,
                                 room = room,
                             )
-                        IntroSequence.End -> MonthDeckEnd(wrap, lookups, onReplay)
+                        } else {
+                            MonthDeckEnd(wrap, lookups, paper, onReplay)
+                        }
                     }
                 }
             }

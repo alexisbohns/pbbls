@@ -1,8 +1,5 @@
 package app.pbbls.android.features.path.wrap.intro
 
-import app.pbbls.android.core.model.ValencePolarity
-import app.pbbls.android.core.model.wrap.CoverDay
-import app.pbbls.android.core.model.wrap.CoverPebble
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.features.path.wrap.intro.IntroPrimitiveKind.CLICK
 import app.pbbls.android.features.path.wrap.intro.IntroPrimitiveKind.LOW_TICK
@@ -22,7 +19,7 @@ class IntroCompositionTest {
         assertEquals(TICK, IntroComposition.kindOf(IntroTick.light))
         assertEquals(CLICK, IntroComposition.kindOf(IntroTick.firm))
         assertEquals(LOW_TICK, IntroComposition.kindOf(IntroTick.arrive))
-        val beats = listOf(IntroBeat(IntroKey.Leaf, 0.0, 0.0, IntroTick.knot), IntroBeat(IntroKey.Count, 0.1, 0.0, IntroTick.firm))
+        val beats = listOf(IntroBeat(IntroKey.Band, 0.0, 0.0, IntroTick.knot), IntroBeat(IntroKey.Count, 0.1, 0.0, IntroTick.firm))
         val prims = IntroComposition.of(beats, all, pixel, leadMs = 0)
         assertEquals(listOf(LOW_TICK, CLICK), prims.map { it.kind })
         assertEquals(listOf(IntroTick.knot.intensity, IntroTick.firm.intensity), prims.map { it.scale })
@@ -141,9 +138,8 @@ class IntroCompositionTest {
 
     @Test
     fun `a score with no swell is one segment, the whole composition`() {
-        val pebble = CoverPebble("m", null, 2, ValencePolarity.HIGHLIGHT)
-        val days = listOf(CoverDay(0, listOf(pebble)), CoverDay(4, listOf(pebble, pebble)))
-        val beats = IntroScore.cover(days, 31, listOf(0, 4, 30), 2, emptyList()).atTempo(IntroSequence.Cover)
+        val stones = listOf(IntroCoverStone(0.1, 2), IntroCoverStone(0.15, 2), IntroCoverStone(0.5, 2))
+        val beats = IntroScore.cover(stones, band = true).atTempo(IntroSequence.Cover)
         val segments = IntroComposition.segments(beats, all, pixel, leadMs = 50)
         assertEquals(1, segments.size)
         assertEquals(IntroComposition.of(beats, all, pixel, leadMs = 50), segments.single().primitives)

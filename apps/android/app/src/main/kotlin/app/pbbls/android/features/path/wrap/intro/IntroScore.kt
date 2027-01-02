@@ -1,7 +1,6 @@
 package app.pbbls.android.features.path.wrap.intro
 
-import app.pbbls.android.core.model.wrap.CoverDay
-import app.pbbls.android.core.model.wrap.CoverPebble
+import app.pbbls.android.features.path.wrap.month.cover.CoverSweep
 
 /**
  * The beats of each sequence of a month's intro (#1242; iOS `IntroScore`, value for value). Pure, over
@@ -11,16 +10,21 @@ import app.pbbls.android.core.model.wrap.CoverPebble
 object IntroScore {
     const val NAME_AT = 0.12
     const val YEAR_AT = 0.24
-    const val GARLAND_AT = 0.4
-    const val GARLAND_SPAN = 1.5
-    const val STACK_GAP = 0.035
-    const val LEAF_AFTER = 0.12
-    const val SOULS_AFTER = 0.2
-    const val SOUL_GAP = 0.06
 
-    /** From the cover's first stone to one a whole turn after it. */
+    /** The first stone. */
+    const val LANDING_AT = 0.4
+
+    /** From the first stone to one a whole turn after it. */
     const val LANDING_SPAN = 1.4
-    const val LINE_GAP = 0.14
+
+    /** The sand sets out with the first stone. It comes up slower than a stone does, so that it follows them all. */
+    const val SAND_AT = LANDING_AT
+
+    /** The sand's whole turn: the stones' own, then what the last of it takes to come up. */
+    val SAND_SPAN: Double get() = CoverSweep.landing(1.0) + CoverSweep.RISE
+
+    /** From the sand's end, which is slow and faint, to the band. */
+    const val BAND_AFTER = 0.1
 
     // The sections (D8, iOS IntroScore+Sections).
     const val LEAD_AT = 0.16
@@ -62,70 +66,62 @@ object IntroScore {
     fun duration(beats: List<IntroBeat>): Double = beats.maxOfOrNull { it.at + it.duration } ?: 0.0
 
     /**
-     * The cover: the month's name; the garland's days from the 1st (an empty day's socket, or its seals,
-     * a stacked one a step after the first) with their numerals, under the course drawing round; the
-     * leaf; then the souls' glyphs and the [lines] shown (⊆ summary, names, colophon).
+     * The cover: the month's name; the stones landing round the ring, whatever the order given; the sand coming round
+     * after them; then the band, whole. An empty day has no beat: nothing shows on it.
      */
     fun cover(
-        days: List<CoverDay>,
-        daysInMonth: Int,
-        numbered: List<Int>,
-        souls: Int,
-        lines: List<IntroKey>,
-    ): List<IntroBeat> {
-        val beats =
-            mutableListOf(
-                IntroBeat(IntroKey.Kicker, 0.0, IntroMotion.RISE),
-                IntroBeat(IntroKey.MonthName, NAME_AT, IntroMotion.RISE, IntroTick.light),
-                IntroBeat(IntroKey.Year, YEAR_AT, IntroMotion.RISE),
-                IntroBeat(IntroKey.Course, GARLAND_AT, GARLAND_SPAN),
-            )
-        val seals = days.distinctBy { it.day }.associate { it.day to it.pebbles }
-        val numerals = numbered.toSet()
-        val slots = IntroCurve.times(daysInMonth, GARLAND_SPAN).map { GARLAND_AT + it }
-        val leafAt = GARLAND_AT + GARLAND_SPAN + LEAF_AFTER
-        slots.forEachIndexed { day, at ->
-            val pebbles = seals[day].orEmpty()
-            val next = slots.getOrElse(day + 1) { leafAt }
-            val stacked = stackedSeals(pebbles, day, at, next)
-            // A day whose stacked seals can't all tick taps once, at its strongest seal.
-            val silenced = stacked.any { it.tick == null }
-            val firmness = if (silenced) pebbles.maxOfOrNull { it.intensity } else pebbles.firstOrNull()?.intensity
-            beats += IntroBeat(IntroKey.Slot(day), at, IntroMotion.POP, firmness?.let(IntroTick::seal) ?: IntroTick.faint)
-            beats += stacked
-            if (day in numerals) beats += IntroBeat(IntroKey.Numeral(day), at, IntroMotion.RISE)
+        stones: List<IntroCoverStone>,
+        band: Boolean,
+    ): List<IntroBeat> =
+        buildList {
+            add(IntroBeat(IntroKey.Kicker, 0.0, IntroMotion.RISE))
+            add(IntroBeat(IntroKey.MonthName, NAME_AT, IntroMotion.RISE, IntroTick.light))
+            add(IntroBeat(IntroKey.Year, YEAR_AT, IntroMotion.RISE))
+            add(IntroBeat(IntroKey.Sand, SAND_AT, SAND_SPAN))
+            addAll(landing(stones))
+            if (band) add(IntroBeat(IntroKey.Band, SAND_AT + SAND_SPAN + BAND_AFTER, IntroMotion.RISE, IntroTick.knot))
         }
-        var at = leafAt
-        beats += IntroBeat(IntroKey.Leaf, at, IntroMotion.POP, IntroTick.knot)
-        at += SOULS_AFTER
-        repeat(souls) { soul ->
-            beats += IntroBeat(IntroKey.Soul(soul), at, IntroMotion.POP, IntroTick.light)
-            at += SOUL_GAP
-        }
-        lines.forEach { line ->
-            beats += IntroBeat(line, at, IntroMotion.RISE, IntroTick.light)
-            at += LINE_GAP
+
+    /**
+     * The stones in the order they land, each named by its rank as given. Where two land closer than the haptics can
+     * tell apart, one tick says both, as firm as the firmer. A stone the phone cannot show yet has its beat, so that
+     * it never comes before its turn, and no tick.
+     */
+    private fun landing(stones: List<IntroCoverStone>): List<IntroBeat> {
+        val origin = CoverSweep.origin(stones.map { it.turn })
+        val timed =
+            stones
+                .mapIndexed { rank, stone -> Triple(rank, stone, LANDING_AT + CoverSweep.landing(stone.turn - origin)) }
+                .sortedWith(compareBy({ it.third }, { it.first }))
+        val beats = mutableListOf<IntroBeat>()
+        // The last beat that ticks, and how firm.
+        var ticked: Pair<Int, Int>? = null
+        for ((rank, stone, at) in timed) {
+            var tick: IntroTick? = null
+            if (stone.isSeen) {
+                val last = ticked
+                if (last != null && at - beats[last.first].at < IntroHaptics.FLOOR) {
+                    if (stone.intensity > last.second) {
+                        beats[last.first] = beats[last.first].copy(tick = IntroTick.seal(stone.intensity))
+                        ticked = last.first to stone.intensity
+                    }
+                } else {
+                    tick = IntroTick.seal(stone.intensity)
+                    ticked = beats.size to stone.intensity
+                }
+            }
+            beats += IntroBeat(IntroKey.Stone(rank), at, IntroMotion.POP, tick)
         }
         return beats
     }
-
-    /**
-     * A day's stacked seals, a step apart after its slot. Each ticks only clear of the tick before it and
-     * of the next tick in the score (the next day's slot, or the leaf after the last day), by the floor:
-     * otherwise the floor would drop it or that slot.
-     */
-    private fun stackedSeals(
-        pebbles: List<CoverPebble>,
-        day: Int,
-        slot: Double,
-        next: Double,
-    ): List<IntroBeat> {
-        var lastTick = slot
-        return pebbles.withIndex().drop(1).map { (index, pebble) ->
-            val at = slot + STACK_GAP * index
-            val fits = at - lastTick >= IntroHaptics.FLOOR && next - at >= IntroHaptics.FLOOR
-            if (fits) lastTick = at
-            IntroBeat(IntroKey.Seal(day, index), at, IntroMotion.POP, if (fits) IntroTick.seal(pebble.intensity) else null)
-        }
-    }
 }
+
+/**
+ * A stone as the cover's score needs it: its share of the turn from the foot, its intensity 1…3, and whether the phone
+ * can show it.
+ */
+data class IntroCoverStone(
+    val turn: Double,
+    val intensity: Int,
+    val isSeen: Boolean = true,
+)

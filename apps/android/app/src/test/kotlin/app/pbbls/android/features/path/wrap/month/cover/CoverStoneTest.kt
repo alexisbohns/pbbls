@@ -157,6 +157,16 @@ class CoverStoneTest {
     }
 
     @Test
+    fun `every pebble of the month is a stone of the score, by its turn, its size and whether it can be shown`() {
+        val beats = CoverStone.beats(month, seats, lookups(moment = { if (it == IDS[1]) moment(it) else null }))
+        assertEquals(CoverStone.turns(month, seats), beats.map { it.turn })
+        assertEquals(listOf(1, 2, 3), beats.map { it.intensity })
+        assertEquals(listOf(false, true, false), beats.map { it.isSeen })
+        assertTrue(CoverStone.beats(month, seats, lookups(families = null)).none { it.isSeen })
+        assertTrue(CoverStone.beats(month, seats.drop(1), lookups()).isEmpty())
+    }
+
+    @Test
     fun `the lowest stones are drawn last`() {
         assertEquals(listOf(50.0, 180.0, 300.0), stones().map { it.y })
     }

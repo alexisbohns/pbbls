@@ -11,6 +11,7 @@ import app.pbbls.android.core.data.SnapURLCache
 import app.pbbls.android.core.data.SnapUrls
 import app.pbbls.android.core.data.TabIntents
 import app.pbbls.android.core.model.PathMoment
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
@@ -81,6 +82,7 @@ class PathChangesTest {
             PathSeeds(),
             fakeEmotionPaletteService(),
             FakeStonePictures(),
+            FakeClothPictures(),
         )
     }
 

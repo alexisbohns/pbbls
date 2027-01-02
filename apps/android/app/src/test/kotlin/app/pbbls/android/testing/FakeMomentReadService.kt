@@ -4,6 +4,7 @@ import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.model.MomentDetail
 import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.PebbleGlyph
+import java.time.Instant
 import java.time.OffsetDateTime
 
 class FakeMomentReadService(
@@ -36,6 +37,25 @@ class FakeMomentReadService(
         pathGate?.await()
         failPath?.let { throw it }
         armed.fire()
+        return path
+    }
+
+    /** The ranges `loadPathBetween` was asked for, in order. */
+    val ranges = mutableListOf<Pair<Instant, Instant>>()
+
+    /** Fails every `loadPathBetween` while set. */
+    var failRange: Exception? = null
+
+    /** Parks `loadPathBetween` until completed. */
+    var rangeGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    override suspend fun loadPathBetween(
+        start: Instant,
+        end: Instant,
+    ): List<PathMoment> {
+        ranges += start to end
+        rangeGate?.await()
+        failRange?.let { throw it }
         return path
     }
 

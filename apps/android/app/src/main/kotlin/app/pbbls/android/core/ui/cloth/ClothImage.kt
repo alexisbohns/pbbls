@@ -1,5 +1,11 @@
 package app.pbbls.android.core.ui.cloth
 
+import android.graphics.BitmapShader
+import android.graphics.ComposeShader
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
@@ -10,7 +16,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,6 +38,26 @@ enum class ClothAwaited { FLAT, NOTHING }
 
 private const val FADE_MS = 350
 
+/** What shows of a picture drawn [size] pixels large: a shader whose opacity alone counts, or null for all of it. */
+fun interface ClothMask {
+    fun over(size: IntSize): Shader?
+}
+
+/**
+ * The picture under [over], both in the paint: HWUI ignored a layer drawn `DstIn` on the Pixel 8, so no layer is
+ * used.
+ */
+private fun DrawScope.drawMasked(
+    image: ImageBitmap,
+    size: IntSize,
+    over: Shader,
+) {
+    val picture = BitmapShader(image.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    picture.setLocalMatrix(Matrix().apply { setScale(size.width / image.width.toFloat(), size.height / image.height.toFloat()) })
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = ComposeShader(picture, over, PorterDuff.Mode.DST_IN) }
+    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width.toFloat(), size.height.toFloat(), paint)
+}
+
 /** The last picture shown, and what it is of. Not a state: it is read when something else has changed. */
 private class Held {
     var job: ClothJob? = null
@@ -42,12 +71,16 @@ private class Held {
  * the other is drawn.
  *
  * Laid left to right whatever the language, and silent for TalkBack: whoever lays it out says the names.
+ *
+ * [mask] is asked at each drawing of the picture for what shows of it; null, all of it does, with no shader and no
+ * layer. It is read in the draw phase.
  */
 @Composable
 fun ClothImage(
     piece: ClothPiece,
     modifier: Modifier = Modifier,
     awaited: ClothAwaited = ClothAwaited.FLAT,
+    mask: ClothMask? = null,
 ) {
     val pictures = LocalClothPictures.current
     val density = LocalDensity.current.density
@@ -86,7 +119,9 @@ fun ClothImage(
                 shown != null ->
                     Canvas(layer) {
                         val grown = density / job.density
-                        drawImage(shown, dstSize = IntSize((shown.width * grown).roundToInt(), (shown.height * grown).roundToInt()))
+                        val into = IntSize((shown.width * grown).roundToInt(), (shown.height * grown).roundToInt())
+                        val over = mask?.over(into)
+                        if (over == null) drawImage(shown, dstSize = into) else drawMasked(shown, into, over)
                     }
                 !isHidden -> ClothFlat(piece, night, layer)
             }

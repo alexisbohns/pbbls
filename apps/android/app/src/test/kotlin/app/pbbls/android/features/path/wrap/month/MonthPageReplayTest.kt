@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +32,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.cloth.ClothPicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.core.model.wrap.MonthWrap
@@ -41,6 +43,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
 import app.pbbls.android.features.path.wrap.intro.IntroTick
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -112,7 +115,7 @@ class MonthPageReplayTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     copy = rememberWrapCopy()
                     Box(Modifier.size(390.dp, 800.dp).testTag(PAGE)) {
                         MonthPage(
@@ -237,8 +240,8 @@ class MonthPageReplayTest {
         settle()
         compose.onAllNodesWithText(replay).assertCountEquals(0)
         compose.onAllNodesWithText(replay, useUnmergedTree = true).assertCountEquals(0)
-        // The new deck alone, on its cover: its month's name is the one heading on the page.
-        compose.onAllNodesWithText(copy!!.monthName(wrap.month)).assertCountEquals(1)
+        // The new deck alone, on its cover: its ring is the one that speaks on the page.
+        compose.onAllNodesWithContentDescription(copy!!.coverSpoken(wrap)).assertCountEquals(1)
     }
 
     @Test
@@ -275,7 +278,7 @@ class MonthPageReplayTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     copy = rememberWrapCopy()
                     val state = rememberPagerState { 2 }
                     pager = state

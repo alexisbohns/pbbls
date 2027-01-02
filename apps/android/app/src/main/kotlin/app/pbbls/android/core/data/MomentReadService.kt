@@ -25,13 +25,21 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Every moment read (#1048). Extracted because the Path, detail, edit and list ViewModels have tests. */
 interface MomentReadServicing {
     suspend fun loadPath(): List<PathMoment>
+
+    /** The moments that happened from [start] to [end], [end] left out: a month's, for the stones of its cover. */
+    suspend fun loadPathBetween(
+        start: Instant,
+        end: Instant,
+    ): List<PathMoment>
 
     suspend fun loadMoment(momentId: String): MomentDetail
 
@@ -65,17 +73,32 @@ class MomentReadService
     constructor(
         private val supabase: SupabaseService,
     ) : MomentReadServicing {
-        override suspend fun loadPath(): List<PathMoment> {
-            val moments =
-                supabase.client.postgrest
-                    .rpc("path_moments")
-                    .decodeList<PathMoment>()
+        override suspend fun loadPath(): List<PathMoment> =
+            supabase.client.postgrest
+                .rpc("path_moments")
+                .decodeList<PathMoment>()
+                .also(::logDrift)
+
+        override suspend fun loadPathBetween(
+            start: Instant,
+            end: Instant,
+        ): List<PathMoment> =
+            supabase.client.postgrest
+                .rpc("path_moments") {
+                    filter {
+                        // Whole seconds, as every timestamp that crosses to the server.
+                        gte("happened_at", start.truncatedTo(ChronoUnit.SECONDS).toString())
+                        lt("happened_at", end.truncatedTo(ChronoUnit.SECONDS).toString())
+                    }
+                }.decodeList<PathMoment>()
+                .also(::logDrift)
+
+        private fun logDrift(moments: List<PathMoment>) {
             // Valence.fromOrDefault is pure and log-free; decode drift is surfaced here, once per load.
             moments
                 .mapNotNull { it.pebble }
                 .filter { p -> Valence.entries.none { it.positiveness == p.positiveness && it.intensity == p.intensity } }
                 .forEach { Log.e(TAG, "unexpected valence (${it.positiveness}, ${it.intensity}) on pebble ${it.id}") }
-            return moments
         }
 
         /** [NoSuchElementException] when the moment is not there, which a read without the user's token may never say. */

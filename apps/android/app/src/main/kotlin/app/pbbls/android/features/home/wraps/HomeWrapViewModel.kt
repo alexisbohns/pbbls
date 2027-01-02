@@ -9,17 +9,22 @@ import app.pbbls.android.core.common.UiEffects
 import app.pbbls.android.core.common.runCatchingCancellable
 import app.pbbls.android.core.data.DayView
 import app.pbbls.android.core.data.DisplayPreferences
+import app.pbbls.android.core.data.EmotionPaletteService
 import app.pbbls.android.core.data.HapticsPreference
 import app.pbbls.android.core.data.HomeServicing
+import app.pbbls.android.core.data.MomentReadServicing
 import app.pbbls.android.core.data.PathWrapServicing
 import app.pbbls.android.core.data.TabIntent
 import app.pbbls.android.core.data.TabIntents
+import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.logFailure
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.home.HomeWrapMonth
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.features.home.HomeSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,9 +34,17 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 private const val TAG = "home-wrap"
+
+/** Longer than this, the month is shown and its stones join it. */
+private const val LONGEST_WAIT_MS = 3_000L
+
+/** From the month's first instant, in UTC, to a day past its longest end. */
+private const val DAYS_AFTER = 33L
 
 /** What the wrap sheet shows (#1383 D12; iOS `HomeWrapSheet`'s states). */
 sealed interface HomeWrapUiState {
@@ -49,10 +62,14 @@ sealed interface HomeWrapUiState {
         val unfold: Unfold = Unfold.IDLE,
     ) : HomeWrapUiState
 
-    /** Revealed: the month's page, read cache first ([deck]). */
+    /**
+     * Revealed: the month's page, read cache first ([deck]). [moments] are those the cover's stones are drawn from,
+     * by their id in lower case; null until they came, failed or took too long, and the page waits for that.
+     */
     data class Revealed(
         val month: HomeWrapMonth,
         val deck: HomeSection<MonthWrap> = HomeSection.Loading,
+        val moments: Map<String, PathMoment>? = null,
     ) : HomeWrapUiState
 }
 
@@ -83,6 +100,9 @@ class HomeWrapViewModel
         private val tabIntents: TabIntents,
         private val display: DisplayPreferences,
         private val haptics: HapticsPreference,
+        private val reads: MomentReadServicing,
+        private val cloth: ClothPicturing,
+        private val palettes: EmotionPaletteService,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow<HomeWrapUiState>(HomeWrapUiState.Loading)
         val uiState: StateFlow<HomeWrapUiState> = _uiState.asStateFlow()
@@ -96,6 +116,14 @@ class HomeWrapViewModel
         private var month: YearMonth? = null
         private var loadJob: Job? = null
         private var deckJob: Job? = null
+        private var momentsJob: Job? = null
+        private var waitJob: Job? = null
+
+        /** What [HomeWrapUiState.Revealed.moments] says, known before the month is revealed. */
+        private var moments: Map<String, PathMoment>? = null
+
+        /** Their last read failed: whatever the reader tries again reads them too. */
+        private var momentsFailed = false
 
         /** The day-dot view, the Path's (#1207 D9): Compose state, so a switch made in the page redraws it. */
         val dayView: DayView get() = display.dayView
@@ -109,12 +137,18 @@ class HomeWrapViewModel
         fun start(month: YearMonth) {
             if (this.month == month) return
             this.month = month
+            // Before the month's data has come, so that its first cover does not wait for the compiler.
+            cloth.prepare()
+            // From the start, folded or not: unfolding then has nothing to wait for.
+            loadMoments(month)
+            loadEmotions()
             load(month)
         }
 
         /** Try again: the months, or the revealed month's page, whichever failed. */
         fun retry() {
             val month = month ?: return
+            loadWhatTheStonesMiss(month)
             when (val state = _uiState.value) {
                 is HomeWrapUiState.Error -> load(month)
                 is HomeWrapUiState.Revealed -> if (state.deck is HomeSection.Failed) loadDeck(month)
@@ -130,6 +164,7 @@ class HomeWrapViewModel
             val folded = _uiState.value as? HomeWrapUiState.Folded ?: return
             if (folded.unfold == Unfold.RUNNING) return
             _uiState.value = folded.copy(unfold = Unfold.RUNNING)
+            loadWhatTheStonesMiss(folded.month.month)
             viewModelScope.launch {
                 runCatchingCancellable { home.reveal(folded.month.month, zone) }.fold(
                     onSuccess = { at -> show(folded.month.copy(revealedAt = at)) },
@@ -173,9 +208,61 @@ class HomeWrapViewModel
             if (month.isFolded) {
                 _uiState.value = HomeWrapUiState.Folded(month)
             } else {
-                _uiState.value = HomeWrapUiState.Revealed(month)
+                _uiState.value = HomeWrapUiState.Revealed(month, moments = moments)
                 loadDeck(month.month)
             }
+        }
+
+        /** No stone is drawn without its moment, nor before the emotions are known. */
+        private fun loadWhatTheStonesMiss(month: YearMonth) {
+            if (momentsFailed) loadMoments(month)
+            loadEmotions()
+        }
+
+        /** The launch's own load may have failed, and Home asks for none. */
+        private fun loadEmotions() {
+            viewModelScope.launch { palettes.loadIfMissing() }
+        }
+
+        /** The month's moments, a day more on each side: the month is the reader's, the instants are not. */
+        private fun loadMoments(month: YearMonth) {
+            momentsJob?.cancel()
+            waitJob?.cancel()
+            waitJob = null
+            moments = null
+            momentsFailed = false
+            // A page already there waits for them as at its opening.
+            _uiState.update { state -> if (state is HomeWrapUiState.Revealed) state.copy(moments = null) else state }
+            momentsJob =
+                viewModelScope.launch {
+                    val start = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant()
+                    runCatchingCancellable {
+                        reads.loadPathBetween(start.minus(1, ChronoUnit.DAYS), start.plus(DAYS_AFTER, ChronoUnit.DAYS))
+                    }.fold(
+                        onSuccess = { found -> setMoments(found.associateBy { it.id.lowercase() }) },
+                        onFailure = { error ->
+                            logFailure(TAG, "the moments of $month failed", error)
+                            momentsFailed = true
+                            if (moments == null) setMoments(emptyMap())
+                        },
+                    )
+                }
+        }
+
+        private fun setMoments(found: Map<String, PathMoment>) {
+            moments = found
+            waitJob?.cancel()
+            _uiState.update { state -> if (state is HomeWrapUiState.Revealed) state.copy(moments = found) else state }
+        }
+
+        /** Once the month is there: longer than [LONGEST_WAIT_MS] and it is shown, its stones joining it. */
+        private fun awaitMoments() {
+            if (moments != null || waitJob != null) return
+            waitJob =
+                viewModelScope.launch {
+                    delay(LONGEST_WAIT_MS)
+                    if (moments == null) setMoments(emptyMap())
+                }
         }
 
         /** The month's page: the device's copy paints first, then the network's; a failure with nothing shown says so. */
@@ -199,5 +286,6 @@ class HomeWrapViewModel
 
         private fun setDeck(deck: HomeSection<MonthWrap>) {
             _uiState.update { state -> if (state is HomeWrapUiState.Revealed) state.copy(deck = deck) else state }
+            if (deck is HomeSection.Ready) awaitMoments()
         }
     }

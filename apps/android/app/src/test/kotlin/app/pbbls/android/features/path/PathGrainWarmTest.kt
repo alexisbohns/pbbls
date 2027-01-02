@@ -18,6 +18,7 @@ import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.features.path.objects.forms.ObjectGrainTiles
 import app.pbbls.android.features.path.objects.logic.ObjectGrain
 import app.pbbls.android.features.path.strip.PathPage
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakeMomentWriteService
 import app.pbbls.android.testing.FakePathStatsService
@@ -84,6 +85,7 @@ class PathGrainWarmTest {
         PathSeeds(),
         fakeEmotionPaletteService(),
         FakeStonePictures(),
+        FakeClothPictures(),
     )
 
     private fun snapAspect(): SnapAspectCache {

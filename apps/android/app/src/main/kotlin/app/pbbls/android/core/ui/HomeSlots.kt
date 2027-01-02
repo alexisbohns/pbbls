@@ -3,6 +3,7 @@ package app.pbbls.android.core.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.model.PathMoment
 import app.pbbls.android.core.model.wrap.MonthWrap
 import java.time.LocalDate
 
@@ -18,7 +19,8 @@ typealias HomeMonthSlot = @Composable (wrap: MonthWrap, onWeek: (LocalDate) -> U
 
 /**
  * A revealed month wrap in Home's wrap sheet, as a slot (#1383, spec D12): the Path's `MonthPage`,
- * filled by the entry provider for the same reason as [HomeMonthSlot]. The sheet hands it what the
+ * filled by the entry provider for the same reason as [HomeMonthSlot]. [moments] are those of the
+ * cover's stones, by their id in lower case: Home holds no feed. The sheet hands it what the
  * Path's page reads from the Path's ViewModel: the day-dot [dayView] and its switch [onDayView]
  * (shared with the Path through `DisplayPreferences`), and Pebbles' haptics switch [hapticsOn], read
  * at each vibration of the intro. [onWeek] receives the Monday of the week tapped, which closes the
@@ -26,6 +28,7 @@ typealias HomeMonthSlot = @Composable (wrap: MonthWrap, onWeek: (LocalDate) -> U
  */
 typealias HomeWrapSlot = @Composable (
     wrap: MonthWrap,
+    moments: Map<String, PathMoment>,
     dayView: DayView,
     onDayView: (DayView) -> Unit,
     hapticsOn: () -> Boolean,

@@ -69,10 +69,6 @@ class WrapCopyTest {
         val october = java.time.YearMonth.of(2026, 10)
         assertEquals("part the tenth", copy.monthKicker(october))
         assertEquals("October", copy.monthName(october))
-        assertEquals(
-            "Printed in joy, peace & pride, with anger, sadness & fear, on family, identity & friends.",
-            copy.colophon(listOf("joy", "peace", "pride", "anger", "sadness", "fear"), listOf("family", "identity", "friends")),
-        )
         assertEquals("five weeks", copy.weeksHeader(5))
         assertEquals("October by week", copy.weeksHint(october))
         assertEquals("one milestone", copy.milestonesHeader(1))

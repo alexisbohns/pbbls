@@ -151,8 +151,10 @@ fun PathScreen(
                         remember(palettes.byEmotionId) { EmotionFamilies.of(palettes.byEmotionId.values).associateBy { it.slug } }
                     val domains = remember(references.domains) { references.domains.associateBy { it.id } }
                     val moments = remember(content.entries) { content.entries.flatMap { it.moments }.associateBy { it.id } }
+                    // The cover's stones name their moments in whatever case the wrap carries.
+                    val stoneMoments = remember(moments) { moments.mapKeys { it.key.lowercase() } }
                     val lookups =
-                        remember(moments, content.soulsById, families, domains, palettes) {
+                        remember(moments, stoneMoments, content.soulsById, families, domains, palettes) {
                             WrapLookups(
                                 moments::get,
                                 content.soulsById::get,
@@ -161,6 +163,7 @@ fun PathScreen(
                                 paletteFor,
                                 palettes::familiesOf,
                                 palettes.byEmotionId::get,
+                                coverMoment = { stoneMoments[it.lowercase()] },
                             )
                         }
                     PathContent(

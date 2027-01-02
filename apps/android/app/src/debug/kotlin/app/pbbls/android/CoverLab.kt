@@ -120,7 +120,7 @@ private val PEOPLE =
 private val FAMILIES = listOf("joy", "peace", "pride", "anger", "sadness", "fear", "shame")
 
 /** A made-up October: nothing here is anybody's. */
-private class CoverMonth(
+internal class CoverMonth(
     private val set: ClothLabSet,
     state: CoverState,
 ) {
