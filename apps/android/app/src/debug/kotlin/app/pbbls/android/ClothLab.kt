@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Debug
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.cloth.ClothPiece
 import app.pbbls.android.core.data.cloth.ClothJob
 import app.pbbls.android.core.data.cloth.ClothPainting
@@ -147,7 +148,7 @@ internal class ClothLab(
         patchAt: Double,
         paper: Int,
     ): Bitmap {
-        val laid = Bitmap.createBitmap(cloth.width, cloth.height, Bitmap.Config.ARGB_8888)
+        val laid = createBitmap(cloth.width, cloth.height)
         // A canvas has a `density` of its own.
         val patchTop = patch?.let { (patchAt + CLOTH_LAB_PAD) * density - it.height / 2.0 }
         Canvas(laid).apply {
