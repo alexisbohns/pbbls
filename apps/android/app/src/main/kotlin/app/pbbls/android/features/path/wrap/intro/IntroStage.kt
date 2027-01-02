@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,18 +41,23 @@ fun currentIntroReveal(): IntroReveal = LocalIntroStage.current?.reveal ?: Intro
  * Makes [content] a card of the intro: it registers [beats] with [clock] while composed (asked for only
  * as the card starts) and leaves as it goes. No clock: [content] settled, even inside another card. Either
  * way [content] stays in the same place, so a clock coming or going never remounts it.
+ *
+ * With [ready] false the card registers nothing yet: on top, it waits, and plays once it is ready.
  */
 @Composable
 fun IntroHost(
     clock: IntroClock?,
     sequence: IntroSequence,
     beats: () -> List<IntroBeat>,
+    ready: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val current by rememberUpdatedState(beats)
-    DisposableEffect(clock, sequence) {
-        clock?.register(sequence) { current() }
-        onDispose { clock?.leave(sequence) }
+    // Declared first, so run first: a host that leaves takes its card off the top whatever [ready] did.
+    DisposableEffect(clock, sequence) { onDispose { clock?.leave(sequence) } }
+    DisposableEffect(clock, sequence, ready) {
+        if (ready) clock?.register(sequence) { current() }
+        onDispose {}
     }
     val stage = remember(clock, sequence) { clock?.let { IntroStage(it, sequence) } }
     CompositionLocalProvider(LocalIntroStage provides stage, content = content)
@@ -74,17 +80,23 @@ enum class IntroLanding { RISE, FADE, POP }
 /**
  * Lands this part on [key]'s beat, read in the draw phase. Settled, or with no key, it returns `this`:
  * no layer, today's render. Hidden parts keep their frames, so nothing jumps when they land.
+ *
+ * A part that draws past its own box (a stone's shadow, the cotton's) asks for [unclipped]: half seen, its
+ * alpha is set on each thing drawn, and not on a layer, which would cut it at the box. Only for a part whose
+ * drawings do not lie over one another.
  */
 fun Modifier.introReveal(
     reveal: IntroReveal,
     key: IntroKey?,
     landing: IntroLanding = IntroLanding.RISE,
+    unclipped: Boolean = false,
 ): Modifier =
     if (key == null || reveal === IntroReveal.settled) {
         this
     } else {
         graphicsLayer {
             val p = reveal(key).toDouble()
+            if (unclipped) compositingStrategy = CompositingStrategy.ModulateAlpha
             when (landing) {
                 IntroLanding.RISE -> {
                     val eased = RevealMotion.easeOut(p)

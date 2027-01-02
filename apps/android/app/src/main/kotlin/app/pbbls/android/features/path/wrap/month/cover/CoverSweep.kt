@@ -19,7 +19,7 @@ import kotlin.math.sign
  */
 object CoverSweep {
     /** How long the sand takes to come up at a place. The stones run on meanwhile, which makes its edge soft. */
-    private const val RISE = 0.35
+    internal const val RISE = 0.35
 
     /** Where it starts, the sand thins out to nothing over this share, until it has come round to it. */
     private const val TAPER = 0.3

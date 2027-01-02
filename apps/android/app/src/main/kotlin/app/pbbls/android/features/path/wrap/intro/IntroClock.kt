@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -77,8 +78,13 @@ class IntroClock private constructor(
         set(value) {
             if (field == value || (value && retired)) return
             field = value
+            isSeen = value
             if (value) startNext() else settleAll()
         }
+
+    /** [isActive], as snapshot state: what waits only while its page is seen reads it in composition. */
+    var isSeen by mutableStateOf(false)
+        private set
 
     /** Retired by Replay: never active again, and a card it never met draws settled. Not snapshot state. */
     private var retired = false
@@ -154,6 +160,8 @@ class IntroClock private constructor(
 
     /** A card's host left the composition: if it was on top it no longer is, and if it played it lands. */
     fun leave(sequence: IntroSequence) {
+        // Its beats went with it: the next host may not be ready to play.
+        latest.remove(sequence)
         if (shown == sequence) shown = null
         if (isPlaying(sequence)) land(sequence)
     }

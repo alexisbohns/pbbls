@@ -91,7 +91,8 @@ internal object MonthDeck {
         }
 
     /**
-     * What a card plays. The cover its month; the weeks their columns, one at a time; the milestones their
+     * What a card plays. The cover's beats are its card's own, known once its pictures are (`MonthCoverCard`): here
+     * it has none. The weeks their columns, one at a time; the milestones their
      * stones stamped, each with its words; the persons their rows in turn; the domains their gauges filling;
      * the gem its count, then its families; the tone its sweep and the hours their stones, under the insights
      * head when they lead it; the end card its arrival, then its replay rising.
@@ -103,7 +104,7 @@ internal object MonthDeck {
         leadsInsights: Boolean,
     ): List<IntroBeat> =
         when (card) {
-            IntroSequence.Cover -> IntroScore.cover(emptyList(), wrap.daysInMonth, emptyList(), 0, emptyList())
+            IntroSequence.Cover -> emptyList()
             is IntroSequence.Section ->
                 when (card.section) {
                     MonthSection.WEEKS -> WeeksSummary.introBeats(wrap)
@@ -211,7 +212,7 @@ internal fun MonthDeckPager(
             if (card == IntroSequence.Cover) {
                 // A card of its own, on the same page as the others': its band hangs past its paper, and turns with it.
                 Box(place.fillMaxSize().padding(MonthDeckLayout.INSET)) {
-                    IntroHost(clock, card, beats) { MonthCoverCard(wrap, lookups) }
+                    MonthCoverCard(wrap, lookups, clock = clock)
                 }
             } else {
                 MonthDeckCard(

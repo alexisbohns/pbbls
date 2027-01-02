@@ -23,11 +23,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.cloth.ClothPicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.features.path.wrap.intro.HapticsSpy
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.IntroPolicy
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -60,6 +62,9 @@ class MonthPageIntroTest {
     private val intro = MonthIntro(ledger, spy)
     private var focused by mutableStateOf(false)
 
+    /** By default its cloth cannot be drawn: nothing to wait for. */
+    private val cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }
+
     /** The activity's lifecycle as the page reads it, moved by hand; resumed until told otherwise. */
     private val owner =
         object : LifecycleOwner {
@@ -75,7 +80,7 @@ class MonthPageIntroTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = cloth) {
                     val density = LocalDensity.current
                     CompositionLocalProvider(
                         LocalLifecycleOwner provides owner,
@@ -123,6 +128,43 @@ class MonthPageIntroTest {
         compose.mainClock.advanceTimeByFrame()
         assertEquals(listOf<IntroSequence>(IntroSequence.Cover), spy.played)
         assertTrue(ledger.contains(wrap.month, IntroSequence.Cover))
+    }
+
+    private fun pass(ms: Long) {
+        // A state written just before reaches the recomposer first: no frame passes on its own here.
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(ms)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    @Test
+    fun `a cover with its pictures to draw waits for them while it is focused, half a second and a bit`() {
+        cloth.picture = ClothPicture.Waiting
+        page()
+        pass(2_000)
+        assertTrue(spy.played.isEmpty())
+        assertFalse(ledger.contains(wrap.month, IntroSequence.Cover))
+
+        compose.runOnIdle { focused = true }
+        pass(400)
+        assertTrue(spy.played.isEmpty())
+        pass(200)
+        assertEquals(listOf<IntroSequence>(IntroSequence.Cover), spy.played)
+    }
+
+    @Test
+    fun `left while it waits and come back to, the cover plays once`() {
+        cloth.picture = ClothPicture.Waiting
+        focused = true
+        page()
+        pass(200)
+        compose.runOnIdle { focused = false }
+        pass(2_000)
+        assertTrue(spy.played.isEmpty())
+        compose.runOnIdle { focused = true }
+        pass(600)
+        assertEquals(listOf<IntroSequence>(IntroSequence.Cover), spy.played)
     }
 
     @Test

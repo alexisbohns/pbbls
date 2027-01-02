@@ -207,6 +207,51 @@ class IntroClockTest {
     }
 
     @Test
+    fun `on top but not ready a card waits, unrecorded, and left and back it plays once`() {
+        val ledger = IntroLedger()
+        val spy = HapticsSpy()
+        val clock = clock(ledger, spy)
+        clock.isActive = true
+        clock.show(IntroSequence.Cover)
+        assertEquals(IntroClock.Phase.Waiting, clock.phase(IntroSequence.Cover))
+        assertEquals(0f, clock.reveal(IntroSequence.Cover, base)(IntroKey.Sand))
+        assertTrue(spy.played.isEmpty())
+        assertFalse(ledger.contains(october, IntroSequence.Cover))
+
+        clock.show(weeks)
+        clock.show(IntroSequence.Cover)
+        clock.register(IntroSequence.Cover) { beats }
+        assertTrue(clock.isPlaying(IntroSequence.Cover))
+        clock.register(IntroSequence.Cover) { beats }
+        assertEquals(listOf<IntroSequence>(IntroSequence.Cover), spy.played)
+    }
+
+    @Test
+    fun `skipped while it waits, a card is settled, and does not play when it is ready`() {
+        val spy = HapticsSpy()
+        val clock = clock(haptics = spy)
+        clock.isActive = true
+        clock.show(IntroSequence.Cover)
+        clock.skip()
+        assertEquals(IntroClock.Phase.Settled, clock.phase(IntroSequence.Cover))
+        clock.register(IntroSequence.Cover) { beats }
+        assertEquals(IntroClock.Phase.Settled, clock.phase(IntroSequence.Cover))
+        assertTrue(spy.played.isEmpty())
+    }
+
+    @Test
+    fun `a card whose host left waits for its next host, not for the beats of the one that went`() {
+        val spy = HapticsSpy()
+        val clock = clock(haptics = spy)
+        clock.register(IntroSequence.Cover) { beats }
+        clock.leave(IntroSequence.Cover)
+        clock.isActive = true
+        clock.show(IntroSequence.Cover)
+        assertEquals(IntroClock.Phase.Waiting, clock.phase(IntroSequence.Cover))
+        assertTrue(spy.played.isEmpty())
+    }
+
+    @Test
     fun `a card shown before its beats are registered plays as they arrive, with the latest`() {
         val spy = HapticsSpy()
         val clock = clock(haptics = spy)

@@ -32,6 +32,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.cloth.ClothPicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.core.model.wrap.MonthWrap
@@ -42,6 +43,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
 import app.pbbls.android.features.path.wrap.intro.IntroTick
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -113,7 +115,7 @@ class MonthPageReplayTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     copy = rememberWrapCopy()
                     Box(Modifier.size(390.dp, 800.dp).testTag(PAGE)) {
                         MonthPage(
@@ -276,7 +278,7 @@ class MonthPageReplayTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     copy = rememberWrapCopy()
                     val state = rememberPagerState { 2 }
                     pager = state

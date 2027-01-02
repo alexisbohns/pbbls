@@ -14,6 +14,7 @@ import app.pbbls.android.core.model.wrap.MonthCover
 import app.pbbls.android.core.ui.render.stone.StoneGeometry
 import app.pbbls.android.core.ui.stones.stoneInputs
 import app.pbbls.android.features.path.wrap.WrapLookups
+import app.pbbls.android.features.path.wrap.intro.IntroCoverStone
 import kotlin.math.roundToInt
 
 /** One of the cover's stones: what it is drawn from, and where it lies in the sand's square. Lengths are dp. */
@@ -73,6 +74,22 @@ class CoverStone(
                         width = width,
                     )
                 }.sortedBy { it.y }
+        }
+
+        /** What the cover's intro needs of every stone of the month, in [pebbles]' order. */
+        fun beats(
+            cover: MonthCover,
+            seats: List<ClothSeat>,
+            lookups: WrapLookups,
+        ): List<IntroCoverStone> {
+            val month = cover.days.flatMap { it.pebbles }
+            if (month.size != seats.size) return emptyList()
+            return turns(cover, seats).zip(month) { turn, entry ->
+                val moment = lookups.stoneMoment(entry.momentId)
+                // As [of]: a stone is shown once its moment, its pebble and its families are there.
+                val isSeen = moment?.pebble != null && lookups.familiesFor(moment) != null
+                IntroCoverStone(turn, intensityOf(entry), isSeen)
+            }
         }
 
         /** Where each stone of the month sits on the ring's turn, in [pebbles]' order. */

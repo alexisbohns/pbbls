@@ -1,78 +1,104 @@
 package app.pbbls.android.features.path.wrap.intro
 
-import app.pbbls.android.core.model.ValencePolarity
-import app.pbbls.android.core.model.wrap.CoverDay
-import app.pbbls.android.core.model.wrap.CoverPebble
+import app.pbbls.android.features.path.wrap.month.cover.CoverSweep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.min
 
 /** iOS `IntroScoreCoverTests` (#1241 §Choreography, the cover). */
 class IntroScoreCoverTest {
-    private fun pebble(intensity: Int) = CoverPebble("m", null, intensity, ValencePolarity.HIGHLIGHT)
+    private fun stone(
+        turn: Double,
+        intensity: Int = 2,
+        isSeen: Boolean = true,
+    ) = IntroCoverStone(turn, intensity, isSeen)
 
     private fun List<IntroBeat>.of(key: IntroKey) = first { it.key == key }
 
     @Test
-    fun `one beat per day from the 1st, an empty day faint, a seal by its intensity, a stacked seal a step later`() {
-        val days = listOf(CoverDay(0, listOf(pebble(3))), CoverDay(4, listOf(pebble(1), pebble(2))))
-        val beats = IntroScore.cover(days, daysInMonth = 31, numbered = listOf(0, 4, 30), souls = 0, lines = emptyList())
-        val slots = (0 until 31).map { beats.of(IntroKey.Slot(it)) }
-        assertTrue(slots.zipWithNext { a, b -> b.at > a.at }.all { it })
-        assertEquals(IntroScore.GARLAND_AT, slots.first().at, 0.0)
-        assertEquals(IntroTick.seal(3), slots[0].tick)
-        assertEquals(IntroTick.faint, slots[1].tick)
-        assertEquals(IntroScore.STACK_GAP, beats.of(IntroKey.Seal(4, 1)).at - slots[4].at, 1e-12)
-        val numerals = beats.mapNotNull { (it.key as? IntroKey.Numeral)?.day }
-        assertEquals(listOf(0, 4, 30), numerals)
-        assertEquals(slots[4].at, beats.of(IntroKey.Numeral(4)).at, 0.0)
-    }
-
-    @Test
-    fun `a stacked seal on the 1st ticks on its own, the slot keeping its first seal's`() {
-        val beats = IntroScore.cover(listOf(CoverDay(0, listOf(pebble(1), pebble(3)))), 31, emptyList(), 0, emptyList())
-        assertEquals(IntroTick.seal(1), beats.of(IntroKey.Slot(0)).tick)
-        assertEquals(IntroTick.seal(3), beats.of(IntroKey.Seal(0, 1)).tick)
-    }
-
-    @Test
-    fun `a stacked seal mid-garland, too close to the next day, is silent, its day ticks its strongest seal`() {
-        val beats = IntroScore.cover(listOf(CoverDay(15, listOf(pebble(1), pebble(3)))), 31, emptyList(), 0, emptyList())
-        val slot = beats.of(IntroKey.Slot(15))
-        val stacked = beats.of(IntroKey.Seal(15, 1))
-        assertNull(stacked.tick)
-        assertEquals(IntroScore.STACK_GAP, stacked.at - slot.at, 1e-12)
-        assertEquals(IntroTick.seal(3), slot.tick)
-    }
-
-    @Test
-    fun `a stacked seal on the last day ticks if it clears the floor before the leaf, the slot keeping its first seal's`() {
-        val beats = IntroScore.cover(listOf(CoverDay(30, listOf(pebble(1), pebble(3)))), 31, emptyList(), 0, emptyList())
-        val slot = beats.of(IntroKey.Slot(30))
-        val stacked = beats.of(IntroKey.Seal(30, 1))
-        val leaf = beats.of(IntroKey.Leaf)
-        // 35 ms after the slot and 85 ms before the leaf: both clear the 25 ms floor.
-        assertTrue(leaf.at - stacked.at >= IntroHaptics.FLOOR)
-        assertEquals(IntroTick.seal(3), stacked.tick)
-        assertEquals(IntroTick.seal(1), slot.tick)
-    }
-
-    @Test
-    fun `the name before the garland, the leaf ties it, then the souls and the lines, in order`() {
-        val beats = IntroScore.cover(emptyList(), 30, emptyList(), souls = 2, lines = listOf(IntroKey.Summary, IntroKey.Colophon))
-        val name = beats.of(IntroKey.MonthName)
-        assertEquals(IntroTick.light, name.tick)
-        assertTrue(name.at < IntroScore.GARLAND_AT)
-        val leaf = beats.of(IntroKey.Leaf)
-        assertEquals(IntroTick.knot, leaf.tick)
-        assertTrue(leaf.at > beats.of(IntroKey.Slot(29)).at)
+    fun `the name, the stones round the ring whatever the order given, the sand after them, then the band`() {
+        val beats = IntroScore.cover(listOf(stone(0.9), stone(0.1), stone(0.5)), band = true)
         assertEquals(
-            listOf(IntroKey.Soul(0), IntroKey.Soul(1), IntroKey.Summary, IntroKey.Colophon),
-            beats.filter { it.at > leaf.at }.map { it.key },
+            listOf(
+                IntroKey.Kicker,
+                IntroKey.MonthName,
+                IntroKey.Year,
+                IntroKey.Sand,
+                IntroKey.Stone(1),
+                IntroKey.Stone(2),
+                IntroKey.Stone(0),
+                IntroKey.Band,
+            ),
+            beats.map { it.key },
         )
-        assertFalse(beats.any { it.key == IntroKey.Names })
-        assertEquals(beats.last().at + IntroMotion.RISE, IntroScore.duration(beats), 1e-12)
+        val sand = beats.of(IntroKey.Sand)
+        assertEquals(0.4, sand.at, 0.0)
+        assertEquals(CoverSweep.landing(1.0) + CoverSweep.RISE, sand.duration, 0.0)
+        assertNull(sand.tick)
+        assertEquals(IntroTick.light, beats.of(IntroKey.MonthName).tick)
+        assertEquals(0.4, beats.of(IntroKey.Stone(1)).at, 1e-12)
+        val band = beats.last()
+        assertEquals(sand.at + sand.duration + 0.1, band.at, 1e-12)
+        assertEquals(IntroTick.knot, band.tick)
+        assertEquals(band.at + IntroMotion.RISE, IntroScore.duration(beats), 1e-12)
+    }
+
+    @Test
+    fun `a whole turn of stones takes 1,4 s from the first`() {
+        assertEquals(1.4, IntroScore.LANDING_SPAN, 0.0)
+        // Half a turn on from the first, half the time.
+        assertEquals(0.7, CoverSweep.landing(0.55), 1e-9)
+    }
+
+    @Test
+    fun `every stone has landed before the sand shows at its place`() {
+        listOf(listOf(0.5), listOf(1.0), listOf(0.0, 1.0), listOf(0.03, 0.2, 0.21, 0.6, 0.97), listOf(0.7, 0.72, 0.9, 1.0))
+            .forEach { turns ->
+                val beats = IntroScore.cover(turns.map { stone(it) }, band = false)
+                val origin = CoverSweep.origin(turns)
+                turns.forEachIndexed { rank, turn ->
+                    val at = beats.of(IntroKey.Stone(rank)).at
+                    assertTrue("$turns: $turn", CoverSweep.shown(min(turn - origin, 1.0), at - IntroScore.SAND_AT) < 1e-9)
+                }
+            }
+    }
+
+    @Test
+    fun `the sand shows soon after the first stone`() {
+        val elapsed = IntroScore.LANDING_AT + 0.4 - IntroScore.SAND_AT
+        assertTrue((0..100).maxOf { CoverSweep.shown(it / 100.0, elapsed) } > 0.25)
+    }
+
+    @Test
+    fun `the sand is done with the last stone of a full month, or it would have the eye again`() {
+        val beats = IntroScore.cover((1..31).map { stone(it / 32.0) }, band = false)
+        val last = beats.filter { it.key != IntroKey.Sand }.maxOf { it.at }
+        assertTrue(IntroScore.SAND_AT + IntroScore.SAND_SPAN - last < 0.4)
+    }
+
+    @Test
+    fun `without people there is no band, and the score ends with the sand`() {
+        listOf(0.2, 1.0).forEach { turn ->
+            val beats = IntroScore.cover(listOf(stone(turn)), band = false)
+            assertFalse(beats.any { it.key == IntroKey.Band })
+            assertEquals(IntroScore.SAND_AT + IntroScore.SAND_SPAN, IntroScore.duration(beats), 1e-12)
+        }
+    }
+
+    @Test
+    fun `a stone ticks by its intensity, and two that land together tick once, as firm as the firmer`() {
+        val apart = IntroScore.cover(listOf(stone(0.1, 1), stone(0.5, 3)), band = false)
+        assertEquals(listOf(IntroTick.light, IntroTick.seal(1), IntroTick.seal(3)), apart.mapNotNull { it.tick })
+        val together = IntroScore.cover(listOf(stone(0.1, 2), stone(0.5, 1), stone(0.501, 3)), band = false)
+        assertEquals(listOf(IntroTick.light, IntroTick.seal(2), IntroTick.seal(3)), together.mapNotNull { it.tick })
+    }
+
+    @Test
+    fun `a stone the phone cannot show yet keeps its place and does not tick`() {
+        val beats = IntroScore.cover(listOf(stone(0.5, isSeen = false)), band = false)
+        assertNull(beats.of(IntroKey.Stone(0)).tick)
     }
 }

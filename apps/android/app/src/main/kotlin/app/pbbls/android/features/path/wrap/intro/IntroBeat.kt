@@ -15,40 +15,16 @@ sealed interface IntroSequence {
 
 /** One element of a sequence, named by what it is; the figures ask for these (iOS `IntroKey`, case for case). */
 sealed interface IntroKey {
-    // The cover: the month's name, the garland's course and leaf, the souls' glyphs, the texts; a day's
-    // slot (its socket or its first seal), a stacked seal (day, index), a day's numeral.
+    // The cover: the month's name, the sand, the band; its stones are [Stone], by their rank in the month.
     data object Kicker : IntroKey
 
     data object MonthName : IntroKey
 
     data object Year : IntroKey
 
-    data object Course : IntroKey
+    data object Sand : IntroKey
 
-    data object Leaf : IntroKey
-
-    data object Summary : IntroKey
-
-    data object Names : IntroKey
-
-    data object Colophon : IntroKey
-
-    data class Slot(
-        val day: Int,
-    ) : IntroKey
-
-    data class Seal(
-        val day: Int,
-        val index: Int,
-    ) : IntroKey
-
-    data class Numeral(
-        val day: Int,
-    ) : IntroKey
-
-    data class Soul(
-        val index: Int,
-    ) : IntroKey
+    data object Band : IntroKey
 
     // Any card: the insights head, the head, the lead line, more, a row. The two heads are drawn from
     // the start (D8): their beats carry only the arrival's tick.
@@ -99,7 +75,8 @@ sealed interface IntroKey {
         val pebble: Int,
     ) : IntroKey
 
-    // Tone and hours: the sweep, the dial's face, a day of the chart, a stone by its rank in the day.
+    // Tone and hours: the sweep, the dial's face, a day of the chart, a stone by its rank in the day (on the cover,
+    // in the month).
     data object Sweep : IntroKey
 
     data object Dial : IntroKey
@@ -172,14 +149,14 @@ data class IntroTick(
     val sharpness: Float,
 ) {
     companion object {
-        /** An empty day on the garland. */
+        /** A week with no stone. */
         val faint = IntroTick(0.22f, 0.25f)
 
-        /** Rows, texts, glyphs, ring dots, tone days, hour stones. */
+        /** Rows, texts, glyphs, ring dots, tone days, hour stones, the month's name. */
         val light = IntroTick(0.40f, 0.45f)
         val facet = IntroTick(0.60f, 0.55f)
 
-        /** The garland's leaf, tying the ring. */
+        /** The cover's band, laid last. */
         val knot = IntroTick(0.75f, 0.35f)
 
         /** The gem's count. */
@@ -188,7 +165,7 @@ data class IntroTick(
         /** A card arriving on top (D8): firm, rounded. */
         val arrive = IntroTick(0.6f, 0.15f)
 
-        /** A seal on the garland, firmer with its pebble's intensity, 1…3. */
+        /** A stone landing on the cover, firmer with its pebble's intensity, 1…3. */
         fun seal(intensity: Int) = IntroTick(SEAL_INTENSITIES[(intensity - 1).coerceIn(0, 2)], 0.60f)
 
         /** A week's cairn, stone [index] from the bottom: each a little firmer (D10). */

@@ -19,17 +19,22 @@ private class Seated(
 
 /**
  * Hands its content where the month's stones sit, null until it is known. When the month changes while it is shown, the
- * former one stays until the new places are known: the ring never empties. `CoverSeating` of the iPhone.
+ * former one stays until the new places are known, and as long as [isHeld]: the ring never empties. `CoverSeating` of
+ * the iPhone.
  */
 @Composable
 internal fun CoverSeating(
     cover: MonthCover,
+    isHeld: Boolean = false,
     content: @Composable (MonthCover, List<ClothSeat>?) -> Unit,
 ) {
     val pictures = LocalClothPictures.current
     val pebbles = CoverStone.pebbles(cover)
     var seated by remember(pictures) { mutableStateOf<Seated?>(null) }
-    LaunchedEffect(pictures, pebbles) { seated = Seated(cover, pebbles, pictures.seats(pebbles)) }
+    LaunchedEffect(pictures, pebbles, isHeld) {
+        if (seated != null && isHeld) return@LaunchedEffect
+        seated = Seated(cover, pebbles, pictures.seats(pebbles))
+    }
     // The same places: whatever else the cover says is the latest.
     content(seated?.takeIf { it.pebbles != pebbles }?.cover ?: cover, seated?.seats)
 }

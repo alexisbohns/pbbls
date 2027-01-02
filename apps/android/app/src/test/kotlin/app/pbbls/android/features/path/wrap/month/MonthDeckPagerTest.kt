@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.pbbls.android.R
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.cloth.ClothPicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.features.path.wrap.intro.HapticsSpy
@@ -33,6 +34,7 @@ import app.pbbls.android.features.path.wrap.intro.IntroKey
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
 import app.pbbls.android.features.path.wrap.intro.IntroTick
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -70,7 +72,7 @@ class MonthDeckPagerTest {
     ) {
         compose.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     Box(Modifier.size(390.dp, 800.dp).testTag(DECK)) {
                         IntroDrive(clock, active = true)
                         MonthDeckPager(

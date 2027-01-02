@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,12 +25,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pbbls.android.core.common.cloth.ClothNames
+import app.pbbls.android.core.common.cloth.ClothSand
+import app.pbbls.android.core.common.cloth.ClothSeat
+import app.pbbls.android.core.data.cloth.ClothJob
 import app.pbbls.android.core.data.cloth.LocalClothPictures
+import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthCover
 import app.pbbls.android.core.model.wrap.MonthWrap
 import app.pbbls.android.core.ui.cloth.ClothAwaited
 import app.pbbls.android.core.ui.cloth.ClothImage
 import app.pbbls.android.features.path.wrap.WrapLookups
+import app.pbbls.android.features.path.wrap.intro.IntroClock
+import app.pbbls.android.features.path.wrap.intro.IntroHost
+import app.pbbls.android.features.path.wrap.intro.IntroKey
+import app.pbbls.android.features.path.wrap.intro.IntroScore
+import app.pbbls.android.features.path.wrap.intro.IntroSequence
+import app.pbbls.android.features.path.wrap.intro.currentIntroReveal
+import app.pbbls.android.features.path.wrap.intro.introReveal
 import app.pbbls.android.features.path.wrap.month.MonthDeckLayout
 import app.pbbls.android.features.path.wrap.month.MonthDeckPaper
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
@@ -37,34 +52,77 @@ import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
  * the iPhone.
  *
  * The ring is held to the card's shape; the band and the paper's shadow run past it, so no parent may clip it.
+ *
+ * With a [clock] it is the deck's cover: its intro waits for the pictures ([CoverWait]), then the stones land, the sand
+ * follows them round and the band comes last. Nothing shows while it waits, and the places do not move while it plays.
  */
 @Composable
 internal fun MonthCoverCard(
     wrap: MonthWrap,
     lookups: WrapLookups,
     modifier: Modifier = Modifier,
+    clock: IntroClock? = null,
 ) {
     val cover = wrap.cover ?: return
     val names = LocalClothPictures.current.names
     val textScale = coverTextScale()
-    CoverSeating(cover) { seated, seats ->
+    var isReady by remember { mutableStateOf(false) }
+    CoverSeating(cover, isHeld = clock?.isPlaying(IntroSequence.Cover) == true) { seated, seats ->
         BoxWithConstraints(modifier.fillMaxSize()) {
             val (band, layout) = coverMeasures(cover, lookups, maxWidth, maxHeight, textScale, names)
-            MonthDeckPaper(Modifier.matchParentSize(), inset = PaddingValues())
-            Box(Modifier.matchParentSize().clip(MaterialTheme.shapes.medium), contentAlignment = Alignment.TopCenter) {
-                CoverRing(
-                    wrap.copy(cover = seated),
-                    lookups,
-                    seats.orEmpty(),
-                    layout.side.dp,
-                    Modifier.padding(top = layout.ringTop.dp),
-                )
+            val beats = { IntroScore.cover(CoverStone.beats(seated, seats.orEmpty(), lookups), band != null) }
+            IntroHost(clock, IntroSequence.Cover, beats, ready = isReady) {
+                val reveal = currentIntroReveal()
+                MonthDeckPaper(Modifier.matchParentSize(), inset = PaddingValues())
+                Box(Modifier.matchParentSize().clip(MaterialTheme.shapes.medium), contentAlignment = Alignment.TopCenter) {
+                    CoverRing(
+                        wrap.copy(cover = seated),
+                        lookups,
+                        seats.orEmpty(),
+                        layout.side.dp,
+                        Modifier.padding(top = layout.ringTop.dp),
+                    )
+                }
+                if (band != null) {
+                    Cotton(
+                        band,
+                        lookups,
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = CoverLayout.FOOT.dp)
+                            .introReveal(reveal, IntroKey.Band, unclipped = true),
+                    )
+                }
             }
-            if (band != null) {
-                Cotton(band, lookups, Modifier.align(Alignment.BottomCenter).padding(bottom = CoverLayout.FOOT.dp))
+            if (clock != null && !isReady && seats != null && layout.side > 0) {
+                Wait(seated, seats, lookups, band, layout.side, clock.isSeen) { isReady = true }
             }
         }
     }
+}
+
+/** [CoverWait] on the pictures of this card: its sand, its band and its stones. */
+@Composable
+private fun Wait(
+    cover: MonthCover,
+    seats: List<ClothSeat>,
+    lookups: WrapLookups,
+    band: CoverBand?,
+    side: Int,
+    isSeen: Boolean,
+    onReady: () -> Unit,
+) {
+    val density = LocalDensity.current.density
+    val night = PebblesTheme.spine.colors.isNight
+    val pieces = listOfNotNull(ClothSand(side.toDouble(), CoverStone.pebbles(cover)), band?.piece)
+    val stones = CoverStone.of(cover, seats, lookups, side.toDouble())
+    CoverWait(
+        pieces.map { ClothJob(it, density, night) },
+        CoverStone.jobs(stones, density, night),
+        expected = seats.size,
+        isSeen = isSeen,
+        onReady = onReady,
+    )
 }
 
 /** How far the reader's text size takes the names. */

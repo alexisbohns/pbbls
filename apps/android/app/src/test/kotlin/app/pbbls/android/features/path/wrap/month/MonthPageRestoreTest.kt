@@ -22,6 +22,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.pbbls.android.SpineFixtureWeek
 import app.pbbls.android.core.data.DayView
+import app.pbbls.android.core.data.cloth.ClothPicture
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.model.wrap.MonthSection
 import app.pbbls.android.features.path.wrap.copy.WrapCopy
@@ -29,6 +30,7 @@ import app.pbbls.android.features.path.wrap.intro.HapticsSpy
 import app.pbbls.android.features.path.wrap.intro.IntroLedger
 import app.pbbls.android.features.path.wrap.intro.IntroSequence
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.PIXEL_TEST_SDK
 import app.pbbls.android.testing.PebblesTestHarness
 import org.junit.Assert.assertEquals
@@ -64,7 +66,7 @@ class MonthPageRestoreTest {
         compose.mainClock.autoAdvance = false
         restore.setContent {
             PebblesTheme {
-                PebblesTestHarness {
+                PebblesTestHarness(cloth = FakeClothPictures().apply { picture = ClothPicture.Failed }) {
                     copy = rememberWrapCopy()
                     Box(Modifier.size(390.dp, 800.dp).testTag(PAGE)) {
                         MonthPage(
