@@ -135,17 +135,18 @@ and the Complete autosaves stay in `SharedPreferences` (`pebbles_prefs`).
     in its KDoc. Do not grow it. Needing a qualifier is not a reason; qualifiers
     on constructor parameters are inferred.
   - `DispatchersModule`: `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher`,
-    `@StoneDispatcher` (the GPU's one thread) and `@ApplicationScope`. Inject a dispatcher; never write `Dispatchers.IO`
+    `@StoneDispatcher` and `@ClothDispatcher` (one GPU thread each, as a GL
+    context takes the place of any other on its thread) and `@ApplicationScope`. Inject a dispatcher; never write `Dispatchers.IO`
     outside this file. `@ApplicationScope` runs on the main thread and has no
     exception handler, so catch inside every `launch` on it (read its KDoc).
 - **Screens take dependencies through `hiltViewModel()`, never through a
-  CompositionLocal.** Exactly four locals exist and they are permanent:
-  `LocalEmotionPaletteService`, `LocalReferenceDataService`, `LocalSnapURLCache`
-  and `LocalStonePictures`. They carry what *leaf* components read where they
-  render (`PebbleRow`, `ValenceGlyph`, `SpineWeek`, the pickers, every stone),
-  which is what a `CompositionLocal` is for. `MainActivity` provides those four
+  CompositionLocal.** Exactly five locals exist and they are permanent:
+  `LocalEmotionPaletteService`, `LocalReferenceDataService`, `LocalSnapURLCache`,
+  `LocalStonePictures` and `LocalClothPictures`. They carry what *leaf* components read where they
+  render (`PebbleRow`, `ValenceGlyph`, `SpineWeek`, the pickers, every stone, every cloth),
+  which is what a `CompositionLocal` is for. `MainActivity` provides those five
   and nothing else. Do not add a `Local…Service` for anything a screen *calls*.
-  (Decision log 2026-09-20, 2026-09-21 and 2026-12-28.)
+  (Decision log 2026-09-20, 2026-09-21, 2026-12-28 and 2027-01-02.)
 - **Services own app-lifetime state, ViewModels own screen state.** A service
   may hold Compose state for what outlives every screen: the session
   (`SupabaseService`), caches (`EmotionPaletteService`, `SnapURLCache`), and
@@ -467,6 +468,13 @@ Do not bring it back for a single asset.
   phone. A silhouette holds the place until the picture is there, and stays if
   drawing fails. A stone's longest side is a whole dp (`StoneGeometry.widthFor`)
   and no parent may clip its shadow. Nothing runs at rest.
+- **The cloth is built as the stones are** (raked sand, cotton bands, patches;
+  `packages/cloth/CLAUDE.md`): `core/common/cloth` is the layout held to golden
+  plans, `core/data/cloth` draws and keeps the pictures, `core/ui/cloth` shows
+  them with `ClothImage`. A change to the Kotlin drawing raises
+  `CLOTH_PICTURE_VERSION`. A page about to show cloth calls
+  `ClothPicturing.prepare()` before its data has come. A mask goes in the paint
+  (`ClothMask`): a `DstIn` layer does nothing on the Pixel 8.
 - **`LitStone` is a `MomentStone` with rings, dip and glint** (the Spine, the
   month's milestones; `core/ui/render/stone/`). The press/ripple/glint timings
   are the web's WAAPI tables (`StoneMotion`), one tween mapped through
@@ -540,7 +548,10 @@ Do not bring it back for a single asset.
   (`ObjectLabActivity`) draws every moment object over the reference
   fixtures, at both sizes, on paper and at night, at font scale 1 and 2.
   The **Stone Lab** (`StoneLabActivity`) draws and times the stones; its
-  header gives the `adb` commands. `-PlabApp` builds the debug app under its own
+  header gives the `adb` commands. The **Cloth Lab** (`ClothLabActivity`) does the
+  same for cloth, the month's cover and its opening. Before timing a lab build,
+  `adb shell cmd package compile -m speed -f app.pbbls.android.lab`: it is
+  interpreted otherwise, and two to three times slower. `-PlabApp` builds the debug app under its own
   id, without the app's links: use it on a phone that holds the real app.
 
 ## Behavior that mirrors iOS on purpose
@@ -598,7 +609,7 @@ Do not bring it back for a single asset.
   Robolectric" is superseded; decision log 2026-09-26):
   1. **Pure logic and ViewModels** on the plain JVM: `runTest` +
      `MainDispatcherRule`, fakes from `src/test/.../testing/` (`Fake…Service`,
-     one per `…Servicing` seam). `PebblesTestHarness` provides the four
+     one per `…Servicing` seam). `PebblesTestHarness` provides the five
      ambient locals for anything that composes.
   2. **Whole-app UI tests on Robolectric (#857).** A test under
      `src/test/.../ui/` extends `testing/AppUiTest`, carries

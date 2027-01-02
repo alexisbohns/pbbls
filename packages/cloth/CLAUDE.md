@@ -51,5 +51,5 @@ Generated, as for the stones, under `apps/android/app/src/main/` (`scripts/andro
 - `assets/cloth/`: the shaders of `src/glsl/` as they are, and `letters.json`, the signs with the hand's lines already in place.
 - `core/common/cloth/ClothData.kt` (the engine's version, colours, limits, stitches, lettering, tongues) and `ClothAlphabetData.kt` (the widths and kerning). The enums they use are written by hand in `ClothTypes.kt`: a new set, shape or stitch needs its entry there.
 - `golden/plans.json` (`scripts/android/plans-golden.ts`, which says how to read it): what `planOf` answers, for the Kotlin layout to be held to. Never edit a number to make a test pass.
-- `plan.ts`, `thread.ts`, `letters.ts`, `ring.ts`, `outline.ts` and `row.ts` have no generated copy: a change in one is ported by hand, and the golden files say where.
+- `plan.ts`, `thread.ts`, `letters.ts`, `ring.ts` and `outline.ts` have no generated copy: a change in one is ported by hand, and the golden files say where.
 - After a change to the hand-written Kotlin drawing or to the font that moves a picture, raise the number in `CLOTH_PICTURE_VERSION` (`core/data/cloth/ClothJob.kt`), or old pictures stay on phones.
