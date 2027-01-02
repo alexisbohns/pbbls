@@ -10,12 +10,16 @@ import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.cloth.ClothPiece
 import app.pbbls.android.core.data.cloth.ClothJob
 import app.pbbls.android.core.data.cloth.ClothPainting
+import app.pbbls.android.core.data.cloth.ClothPicture
+import app.pbbls.android.core.data.cloth.ClothPictureStoring
+import app.pbbls.android.core.data.cloth.ClothPicturing
 import app.pbbls.android.core.data.cloth.GlClothStudios
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +75,50 @@ internal class ClothLab(
         programs.deleteRecursively()
         driverCaches.forEach { folder -> folder.listFiles()?.forEach { it.deleteRecursively() } }
         return JSONObject().put("driverBytes", driverBytes()).put("programs", programs.exists())
+    }
+
+    /**
+     * The first pictures asked of the app's own queue some seconds after [ClothPicturing.prepare], from asked to there.
+     * In a process with no kept program, after `clear`, this is the first cover after an install.
+     */
+    suspend fun prepared(
+        cloth: ClothPicturing,
+        sandFirst: Boolean,
+    ): JSONObject {
+        File(context.cacheDir, "cloth-pictures").deleteRecursively()
+        cloth.prepare()
+        say("prepared, wait")
+        delay(PREPARING_MS)
+        val pieces = listOf("band" to set.cover(), "sand" to set.sand("charge")).let { if (sandFirst) it.reversed() else it }
+        val report =
+            JSONObject()
+                .put("programs", if (keptAtStart) "kept" else "cold")
+                .put("driverBytesAtStart", driverBytesAtStart)
+                .put("first", pieces.first().first)
+        for ((name, piece) in pieces) {
+            val (shown, took) = measureTimedValue { cloth.ask(job(piece)).first { it !is ClothPicture.Waiting } }
+            report.put(name, JSONObject().put("ms", hundredths(took)).put("drawn", shown is ClothPicture.Ready))
+        }
+        return report
+    }
+
+    /** A full sand and a band read back from the store, the median of [times]. */
+    suspend fun disk(
+        store: ClothPictureStoring,
+        times: Int,
+    ): JSONObject {
+        val report = JSONObject()
+        for ((name, piece) in listOf("band" to set.cover(), "sand" to set.sand("charge"))) {
+            val job = job(piece)
+            val drawn = withPainting { it.paint(job) }
+            store.write(job.key, drawn)
+            val reads = List(times) { measureTimedValue { checkNotNull(store.read(job.key)) } }.map { ms(it.duration) }
+            report.put(
+                name,
+                JSONObject().put("medianMs", hundredths(median(reads))).put("maxMs", hundredths(reads.max())),
+            )
+        }
+        return report
     }
 
     private fun job(
@@ -306,6 +354,9 @@ internal class ClothLab(
         Log.i(CLOTH_LAB_TAG, what)
     }
 }
+
+/** Long past what the two programs take to build. */
+private const val PREPARING_MS = 8000L
 
 private fun ms(duration: Duration) = duration.inWholeMicroseconds / 1000.0
 
