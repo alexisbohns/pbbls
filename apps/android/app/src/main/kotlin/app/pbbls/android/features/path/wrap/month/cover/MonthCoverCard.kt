@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +70,7 @@ internal fun MonthCoverCard(
     var isReady by remember { mutableStateOf(false) }
     CoverSeating(cover, isHeld = clock?.isPlaying(IntroSequence.Cover) == true) { seated, seats ->
         BoxWithConstraints(modifier.fillMaxSize()) {
-            val (band, layout) = coverMeasures(cover, lookups, maxWidth, maxHeight, textScale, names)
+            val (band, layout) = rememberCoverMeasures(cover, lookups, maxWidth, maxHeight, textScale, names)
             val beats = { IntroScore.cover(CoverStone.beats(seated, seats.orEmpty(), lookups), band != null) }
             IntroHost(clock, IntroSequence.Cover, beats, ready = isReady) {
                 val reveal = currentIntroReveal()
@@ -134,6 +135,24 @@ internal fun coverTextScale(): Double =
             .value / CoverBand.NAME_SIZE
     }
 
+/** [coverMeasures], worked out again only when what it reads changes: it measures names, too slow for each composition. */
+@Composable
+internal fun rememberCoverMeasures(
+    cover: MonthCover,
+    lookups: WrapLookups,
+    width: Dp,
+    height: Dp,
+    textScale: Double,
+    names: ClothNames,
+): Pair<CoverBand?, CoverLayout> {
+    // Derived, for the souls that load later.
+    val measures =
+        remember(cover, lookups, width, height, textScale, names) {
+            derivedStateOf { coverMeasures(cover, lookups, width, height, textScale, names) }
+        }
+    return measures.value
+}
+
 /** The band and the ring's place on a card of this size. [textScale] is [coverTextScale]. */
 internal fun coverMeasures(
     cover: MonthCover,
@@ -162,7 +181,7 @@ internal fun MonthCoverOnPage(
     val textScale = coverTextScale()
     BoxWithConstraints(modifier.fillMaxWidth().padding(MonthDeckLayout.INSET)) {
         // The band's height does not depend on the card's.
-        val (band, _) = coverMeasures(cover, lookups, maxWidth, 0.dp, textScale, names)
+        val (band, _) = rememberCoverMeasures(cover, lookups, maxWidth, 0.dp, textScale, names)
         val height = CoverLayout.height(maxWidth.value.toDouble(), band?.piece?.height)
         MonthCoverCard(wrap, lookups, Modifier.height(height.dp).testTag(MONTH_COVER_TAG))
     }

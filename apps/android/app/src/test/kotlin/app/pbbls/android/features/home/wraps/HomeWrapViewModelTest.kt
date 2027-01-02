@@ -15,6 +15,7 @@ import app.pbbls.android.core.model.wrap.WrapJson
 import app.pbbls.android.core.model.wrap.toModel
 import app.pbbls.android.features.home.HomeSection
 import app.pbbls.android.features.home.HomeViewModel
+import app.pbbls.android.testing.EmotionRows
 import app.pbbls.android.testing.FakeAchievementsService
 import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeHomeService
@@ -22,13 +23,18 @@ import app.pbbls.android.testing.FakeMomentReadService
 import app.pbbls.android.testing.FakePathWrapService
 import app.pbbls.android.testing.MainDispatcherRule
 import app.pbbls.android.testing.UiFixtures
+import app.pbbls.android.testing.fakeEmotionPaletteService
 import app.pbbls.android.testing.inMemorySettings
 import app.pbbls.android.testing.recordEffects
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,9 +62,11 @@ class HomeWrapViewModelTest {
 
     private val reads = FakeMomentReadService()
     private val cloth = FakeClothPictures()
+    private val emotions = EmotionRows("joy")
+    private val palettes = fakeEmotionPaletteService(emotions.engine)
 
     private fun viewModel() =
-        HomeWrapViewModel(home, wraps, tabIntents, DisplayPreferences(settings), HapticsPreference(settings), reads, cloth)
+        HomeWrapViewModel(home, wraps, tabIntents, DisplayPreferences(settings), HapticsPreference(settings), reads, cloth, palettes)
 
     /** The server's own month, moved to October. */
     private fun octoberWrap(): MonthWrap =
@@ -265,6 +273,56 @@ class HomeWrapViewModelTest {
 
             assertEquals(HomeSection.Ready(octoberWrap()), viewModel.shown().deck)
             assertEquals(emptyMap<String, PathMoment>(), viewModel.shown().moments)
+        }
+
+    @Test
+    fun `Try again reads the moments that failed too`() =
+        runTest {
+            revealed()
+            home.failNextWraps = RuntimeException("offline")
+            reads.failRange = RuntimeException("offline")
+            reads.path = listOf(UiFixtures.pathMoment(id = "back", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z")))
+            val viewModel = viewModel()
+            viewModel.start(october)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value is HomeWrapUiState.Error)
+
+            reads.failRange = null
+            viewModel.retry()
+            advanceUntilIdle()
+
+            assertEquals(setOf("back"), viewModel.shown().moments?.keys)
+        }
+
+    @Test
+    fun `Unfold reads the moments that failed too, and only those`() =
+        runTest {
+            wraps.months[october] = octoberWrap()
+            reads.failRange = RuntimeException("offline")
+            reads.path = listOf(UiFixtures.pathMoment(id = "back", name = "a", happenedAt = OffsetDateTime.parse("2026-10-02T10:00:00Z")))
+            val viewModel = viewModel()
+            viewModel.start(october)
+            advanceUntilIdle()
+
+            reads.failRange = null
+            viewModel.unfold()
+            advanceUntilIdle()
+            assertEquals(setOf("back"), viewModel.shown().moments?.keys)
+            assertEquals(2, reads.ranges.size)
+
+            viewModel.retry()
+            advanceUntilIdle()
+            assertEquals("they are there", 2, reads.ranges.size)
+        }
+
+    @Test
+    fun `the sheet loads the emotions the launch did not`() =
+        runTest {
+            viewModel().start(october)
+            // The fake server answers on a thread of its own.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (!palettes.hasLoaded) delay(5) } }
+
+            assertTrue(palettes.hasLoaded)
         }
 
     @Test

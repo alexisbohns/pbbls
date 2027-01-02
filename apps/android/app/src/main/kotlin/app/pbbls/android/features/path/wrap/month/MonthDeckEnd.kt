@@ -40,8 +40,8 @@ import app.pbbls.android.features.path.wrap.intro.currentIntroReveal
 import app.pbbls.android.features.path.wrap.intro.introReveal
 import app.pbbls.android.features.path.wrap.month.cover.CoverRing
 import app.pbbls.android.features.path.wrap.month.cover.CoverSeating
-import app.pbbls.android.features.path.wrap.month.cover.coverMeasures
 import app.pbbls.android.features.path.wrap.month.cover.coverTextScale
+import app.pbbls.android.features.path.wrap.month.cover.rememberCoverMeasures
 import app.pbbls.android.features.path.wrap.week.rememberWrapCopy
 
 /**
@@ -105,7 +105,7 @@ private fun EndRing(
     paper: DpSize,
 ) {
     val names = LocalClothPictures.current.names
-    val side = coverMeasures(cover, lookups, paper.width, paper.height, coverTextScale(), names).second.side.dp
+    val side = rememberCoverMeasures(cover, lookups, paper.width, paper.height, coverTextScale(), names).second.side.dp
     val shown = min(side, paper.width - MonthDeckLayout.MARGIN - MonthDeckLayout.END_INSET * 2).coerceAtLeast(0.dp)
     Box(Modifier.size(shown), contentAlignment = Alignment.Center) {
         CoverSeating(cover) { seated, seats ->
