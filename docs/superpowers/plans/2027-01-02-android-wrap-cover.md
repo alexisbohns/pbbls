@@ -223,7 +223,7 @@ sealed interface ClothPicture { data object Waiting; data object Failed; class R
 ```
 
 - [ ] **Step 1: Failing tests**, those of `ClothPictures*Tests.swift` that are not about Metal: one drawing at a time, first asked first drawn; two asks of a job draw once; who leaves takes nothing from the others; a kept picture opens no studio; three losses in a row end drawing for the launch; a job that fails by itself leaves the others; paused, nothing is drawn; 20 s of rest closes the studio. Sign-out during a drawing: nothing delivered, nothing in memory, no file. `seats` asked twice at once works once; a failure gives each stone its day's own place, `90° + day × 360/32` at radius 131.
-- [ ] **Step 2: Write it.** 24 MB in memory; 64 MB on disk under `cacheDir/cloth-pictures`, `WEBP_LOSSLESS`. `PICTURE_VERSION` is `ENGINE_VERSION` and a number of Android's own.
+- [ ] **Step 2: Write it.** 24 MB in memory; 64 MB on disk under `cacheDir/cloth-pictures`, `WEBP_LOSSLESS`. `CLOTH_PICTURE_VERSION` names them: `ENGINE_VERSION` and a number of Android's own.
 - [ ] **Step 3: Wire it** wherever `StonePicturing` is: sign-out, `setPaused`, `trimMemory`, the local. The stones' store tests pass untouched.
 - [ ] **Step 4: Commit** `feat(android): keep the pictures of the cloth`.
 
