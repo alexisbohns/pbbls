@@ -27,7 +27,8 @@ import org.junit.Test
  * Likewise **the stone engine's layout (`core/common/stones`) imports only
  * `kotlin`, `kotlinx.serialization`, `java` and `core/common`** (#1899): it is
  * pure arithmetic held to the numbers of `packages/stones`, and runs on the
- * JVM with no Android.
+ * JVM with no Android. The cloth engine's (`core/common/cloth`) is held to the
+ * same rule, for the same reason, against `packages/cloth`.
  *
  * Scoped to `main` deliberately. A test that exercises one package's logic from
  * another package's fixtures is not an architecture violation, and making the
@@ -91,11 +92,16 @@ class ArchitectureBoundaryTest {
     }
 
     @Test
-    fun `the stone layout imports no Android`() {
+    fun `the stone layout imports no Android`() = assertPureKotlin(STONES)
+
+    @Test
+    fun `the cloth layout imports no Android`() = assertPureKotlin(CLOTH)
+
+    private fun assertPureKotlin(root: String) {
         val allowed = listOf("kotlin.", "kotlinx.serialization.", "java.", "$CORE.common.")
-        val files = productionFiles().filter { it.packageName == STONES || it.packageName.startsWith("$STONES.") }
+        val files = productionFiles().filter { it.packageName == root || it.packageName.startsWith("$root.") }
         // A renamed or moved package would leave nothing to check.
-        assertTrue("no file found in $STONES", files.isNotEmpty())
+        assertTrue("no file found in $root", files.isNotEmpty())
 
         val offenders =
             files
@@ -107,7 +113,7 @@ class ArchitectureBoundaryTest {
                 .sorted()
 
         assertTrue(
-            "core/common/stones imports only kotlin, kotlinx.serialization, java and core/common, found:\n" +
+            "$root imports only kotlin, kotlinx.serialization, java and core/common, found:\n" +
                 offenders.joinToString("\n") { "  $it" },
             offenders.isEmpty(),
         )
@@ -137,6 +143,7 @@ class ArchitectureBoundaryTest {
         const val FEATURES = "$ROOT.features"
         const val STONE = "$CORE.designsystem.stone"
         const val STONES = "$CORE.common.stones"
+        const val CLOTH = "$CORE.common.cloth"
 
         /** `app.pbbls.android.features.path.create.X` -> `path`. */
         fun String.featureOf() = removePrefix("$FEATURES.").substringBefore('.')
