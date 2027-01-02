@@ -75,24 +75,29 @@ internal object MonthDeckLayout {
 
 /**
  * A card's paper, inset in its page (iOS `MonthDeckPaper`): the deck's edges show around it. A caller
- * passes only its transform, which then applies to the whole page, as iOS's does.
+ * passes only its transform, which then applies to the whole page, as iOS's does. One that is already the
+ * card's size gives no [inset].
  */
 @Composable
-internal fun MonthDeckPaper(modifier: Modifier = Modifier) {
-    MonthDeckSheet(modifier) {}
+internal fun MonthDeckPaper(
+    modifier: Modifier = Modifier,
+    inset: PaddingValues = MonthDeckLayout.INSET,
+) {
+    MonthDeckSheet(modifier, inset) {}
 }
 
 /** The one place the paper is decided: the pebble cards' own shell with no emotion, so no painted edge (D21), inset in its page. */
 @Composable
 private fun MonthDeckSheet(
     modifier: Modifier,
+    inset: PaddingValues = MonthDeckLayout.INSET,
     content: @Composable () -> Unit,
 ) {
     SpineCardShell(
         palette = null,
         polarity = ValencePolarity.NEUTRAL,
         intensity = 1,
-        modifier = modifier.fillMaxSize().padding(MonthDeckLayout.INSET),
+        modifier = modifier.fillMaxSize().padding(inset),
         content = content,
     )
 }

@@ -1,6 +1,7 @@
 package app.pbbls.android
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
@@ -35,10 +36,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -46,30 +50,49 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.data.cloth.ClothPicturing
+import app.pbbls.android.core.data.stones.StonePicturing
 import app.pbbls.android.core.designsystem.ContrastLevel
 import app.pbbls.android.core.designsystem.PebblesTheme
 import app.pbbls.android.core.designsystem.SpineColors
 import app.pbbls.android.core.designsystem.pebblesColorScheme
+import dagger.Lazy
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import javax.inject.Inject
 
 /**
  * The cloth lab (#2012): a debug-only launcher entry that shows what the cloth engine draws and times it on a real
  * phone. No network, no account, nobody's data.
  *
  * `am start -S -n <app>/app.pbbls.android.ClothLabActivity --es run <name>`: `clear`, `pictures`, `timings`, `memory`,
- * or `look --es page sand` to open a page. It writes `<name>.json` and its pictures in the app's external files
+ * `look --es page sand` to open a page, `cover --es state <name>` to open one state of the month's cover, or `covers` to
+ * save a screenshot of every state of it in `cloth-lab/cover/`. It writes `<name>.json` and its pictures in the app's external files
  * (`cloth-lab/`), and ends with one log line, tag `cloth-lab`: `<name> done` or `<name> failed: <why>`.
  *
  * `clear` forgets every kept program, the app's and the driver's, and ends its process: the next run builds from
  * nothing. Extras of `timings`: `--ei times 20`, `--es first sand`, and `--ez urgent true`, which leaves the drawing
  * thread at the screen's priority and not at the one the app gives its cloth.
  */
+@AndroidEntryPoint
 class ClothLabActivity : ComponentActivity() {
+    /** The app's own pictures, for the cover alone: nothing is made of them for the runs that time the engine. */
+    @Inject
+    lateinit var cloth: Lazy<ClothPicturing>
+
+    @Inject
+    lateinit var stones: Lazy<StonePicturing>
+
+    private var cover by mutableStateOf(COVER_STATES.first())
+    private var shot by mutableStateOf<CompletableDeferred<ImageBitmap>?>(null)
+
     private var said by mutableStateOf("")
     private var report by mutableStateOf("")
     private var page by mutableStateOf<ClothLabPage?>(null)
@@ -109,6 +132,12 @@ class ClothLabActivity : ComponentActivity() {
         start()
     }
 
+    override fun onStart() {
+        super.onStart()
+        cloth.get().setPaused(false)
+        stones.get().setPaused(false)
+    }
+
     override fun onDestroy() {
         thread.close()
         super.onDestroy()
@@ -118,13 +147,23 @@ class ClothLabActivity : ComponentActivity() {
         when (val name = intent.getStringExtra("run")) {
             null -> Unit
             "look" -> open(ClothLabPage.valueOf((intent.getStringExtra("page") ?: "bands").uppercase()))
+            "cover" -> {
+                val asked = intent.getStringExtra("state")
+                val found = COVER_STATES.firstOrNull { it.name == asked }
+                if (found == null) {
+                    Log.e(CLOTH_LAB_TAG, "cover failed: no state $asked, among ${COVER_STATES.joinToString { it.name }}")
+                } else {
+                    cover = found
+                    page = ClothLabPage.COVER
+                }
+            }
             else -> run(name)
         }
     }
 
     private fun open(next: ClothLabPage) {
         page = next
-        run("look")
+        if (next != ClothLabPage.COVER) run("look")
     }
 
     private fun run(name: String) {
@@ -144,6 +183,7 @@ class ClothLabActivity : ComponentActivity() {
                         "timings" ->
                             lab.timings(intent.getIntExtra("times", 20), intent.getStringExtra("first") == "sand")
                         "memory" -> lab.memory()
+                        "covers" -> covers()
                         "look" -> {
                             shown = lab.look(checkNotNull(page))
                             JSONObject().put("shown", shown.size)
@@ -167,6 +207,30 @@ class ClothLabActivity : ComponentActivity() {
                 Process.killProcess(Process.myPid())
             }
         }
+    }
+
+    /** Opens every state of the cover in turn, and saves each once it is drawn. */
+    private suspend fun covers(): JSONObject {
+        val out = File(lab.folder, "cover").apply { deleteRecursively() }.also { it.mkdirs() }
+        page = ClothLabPage.COVER
+        try {
+            COVER_STATES.forEach { state ->
+                said = "cover ${state.name}"
+                val next = CompletableDeferred<ImageBitmap>()
+                shot = next
+                cover = state
+                // Not `withTimeout`: its cancellation would end the run without a word.
+                val drawn = withTimeoutOrNull(90_000) { next.await() } ?: error("not drawn in time: ${state.name}")
+                val picture = drawn.asAndroidBitmap()
+                File(out, "${state.name}.png").outputStream().use {
+                    check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "no PNG for ${state.name}" }
+                }
+                lab.log("cover ${state.name}")
+            }
+        } finally {
+            shot = null
+        }
+        return JSONObject().put("saved", COVER_STATES.size)
     }
 
     /** The brand's paper, and the same from the phone's wallpaper. */
@@ -193,6 +257,19 @@ class ClothLabActivity : ComponentActivity() {
                 }
             }
             Text(said, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp))
+            if (page == ClothLabPage.COVER) {
+                val waiting = shot
+                CoverLab(
+                    lab.set,
+                    cover,
+                    remember { cloth.get() },
+                    remember { stones.get() },
+                    onChoose = { cover = it },
+                    onShot = waiting?.let { { picture -> it.complete(picture) } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                return@Column
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
                 items(shown) { (picture, drawn) -> Picture(picture, drawn) }
                 item { Text(report, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)) }
