@@ -43,3 +43,13 @@ The files listed here are generated, under `apps/ios/Pebbles/`, as for the stone
 - `Resources/Cloth/cloth-version.json`, the engine's version. Of `scripts/`, it counts `ios/metal.ts` and `ios/uniform-table.ts` only; of the stones, `src/sign.ts` and the two tools that write the Metal and pack its uniforms (`translate.ts`, `pack.ts`). A change to `ios/entry.ts` that moves a picture on the phone needs one in `src/` too, or old pictures stay. Nor does it count the hand-written Swift or the font: after a change to `ClothPainter`, `ClothLetters` or the font that moves a picture, raise `ClothPictureKey.revision` (`Features/Cloth/Pictures/ClothPictureStore.swift`), or old pictures stay on phones.
 
 A uniform set in `src/plan.ts` needs only its line in the table; `entry.test.ts` compares the phone's bytes with what the web's renderer sets, without a GPU.
+
+## What Android gets
+
+Generated, as for the stones, under `apps/android/app/src/main/` (`scripts/android/outputs.ts`). The Kotlin beside them is written by hand, the layout included: Android runs no script.
+
+- `assets/cloth/`: the shaders of `src/glsl/` as they are, and `letters.json`, the signs with the hand's lines already in place.
+- `core/common/cloth/ClothData.kt` (the engine's version, colours, limits, stitches, lettering, tongues) and `ClothAlphabetData.kt` (the widths and kerning). The enums they use are written by hand in `ClothTypes.kt`: a new set, shape or stitch needs its entry there.
+- `golden/plans.json` (`scripts/android/plans-golden.ts`, which says how to read it): what `planOf` answers, for the Kotlin layout to be held to. Never edit a number to make a test pass.
+- `plan.ts`, `thread.ts`, `letters.ts`, `ring.ts`, `outline.ts` and `row.ts` have no generated copy: a change in one is ported by hand, and the golden files say where.
+- After a change to the hand-written Kotlin drawing or to the font that moves a picture, raise the number in `CLOTH_PICTURE_VERSION` (`core/data/cloth/ClothJob.kt`), or old pictures stay on phones.

@@ -172,10 +172,14 @@ android {
             resources.srcDir("../../../packages/supabase/scripts/oracles/home/payloads")
             // The stone engine's reference stones (#1899), written by packages/stones/scripts/write-golden.ts.
             resources.srcDir("../../../packages/stones/golden")
+            // The cloth's golden plans, ring and drawings, written by packages/cloth. Both folders land at the
+            // root: cloth's `outputs.test.ts` fails if one of its names is also one of the stones'.
+            resources.srcDir("../../../packages/cloth/golden")
         }
-        // The same reference stones for the debug build's stone lab.
+        // The same reference stones and cloth for the debug build's labs.
         getByName("debug") {
             assets.srcDir("../../../packages/stones/golden")
+            assets.srcDir("../../../packages/cloth/golden")
         }
     }
 
