@@ -82,6 +82,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Debug builds only (#2012): draws and times the cloth. `singleTask`, so that each `am start` reaches it. -->
+        <activity
+            android:name=".ClothLabActivity"
+            android:exported="true"
+            android:label="Cloth Lab"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.pbbls.android.clothlab"
+            android:theme="@style/Theme.Pebbles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>
