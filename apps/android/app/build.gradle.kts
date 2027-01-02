@@ -194,9 +194,13 @@ android {
         // The suite runs in one test JVM per two cores: on CI's 4-vCPU runner
         // that is 2 forks, which roughly halves the Robolectric suite. Each fork
         // is its own JVM, so tests never share in-memory state across forks.
+        //
+        // Each fork levels off near 650 MB (Robolectric, the coverage data, the
+        // sources the architecture rules parse), past Gradle's default of 512 MB.
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
             it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+            it.maxHeapSize = "1536m"
         }
     }
 
