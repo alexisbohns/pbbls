@@ -213,7 +213,7 @@ class ClothLabActivity : ComponentActivity() {
                         "pictures" -> lab.pictures(::paper)
                         "timings" ->
                             lab.timings(intent.getIntExtra("times", 20), intent.getStringExtra("first") == "sand")
-                        "memory" -> lab.memory()
+                        "memory" -> lab.memory(intent.getIntExtra("times", 40))
                         "prepared" -> {
                             val sandFirst = intent.getStringExtra("first") == "sand"
                             if (intent.getBooleanExtra("alone", false)) {

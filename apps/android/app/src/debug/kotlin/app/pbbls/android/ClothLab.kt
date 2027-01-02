@@ -330,7 +330,7 @@ internal class ClothLab(
     }
 
     /** The most the process holds while the cover's band and the fullest sand are drawn over and over, above rest. */
-    suspend fun memory(): JSONObject =
+    suspend fun memory(drawings: Int = MEMORY_DRAWINGS): JSONObject =
         coroutineScope {
             say("memory, leave the screen as it is")
             delay(3000)
@@ -353,7 +353,7 @@ internal class ClothLab(
                 }
             withPainting { painting ->
                 val jobs = listOf(job(set.cover()), job(set.sand("charge")))
-                repeat(MEMORY_DRAWINGS) { painting.paint(jobs[it % jobs.size]).recycle() }
+                repeat(drawings) { painting.paint(jobs[it % jobs.size]).recycle() }
             }
             watch.cancel()
             watch.join()
