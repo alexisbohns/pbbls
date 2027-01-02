@@ -1,44 +1,38 @@
 package app.pbbls.android.di
 
+import android.content.Context
 import app.pbbls.android.core.common.cloth.ClothNames
 import app.pbbls.android.core.common.cloth.ClothSeat
 import app.pbbls.android.core.common.cloth.RingPebble
+import app.pbbls.android.core.common.cloth.ringOf
+import app.pbbls.android.core.data.cloth.ClothLetters
 import app.pbbls.android.core.data.cloth.ClothStudios
-import app.pbbls.android.core.data.cloth.seatsOnTheirDays
-import app.pbbls.android.core.data.stones.StoneGlException
+import app.pbbls.android.core.data.cloth.GlClothStudios
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineDispatcher
+import javax.inject.Singleton
 
-/*
- * PLACEHOLDER: the painter, the letters and the ring are written elsewhere. Replace this whole file when they are
- * joined: `ClothStudios` by `GlClothStudios`, `ClothNames` by `ClothLetters`, `clothRing` by `::ringOf`.
- */
+/** Where the stones of a month sit. */
+val clothRing: (List<RingPebble>) -> List<ClothSeat> = ::ringOf
 
-/** PLACEHOLDER for `ringOf`: each stone on its day. */
-val clothRing: (List<RingPebble>) -> List<ClothSeat> = ::seatsOnTheirDays
-
+/** The engine of the cloth: what draws it, and what measures its names. */
 @Module
 @InstallIn(SingletonComponent::class)
 object ClothEngineBindings {
-    /** PLACEHOLDER: no studio opens, so every picture not already kept fails. */
     @Provides
-    fun clothStudios(): ClothStudios = ClothStudios { throw StoneGlException("no cloth painter yet", lost = false) }
+    @Singleton
+    fun clothStudios(
+        @ApplicationContext context: Context,
+        @ClothDispatcher thread: CoroutineDispatcher,
+    ): ClothStudios = GlClothStudios(context, thread)
 
-    /** PLACEHOLDER: names are left whole and measure nothing. */
     @Provides
-    fun clothNames(): ClothNames =
-        object : ClothNames {
-            override fun sewn(
-                name: String,
-                size: Double,
-                widest: Double,
-            ) = name
-
-            override fun width(
-                text: String,
-                size: Double,
-            ) = 0.0
-        }
+    @Singleton
+    fun clothNames(
+        @ApplicationContext context: Context,
+    ): ClothNames = ClothLetters(context)
 }
