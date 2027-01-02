@@ -59,6 +59,7 @@ internal class StoneProgram(
         val location: Int,
         /** Rows of an array the compiler kept. */
         val length: Int,
+        val type: Int,
     )
 
     private val slots: Map<String, Slot>
@@ -71,11 +72,35 @@ internal class StoneProgram(
         slots =
             (0 until count[0]).associate { i ->
                 val name = GLES30.glGetActiveUniform(id, i, length, 0, type, 0)
-                name.removeSuffix("[0]") to Slot(GLES30.glGetUniformLocation(id, name), length[0])
+                name.removeSuffix("[0]") to Slot(GLES30.glGetUniformLocation(id, name), length[0], type[0])
             }
     }
 
     fun use() = GLES30.glUseProgram(id)
+
+    /** Every uniform the compiler kept, textures apart. */
+    val numbers: Set<String> get() = slots.filterValues { it.type != GLES30.GL_SAMPLER_2D }.keys
+
+    /**
+     * Sets [name] as the shader declares it, whole numbers included: one number or vector, or as many rows of an array
+     * of them as [values] holds, which may be none. An array of vectors is flat.
+     */
+    fun numbers(
+        name: String,
+        values: DoubleArray,
+    ) = at(name) { slot ->
+        val floats = floats(values)
+        val rows = { size: Int -> minOf(slot.length, values.size / size) }
+        if (values.isEmpty()) return@at
+        when (slot.type) {
+            GLES30.GL_INT -> GLES30.glUniform1iv(slot.location, rows(1), IntArray(values.size) { values[it].toInt() }, 0)
+            GLES30.GL_FLOAT -> GLES30.glUniform1fv(slot.location, rows(1), floats, 0)
+            GLES30.GL_FLOAT_VEC2 -> GLES30.glUniform2fv(slot.location, rows(2), floats, 0)
+            GLES30.GL_FLOAT_VEC3 -> GLES30.glUniform3fv(slot.location, rows(3), floats, 0)
+            GLES30.GL_FLOAT_VEC4 -> GLES30.glUniform4fv(slot.location, rows(4), floats, 0)
+            else -> throw StoneGlException("stones: $name has a type the renderer does not know", lost = false)
+        }
+    }
 
     fun float(
         name: String,
@@ -160,6 +185,21 @@ internal class StoneTextures : AutoCloseable {
         return id[0]
     }
 
+    /** A texture that starts with [bytes], one a channel, row after row with nothing between them. */
+    fun make(
+        width: Int,
+        height: Int,
+        format: StoneFormat,
+        filter: Int,
+        bytes: ByteArray,
+    ): Int {
+        val id = make(width, height, format, filter)
+        val held = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { position(0) }
+        // Still bound where it was made, with rows packed to the byte.
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, width, height, format.channels, format.type, held)
+        return id
+    }
+
     override fun close() {
         GLES30.glDeleteTextures(ids.size, ids.toIntArray(), 0)
         ids.clear()
@@ -176,6 +216,7 @@ internal enum class StoneFormat(
     RGBA32F(GLES30.GL_RGBA32F, GLES30.GL_RGBA, GLES30.GL_FLOAT),
     RG32F(GLES30.GL_RG32F, GLES30.GL_RG, GLES30.GL_FLOAT),
     RGBA8(GLES30.GL_RGBA8, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE),
+    R8(GLES30.GL_R8, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE),
 }
 
 private fun direct(values: FloatArray): ByteBuffer =
