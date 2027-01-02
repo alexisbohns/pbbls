@@ -96,6 +96,15 @@ class ClothLettersTest {
     }
 
     @Test
+    fun `a name left to the font is spaced by points, whatever its size, as on the iPhone`() {
+        // The font's own advances double with the size; the spacing after each sign does not. Four more signs, four
+        // more spacings, however the platform counts those at the ends.
+        fun spacingOf(text: String) = 2 * letters.width(text, 17.0) - letters.width(text, 34.0)
+
+        assertEquals(4 * ClothData.Lettering.SPACING, spacingOf("李明李明李明") - spacingOf("李明"), 0.01)
+    }
+
+    @Test
     fun `difficult names are whole, and clear at the edges of their strip`() {
         for (name in listOf("Grand-Maman", "Nguyễn Thị Ánh", "محمد", "李娜", "Åsa", "Ẫj", "Z̤͔̀́̂̃̄̅̆̇oé", "W".repeat(40))) {
             val text = sewn(name)

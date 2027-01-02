@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import app.pbbls.android.core.common.runCatchingCancellable
+import app.pbbls.android.core.common.stones.StoneData
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -20,11 +21,12 @@ internal class StoneProgramFiles(
     renderer: String,
     version: String,
     fingerprint: String = Build.FINGERPRINT,
+    engine: String = StoneData.ENGINE_VERSION,
 ) : ProgramStore {
     constructor(context: Context, renderer: String, version: String) :
         this(File(context.noBackupFilesDir, DIRECTORY), renderer, version)
 
-    private val folder = File(root, driverFolderName(renderer, version, fingerprint))
+    private val folder = File(root, driverFolderName(renderer, version, fingerprint, engine))
 
     /** False until everything stale is gone. */
     private var cleaned = false

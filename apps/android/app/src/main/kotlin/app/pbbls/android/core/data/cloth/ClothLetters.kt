@@ -90,7 +90,7 @@ class ClothLetters(
     override fun width(
         text: String,
         size: Double,
-    ): Double = ClothAlphabet.width(text, size) ?: (paint(text, size.toFloat() * MEASURED_AT).measureText(text) / MEASURED_AT).toDouble()
+    ): Double = ClothAlphabet.width(text, size) ?: (paint(text, size, MEASURED_AT.toDouble()).measureText(text) / MEASURED_AT).toDouble()
 
     /**
      * How much of each pixel of [slice] the [names] cover, a byte a pixel, row 0 at the top. [strip] is their place in
@@ -173,7 +173,7 @@ class ClothLetters(
         pad: Double,
         perPoint: Double,
     ): Path? {
-        val paint = paint(name.text, (name.size * perPoint).toFloat())
+        val paint = paint(name.text, name.size, perPoint)
         val letters = Path()
         paint.getTextPath(name.text, 0, name.text.length, 0f, 0f, letters)
         if (letters.isEmpty) return null
@@ -201,18 +201,22 @@ class ClothLetters(
         return letters
     }
 
-    /** A name the engine sews is spaced as its thread, so that what is written lies where the thread would. */
+    /**
+     * Letters of [size] points, [perPoint] pixels to a point. The spacing is in points whatever the size, as on the
+     * iPhone. A name the engine sews is spaced as its thread, so that what is written lies where the thread would.
+     */
     private fun paint(
         text: String,
-        size: Float,
+        size: Double,
+        perPoint: Double,
     ): Paint {
         val sewn = ClothAlphabet.width(text, ClothData.Lettering.SIZE) != null
         val spacing = if (sewn) ClothData.Name.SPACING else ClothData.Lettering.SPACING
         return Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             typeface = this@ClothLetters.typeface
-            textSize = size
-            // In ems, for letters of the size the spacing is written for.
-            letterSpacing = (spacing / ClothData.Lettering.SIZE).toFloat()
+            textSize = (size * perPoint).toFloat()
+            // Asked in ems.
+            letterSpacing = (spacing / size).toFloat()
         }
     }
 

@@ -3,6 +3,7 @@ package app.pbbls.android.core.data.cloth
 import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLES30
+import android.os.Build
 import androidx.core.graphics.createBitmap
 import app.pbbls.android.core.common.cloth.ClothBand
 import app.pbbls.android.core.common.cloth.ClothColumn
@@ -287,12 +288,29 @@ internal class ClothPainter(
     }
 }
 
+/**
+ * The cloth's compiled programs. Their folder is named after the cloth's engine, which every change of its shaders
+ * changes, the app's own reduction and the driver: every other is removed. The stones' are in another root.
+ */
+internal fun clothProgramFiles(
+    root: File,
+    renderer: String,
+    version: String,
+    fingerprint: String = Build.FINGERPRINT,
+) = StoneProgramFiles(
+    root,
+    renderer,
+    version,
+    fingerprint,
+    engine = "${ClothData.ENGINE_VERSION}-${sha256Of { writeText(REDUCE) }.take(KEY_LETTERS)}",
+)
+
 /** The kept programs of this driver, whose name is only known once there is a context: at the first program. */
 private class ClothPrograms(
     private val context: Context,
 ) : ProgramStore {
     private val files by lazy {
-        StoneProgramFiles(
+        clothProgramFiles(
             File(context.noBackupFilesDir, DIRECTORY),
             GLES30.glGetString(GLES30.GL_RENDERER).orEmpty(),
             GLES30.glGetString(GLES30.GL_VERSION).orEmpty(),

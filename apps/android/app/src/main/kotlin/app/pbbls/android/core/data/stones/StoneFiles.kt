@@ -34,6 +34,7 @@ internal fun driverFolderName(
     renderer: String,
     version: String,
     fingerprint: String = Build.FINGERPRINT,
+    engine: String = StoneData.ENGINE_VERSION,
 ): String {
     val driver =
         sha256Of {
@@ -41,7 +42,7 @@ internal fun driverFolderName(
             writeText(version)
             writeText(fingerprint)
         }
-    return "${StoneData.ENGINE_VERSION}-${driver.take(DRIVER_LETTERS)}"
+    return "$engine-${driver.take(DRIVER_LETTERS)}"
 }
 
 /** Unit by unit: an encoding would give two broken characters the same bytes. */
