@@ -41,13 +41,18 @@ class StoneSign(
     val density: Double,
     /** The open ends of the strokes that meet no other end: where a tool starts and stops. */
     val ends: List<Pt>,
+    /**
+     * The drawing's longest side as it was drawn, before it was brought to [SIGN_SIDE]: 0 for a single point. A sign
+     * made of points that are already its own has their longest side.
+     */
+    val drawn: Double = maxOf(width, height),
 )
 
 /** The distance shader reads this many segments at most. */
 const val MAX_SEGMENTS = 700
 
 /** A drawing's longest side once read, whatever box it was drawn in. */
-private const val SIGN_SIDE = 160.0
+internal const val SIGN_SIDE = 160.0
 
 /** The width a stroke is drawn with when it does not say. */
 private const val PEN = 6.0
@@ -644,6 +649,7 @@ private fun freeEnds(strokes: List<Polyline>): List<Pt> {
 private fun measure(
     strokes: List<Polyline>,
     lines: List<Polyline>,
+    drawn: Double = boxOf(strokes).side,
 ): StoneSign {
     val box = boxOf(strokes)
     val half = (box.side / 2).let { if (it == 0.0) 1.0 else it }
@@ -661,6 +667,7 @@ private fun measure(
         height = box.y1 - box.y0,
         density = minOf(1.0, maxOf(0.0, (length / half - 3) / 10)),
         ends = freeEnds(lines),
+        drawn = drawn,
     )
 }
 
@@ -711,7 +718,7 @@ private fun read(strokes: List<Written>): StoneSign? {
     // Every sign is brought to one size, so that nothing depends on the box it was drawn in.
     val whole = boxOf(drawn.map { it.stroke })
     // No larger than the pen that drew it: the whole drawing is one dot.
-    if (whole.side <= maxOf(pen, 1e-6)) return lonelyDot()
+    if (whole.side <= maxOf(pen, 1e-6)) return lonelyDot(whole.side)
     val scale = SIGN_SIDE / whole.side
 
     fun round(value: Double) = floor(value * 10000 + 0.5) / 10000
@@ -753,23 +760,24 @@ private fun read(strokes: List<Written>): StoneSign? {
     count = segmentsOf(lines)
     val discs = count + dots.size * 12 <= MAX_SEGMENTS || dots.size <= MAX_DISCS
     val limit = MAX_SEGMENTS - (if (discs) dots.size * 12 else 0)
-    if (count <= limit) return finish(lines, if (discs) dots else emptySet())
+    if (count <= limit) return finish(lines, if (discs) dots else emptySet(), whole.side)
     val stay = thinStrokes(lines, limit - ROOM_FOR_SHAPES)
     val kept = if (discs) stay.indices.filterTo(mutableSetOf()) { stay[it] in dots } else emptySet()
-    return finish(thinPoints(stay.map { lines[it] }, limit), kept)
+    return finish(thinPoints(stay.map { lines[it] }, limit), kept, whole.side)
 }
 
 /** As large as in a drawing, where its rim and its middle still meet: a larger one would be a ring. */
-private fun lonelyDot(): StoneSign {
+private fun lonelyDot(side: Double): StoneSign {
     val dot = measure(listOf(disc(Pt(0.0, 0.0))), emptyList())
-    return StoneSign(dot.key, dot.strokes, dot.mx, dot.my, SIGN_SIDE / 2.2, dot.width, dot.height, 0.0, dot.ends)
+    return StoneSign(dot.key, dot.strokes, dot.mx, dot.my, SIGN_SIDE / 2.2, dot.width, dot.height, 0.0, dot.ends, drawn = side)
 }
 
 /** The strokes at [dots] are engraved as discs. */
 private fun finish(
     lines: List<Polyline>,
     dots: Set<Int>,
-): StoneSign = measure(lines.mapIndexed { i, line -> if (i in dots) disc(line[0]) else line }, lines)
+    drawn: Double,
+): StoneSign = measure(lines.mapIndexed { i, line -> if (i in dots) disc(line[0]) else line }, lines, drawn)
 
 /**
  * The sign of a drawing, or null when there is nothing in it to engrave. Never throws. It reads the drawing again at
