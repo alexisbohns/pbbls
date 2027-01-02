@@ -1,7 +1,7 @@
 name: Android
 
 # The repository's first CI workflow (D12). Path-filtered to the Android app, and
-# to the reference stones its unit tests read, so it stays dormant for
+# to the reference stones and cloth its unit tests read, so it stays dormant for
 # web/admin/ios changes. No secrets needed: the build
 # defaults BuildConfig values to empty strings when secrets.properties is absent
 # (D8).
@@ -20,12 +20,14 @@ on:
     paths:
       - 'apps/android/**'
       - 'packages/stones/golden/**'
+      - 'packages/cloth/golden/**'
       - '.github/workflows/android.yml'
   push:
     branches: [main]
     paths:
       - 'apps/android/**'
       - 'packages/stones/golden/**'
+      - 'packages/cloth/golden/**'
       - '.github/workflows/android.yml'
 
 concurrency:

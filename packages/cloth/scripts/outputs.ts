@@ -11,6 +11,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { rowOf, stopsOf } from "../src/row"
+import { androidOutputs } from "./android/outputs"
 import { clothScript } from "./ios/bundle"
 import { alphabetSwift } from "./ios/alphabet"
 import { flatSwift } from "./ios/flat-swift"
@@ -132,6 +133,7 @@ export async function clothOutputs(): Promise<Output[]> {
     [`${IOS_ENGINE}/ClothAlphabet.swift`, Buffer.from(alphabetSwift())],
     [`${IOS_ENGINE}/ClothFlatRules.swift`, Buffer.from(flatSwift())],
     ...[...metalFiles()].map(([name, text]): Output => [`${IOS_SHADERS}/${name}`, Buffer.from(text)]),
+    ...androidOutputs(version),
   ]
 }
 
