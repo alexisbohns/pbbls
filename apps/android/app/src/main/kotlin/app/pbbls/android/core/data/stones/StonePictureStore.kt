@@ -40,7 +40,8 @@ interface StonePictureStoring {
 }
 
 /**
- * One WebP per picture under `cacheDir/stone-pictures/<PICTURE_VERSION>/`; other versions' folders are removed. A file's
+ * One WebP per picture under `<root>/<version>/`, by default the stones' `cacheDir/stone-pictures/<PICTURE_VERSION>/`
+ * and lossy (the cloth keeps its own, lossless); other versions' folders are removed. A file's
  * time is when it was last written or read: past [maxBytes], the longest unseen go until [keptBytes] are left.
  *
  * The pictures are drawn from private moments, so [clearAll] is what a sign-out calls. It is quick enough for the main
@@ -54,6 +55,16 @@ class StonePictureStore(
     private val scope: CoroutineScope,
     private val maxBytes: Long,
     private val keptBytes: Long,
+    private val version: String = PICTURE_VERSION,
+    private val format: Bitmap.CompressFormat = Bitmap.CompressFormat.WEBP_LOSSY,
+    private val quality: Int = QUALITY,
+    /** The log tag of whose pictures these are. */
+    private val tag: String = TAG,
+    /**
+     * Keeps the premultiplied bytes as they are, for a lossless [format]: the codec would otherwise divide each colour by
+     * its alpha and multiply it back, which moves faint ones by a level. Only this store can then read its files.
+     */
+    private val asDrawn: Boolean = false,
 ) : StonePictureStoring {
     @Inject
     constructor(
@@ -62,7 +73,7 @@ class StonePictureStore(
         @IoApplicationScope scope: CoroutineScope,
     ) : this(File(context.cacheDir, DIRECTORY), io, scope, MAX_BYTES, KEPT_BYTES)
 
-    private val folder = File(root, PICTURE_VERSION)
+    private val folder = File(root, version)
 
     /** Held to put a file in place and to remove the tree, so that the one never lands after the other. */
     private val lock = Any()
@@ -85,12 +96,12 @@ class StonePictureStore(
                 synchronized(lock) { cleanUp() }
                 val file = file(key)
                 if (!file.isFile) return@logged null
-                val picture = BitmapFactory.decodeFile(file.path)
+                val picture = decode(file)
                 if (picture == null) {
-                    Log.w(TAG, "a kept picture cannot be read, removing it")
+                    Log.w(tag, "a kept picture cannot be read, removing it")
                     file.removeLogged()
                 } else if (!file.setLastModified(System.currentTimeMillis())) {
-                    Log.w(TAG, "a picture read could not be marked as seen")
+                    Log.w(tag, "a picture read could not be marked as seen")
                 }
                 picture
             }
@@ -105,8 +116,8 @@ class StonePictureStore(
         withContext(io) {
             logged("keep a picture") {
                 val encoded = ByteArrayOutputStream()
-                if (!picture.compress(Bitmap.CompressFormat.WEBP_LOSSY, QUALITY, encoded)) {
-                    Log.w(TAG, "a picture could not be encoded")
+                if (!encode(picture, encoded)) {
+                    Log.w(tag, "a picture could not be encoded")
                     return@logged
                 }
                 synchronized(lock) {
@@ -115,7 +126,7 @@ class StonePictureStore(
                     if (file(key).writeWhole(encoded.toByteArray())) {
                         holdToLimit(added = encoded.size().toLong())
                     } else {
-                        Log.w(TAG, "a picture could not be kept")
+                        Log.w(tag, "a picture could not be kept")
                     }
                 }
             }
@@ -139,10 +150,32 @@ class StonePictureStore(
 
     private fun file(key: String) = File(folder, "$key.webp")
 
+    private fun decode(file: File): Bitmap? {
+        if (!asDrawn) return BitmapFactory.decodeFile(file.path)
+        val options =
+            BitmapFactory.Options().apply {
+                inPremultiplied = false
+                inMutable = true
+            }
+        // Only says what the bytes are: none is changed.
+        return BitmapFactory.decodeFile(file.path, options)?.apply { isPremultiplied = true }
+    }
+
+    private fun encode(
+        picture: Bitmap,
+        into: ByteArrayOutputStream,
+    ): Boolean {
+        if (!asDrawn) return picture.compress(format, quality, into)
+        // A copy: the picture may be on screen.
+        val bytes = picture.copy(Bitmap.Config.ARGB_8888, true) ?: return false
+        bytes.isPremultiplied = false
+        return bytes.compress(format, quality, into).also { bytes.recycle() }
+    }
+
     /** Other versions' folders, and the trees a killed process had set aside. */
     private fun cleanUp() {
         if (cleaned) return
-        val others = root.listFiles().orEmpty().filter { it.name != PICTURE_VERSION }
+        val others = root.listFiles().orEmpty().filter { it.name != version }
         // Every one is tried, whatever became of the one before.
         cleaned = others.map { it.removeLogged() }.all { it }
         removeSetAside()
@@ -187,10 +220,10 @@ class StonePictureStore(
     ): T? =
         try {
             runCatchingCancellable(block)
-                .onFailure { Log.w(TAG, "could not $what", it) }
+                .onFailure { Log.w(tag, "could not $what", it) }
                 .getOrNull()
         } catch (e: OutOfMemoryError) {
-            Log.w(TAG, "could not $what", e)
+            Log.w(tag, "could not $what", e)
             null
         }
 }

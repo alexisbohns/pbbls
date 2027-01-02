@@ -10,6 +10,8 @@ import app.pbbls.android.core.data.ProfileRow
 import app.pbbls.android.features.path.sharing.PendingShare
 import app.pbbls.android.features.path.sharing.PendingShares
 import app.pbbls.android.features.path.sharing.SharingChoiceState
+import app.pbbls.android.testing.FakeClothPictureStore
+import app.pbbls.android.testing.FakeClothPictures
 import app.pbbls.android.testing.FakeCompleteSnapshotStore
 import app.pbbls.android.testing.FakeLinkDeclines
 import app.pbbls.android.testing.FakeProfileService
@@ -82,6 +84,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -108,6 +112,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -134,6 +140,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -164,6 +172,8 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 FakeLinkDeclines(),
@@ -194,6 +204,8 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 FakeLinkDeclines(),
@@ -220,6 +232,8 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 FakeLinkDeclines(),
@@ -246,6 +260,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -271,6 +287,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -290,6 +308,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -311,6 +331,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -339,6 +361,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -370,6 +394,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -403,6 +429,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -434,6 +462,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -468,6 +498,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -507,6 +539,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -539,6 +573,8 @@ class RootViewModelTest {
                     FakeWrapDiskCache(),
                     FakeStonePictures(),
                     FakeStonePictureStore(),
+                    FakeClothPictures(),
+                    FakeClothPictureStore(),
                     haptics(),
                     PendingShares(),
                     FakeLinkDeclines(),
@@ -567,6 +603,8 @@ class RootViewModelTest {
                 wraps,
                 FakeStonePictures(),
                 FakeStonePictureStore(),
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 FakeLinkDeclines(),
@@ -597,6 +635,8 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 FakeStonePictures(),
                 FakeStonePictureStore(),
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 declines,
@@ -630,6 +670,8 @@ class RootViewModelTest {
                 FakeWrapDiskCache(),
                 stones,
                 stoneStore,
+                FakeClothPictures(),
+                FakeClothPictureStore(),
                 haptics(),
                 PendingShares(),
                 FakeLinkDeclines(),
@@ -666,6 +708,8 @@ class RootViewModelTest {
             FakeWrapDiskCache(),
             stones,
             stoneStore,
+            FakeClothPictures(),
+            FakeClothPictureStore(),
             haptics(),
             PendingShares(),
             FakeLinkDeclines(),
@@ -678,6 +722,53 @@ class RootViewModelTest {
             forgotten
         }
     }
+
+    @Test
+    fun `signing out forgets the cloth before clearing the device's, and a sign-in opens it again`() =
+        runTest(rule.dispatcher) {
+            val supabase = FakeSupabaseService()
+            val cloth = FakeClothPictures()
+            val clothStore = FakeClothPictureStore()
+            val told = mutableListOf<String>()
+            // The clearing cancels only the writes begun before it: nothing may still be drawing for the old session.
+            cloth.onForget = { told += "forget after ${clothStore.clearAllCount} clearings" }
+            cloth.onSessionStarted = { told += "session" }
+            RootViewModel(
+                supabase,
+                FakeProfileService(),
+                karma(),
+                achievements(),
+                FakeCompleteSnapshotStore(),
+                FakeWrapDiskCache(),
+                FakeStonePictures(),
+                FakeStonePictureStore(),
+                cloth,
+                clothStore,
+                haptics(),
+                PendingShares(),
+                FakeLinkDeclines(),
+                SavedStateHandle(),
+            )
+
+            for (user in listOf("a", null, "b", "c")) {
+                supabase.emitResolved(session = user?.let(::session))
+                advanceUntilIdle()
+            }
+
+            assertEquals(
+                listOf(
+                    "session",
+                    "forget after 0 clearings",
+                    // Someone else: what was drawn since the sign-out goes before they see anything.
+                    "forget after 1 clearings",
+                    "session",
+                    "forget after 2 clearings",
+                    "session",
+                ),
+                told,
+            )
+            assertEquals(3, clothStore.clearAllCount)
+        }
 
     @Test
     fun `someone else signing in clears the stones drawn since the sign-out`() =
@@ -717,6 +808,8 @@ class RootViewModelTest {
             FakeWrapDiskCache(),
             FakeStonePictures(),
             FakeStonePictureStore(),
+            FakeClothPictures(),
+            FakeClothPictureStore(),
             haptics(),
             shares,
             FakeLinkDeclines(),

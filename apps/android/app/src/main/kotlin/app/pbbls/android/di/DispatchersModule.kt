@@ -39,6 +39,11 @@ annotation class MainDispatcher
 @Retention(AnnotationRetention.BINARY)
 annotation class StoneDispatcher
 
+/** As [StoneDispatcher], for the cloth: its own thread, since it has its own OpenGL context. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ClothDispatcher
+
 /**
  * Process-lifetime scope for work that must outlive any screen, **dispatched on
  * `Dispatchers.Main.immediate`**. Four things a consumer has to know:
@@ -46,8 +51,8 @@ annotation class StoneDispatcher
  * - **It runs on the UI thread.** Compose state writes are free; wrap anything
  *   CPU- or I/O-bound in `withContext`. The name says "application", not
  *   "background" — don't launch a query straight onto it.
- * - **`SupabaseService`, `KarmaNotificationService`, `AchievementsService` and
- *   `StonePictures` share this one instance** (the `@Singleton` on its provider is what makes
+ * - **`SupabaseService`, `KarmaNotificationService`, `AchievementsService`,
+ *   `StonePictures` and `ClothPictures` share this one instance** (the `@Singleton` on its provider is what makes
  *   it one; drop that and each consumer silently gets its own).
  * - **`SupervisorJob` keeps their children independent** — a failed child never
  *   cancels its parent and so never reaches a sibling. That isolation was always
@@ -55,7 +60,7 @@ annotation class StoneDispatcher
  *   into this one took nothing away.
  * - **There is no `CoroutineExceptionHandler`**, so an uncaught throw in any
  *   child reaches the thread's handler and kills the process. Catch inside every
- *   `launch`. All four current consumers do.
+ *   `launch`. All five current consumers do.
  *
  * **Never cancel it.** Nothing does today, and a consumer that did would now
  * stop all of them at once. It is NOT for view-scoped async either — that stays
@@ -73,7 +78,7 @@ annotation class ApplicationScope
  * It lives here rather than at its use site so that "what long-lived scopes does
  * this app have?" has exactly one answer: this file. [SnapURLCache]'s
  * coalescing sign-and-cache, `SnapAspectCache`'s shared thumb probe and
- * `StonePictureStore`'s unlinking of cleared pictures are the consumers today.
+ * `StonePictureStore`'s unlinking of cleared pictures, the cloth's too, are the consumers today.
  */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -121,6 +126,18 @@ object DispatchersModule {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
                     work.run()
                 }, "stones")
+            }.asCoroutineDispatcher()
+
+    @Provides
+    @Singleton
+    @ClothDispatcher
+    fun provideClothDispatcher(): CoroutineDispatcher =
+        Executors
+            .newSingleThreadExecutor { work ->
+                Thread({
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                    work.run()
+                }, "cloth")
             }.asCoroutineDispatcher()
 
     @Provides

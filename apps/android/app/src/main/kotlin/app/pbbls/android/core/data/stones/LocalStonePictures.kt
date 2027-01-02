@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * CompositionLocal for [StonePicturing], one of four permanent ones: every stone reads it where it is drawn. Without a
+ * CompositionLocal for [StonePicturing], one of five permanent ones: every stone reads it where it is drawn. Without a
  * provider nothing is ever drawn, so previews show silhouettes.
  */
 val LocalStonePictures = staticCompositionLocalOf<StonePicturing> { NoStonePictures }
