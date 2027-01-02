@@ -34,6 +34,8 @@ private object NoClothPictures : ClothPicturing {
 
     override suspend fun seats(pebbles: List<RingPebble>): List<ClothSeat> = seatsOnTheirDays(pebbles)
 
+    override fun prepare() = Unit
+
     override fun forget() = Unit
 
     override fun sessionStarted() = Unit

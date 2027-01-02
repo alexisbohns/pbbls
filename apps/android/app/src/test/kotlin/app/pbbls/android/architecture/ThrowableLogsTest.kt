@@ -68,7 +68,7 @@ class ThrowableLogsTest {
                 "core/data/ExifCaptureDate.kt" to 1,
                 "core/data/LinkDeclines.kt" to 1,
                 "core/data/SettingsStore.kt" to 2,
-                "core/data/cloth/ClothPictures.kt" to 5,
+                "core/data/cloth/ClothPictures.kt" to 6,
                 "core/data/cloth/ClothRings.kt" to 1,
                 "core/data/stones/StoneBuildMarks.kt" to 4,
                 "core/data/stones/StoneGl.kt" to 3,

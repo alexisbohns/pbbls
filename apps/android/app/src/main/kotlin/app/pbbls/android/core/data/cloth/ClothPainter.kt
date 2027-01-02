@@ -106,6 +106,19 @@ internal class ClothPainter(
         throw StoneGlException("cloth: this phone cannot draw into float textures", lost = false)
     }
 
+    /** Builds the programs that draw [material], or loads the kept ones, and draws nothing. */
+    fun prepare(material: ClothMaterial) =
+        guarded("build the programs of ${material.slug}") {
+            if (material == ClothMaterial.SAND) {
+                built(SAND)
+            } else {
+                built("${material.slug}_weave")
+                built("${material.slug}_light")
+                reduction()
+            }
+            Unit
+        }
+
     /** The picture of [plan], premultiplied. [names] are the masks of the columns that have one, in their order. */
     fun draw(
         plan: ClothPlan,
@@ -186,7 +199,7 @@ internal class ClothPainter(
         lit: Int,
         picture: Int,
     ) {
-        val program = built.getOrPut("reduce") { program("reduce", REDUCE) }
+        val program = reduction()
         program.use()
         program.texture("tLit", lit, 0)
         // From a pixel of the picture to the same place among the column's own drawn pixels.
@@ -203,7 +216,7 @@ internal class ClothPainter(
         textures: Map<String, Int>,
         blank: Int,
     ) {
-        val program = built.getOrPut(name) { program(name, shader("$name.frag")) }
+        val program = built(name)
         program.use()
         UNITS.forEachIndexed { unit, texture -> program.texture(texture, textures[texture] ?: blank, unit) }
         val values = column.uniforms.associateBy(ClothUniform::name)
@@ -215,6 +228,10 @@ internal class ClothPainter(
         }
         gl.cover("cloth: $name")
     }
+
+    private fun built(name: String): StoneProgram = built.getOrPut(name) { program(name, shader("$name.frag")) }
+
+    private fun reduction(): StoneProgram = built.getOrPut("reduce") { program("reduce", REDUCE) }
 
     /** Kept under the digest of its source, so that no change of a shader finds the program of the last. */
     private fun program(
@@ -338,17 +355,39 @@ class GlClothStudios(
     private val letters = ClothLetters(context)
     private val planner = ClothPlanner(ClothLines { context.assets.open("cloth/letters.json") })
 
+    /** As long as the process, which has one driver. Read and written on [thread] only. */
+    private var marks: ClothBuildMarks? = null
+
     override suspend fun open(): ClothPainting =
         onThread {
-            GlClothPainting(ClothPainter({ asset(it) }, ClothPrograms(context)))
+            val painter = ClothPainter({ asset(it) }, ClothPrograms(context))
+            runCatchingCancellable {
+                val marks =
+                    marks ?: ClothBuildMarks(
+                        context,
+                        GLES30.glGetString(GLES30.GL_RENDERER).orEmpty(),
+                        GLES30.glGetString(GLES30.GL_VERSION).orEmpty(),
+                    )
+                this.marks = marks
+                GlClothPainting(painter, marks)
+            }.onFailure { painter.close() }.getOrThrow()
         }
 
     private fun asset(file: String): String = context.assets.open("cloth/$file").use { it.readBytes().decodeToString() }
 
     private inner class GlClothPainting(
         private val painter: ClothPainter,
+        private val marks: ClothBuildMarks,
     ) : ClothPainting {
         override suspend fun paint(job: ClothJob): Bitmap = onThread { measured(job).first }
+
+        /** Cotton and sand: no screen shows a patch yet. */
+        override suspend fun prepare() =
+            onThread {
+                for (material in listOf(ClothMaterial.COTTON, ClothMaterial.SAND)) {
+                    marks.building(material, drawn = false) { painter.prepare(material) }
+                }
+            }
 
         override suspend fun close() = onThread { painter.close() }
 
@@ -359,7 +398,9 @@ class GlClothStudios(
             val planned = clock.markNow()
             val names = namesOf(job, plan)
             val written = clock.markNow()
-            val picture = painter.draw(plan, names)
+            val picture =
+                marks.building(plan.material, drawn = true) { painter.draw(plan, names) }
+                    ?: throw StoneGlException("cloth: ${plan.material.slug} is not drawn on this driver", lost = false)
             return picture to ClothTimings(planned - start, written - planned, written.elapsedNow())
         }
     }

@@ -60,6 +60,14 @@ class FakeClothPictures : ClothPicturing {
 
     override fun sessionStarted() = onSessionStarted()
 
+    /** How often a page asked for the programs. */
+    var prepareCount = 0
+        private set
+
+    override fun prepare() {
+        prepareCount += 1
+    }
+
     override fun setPaused(paused: Boolean) {
         pauses += paused
     }

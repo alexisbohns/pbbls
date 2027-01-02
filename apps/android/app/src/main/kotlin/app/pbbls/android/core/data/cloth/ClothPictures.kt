@@ -78,6 +78,12 @@ interface ClothPicturing {
     /** Where a month's stones sit, one seat for each in the order asked. Worked out off the main thread. */
     suspend fun seats(pebbles: List<RingPebble>): List<ClothSeat>
 
+    /**
+     * Has the programs of cotton and sand built before the first picture, which on a new install waits for the driver to
+     * compile them. For a page about to show a cover. Once in a process; it gives way to every picture asked for.
+     */
+    fun prepare()
+
     /** For whoever lays a band out. */
     val names: ClothNames
 
@@ -127,6 +133,9 @@ class ClothPictures(
 
     private enum class Stage { READING, TO_DRAW, READY, FAILED }
 
+    /** Of the programs built ahead: [DONE] whether they were built or could not be. */
+    private enum class Preparation { UNASKED, WANTED, DONE }
+
     private class Entry(
         val job: ClothJob,
     ) {
@@ -157,6 +166,7 @@ class ClothPictures(
     private var painter: ClothPainting? = null
     private var isWorking = false
     private var drawing: Entry? = null
+    private var preparation = Preparation.UNASKED
     private var isPaused = false
 
     /** Drawing was given up, until the app is launched again. */
@@ -196,11 +206,18 @@ class ClothPictures(
 
     override suspend fun seats(pebbles: List<RingPebble>): List<ClothSeat> = rings.seats(pebbles)
 
+    override fun prepare() {
+        if (preparation != Preparation.UNASKED || !session.value.isOpen || isUnable) return
+        preparation = Preparation.WANTED
+        work()
+    }
+
     override fun forget() {
         stopWaiting()
         // It may hold the last job.
         closePainter()
         entries.clear()
+        if (preparation == Preparation.WANTED) preparation = Preparation.UNASKED
         // Last: those who wait are told on the spot, and must find nothing.
         session.value = Session(era = session.value.era + 1, isOpen = false)
         changes++
@@ -263,9 +280,11 @@ class ClothPictures(
                 isUnable -> fail(entry)
                 else -> {
                     entry.stage = Stage.TO_DRAW
-                    if (entry.askers == 0) entries.remove(entry.job) else work()
+                    if (entry.askers == 0) entries.remove(entry.job)
                 }
             }
+            // For this picture, or for the preparing that waited for it.
+            work()
         }
     }
 
@@ -320,18 +339,23 @@ class ClothPictures(
 
     private fun nextToDraw(): Entry? = entries.values.filter { it.stage == Stage.TO_DRAW && it.askers > 0 }.minByOrNull { it.order }
 
-    private fun mayDraw() = !isPaused && !isUnable && retry == null && nextToDraw() != null
+    /** Every picture asked for comes first, one still being read too: it may be to draw. */
+    private fun mayPrepare() =
+        preparation == Preparation.WANTED &&
+            entries.values.none { it.askers > 0 && (it.stage == Stage.READING || it.stage == Stage.TO_DRAW) }
 
-    /** Draws until there is nothing left to draw. To be called whenever there may be something new. */
+    private fun mayWork() = !isPaused && !isUnable && retry == null && (nextToDraw() != null || mayPrepare())
+
+    /** Draws, and prepares, until there is nothing left to do. To be called whenever there may be something new. */
     private fun work() {
-        if (isWorking || !mayDraw()) return
+        if (isWorking || !mayWork()) return
         stopResting()
         // The end of a write calls again.
         if (unsaved > UNSAVED_LIMIT) return
         isWorking = true
         scope.launch {
             try {
-                while (mayDraw() && unsaved <= UNSAVED_LIMIT) step()
+                while (mayWork() && unsaved <= UNSAVED_LIMIT) step()
             } finally {
                 isWorking = false
             }
@@ -360,7 +384,7 @@ class ClothPictures(
             failedOpenings = 0
         }
         // Chosen once the studio is ready: whoever asked may have left since.
-        val entry = nextToDraw() ?: return
+        val entry = nextToDraw() ?: return prepareWith(open, era, ::wasOffScreen)
         drawing = entry
         val painted =
             try {
@@ -379,6 +403,27 @@ class ClothPictures(
         if (entry.stage == Stage.TO_DRAW && entry.askers == 0 && entries[entry.job] === entry) entries.remove(entry.job)
     }
 
+    private suspend fun prepareWith(
+        open: ClothPainting,
+        era: Int,
+        wasOffScreen: () -> Boolean,
+    ) {
+        if (!mayPrepare()) return
+        val built = attempt { open.prepare() }
+        if (era != session.value.era) return
+        built
+            .onSuccess { preparation = Preparation.DONE }
+            .onFailure { error ->
+                if (error is StoneGlException && error.lost) {
+                    studioLost(error, wasOffScreen())
+                } else {
+                    // The first picture builds them, or says why it cannot.
+                    Log.w(TAG, "the cloth's programs were not built ahead", error)
+                    preparation = Preparation.DONE
+                }
+            }
+    }
+
     /** A lack of memory is a failure like another: a picture is only a convenience. */
     private inline fun <T> attempt(block: () -> T): Result<T> =
         try {
@@ -394,15 +439,22 @@ class ClothPictures(
         wasOffScreen: Boolean,
     ) {
         if (error is StoneGlException && error.lost) {
-            closePainter()
-            if (wasOffScreen) return
-            Log.w(TAG, "a studio was lost", error)
-            if (++losses >= MAX_LOSSES) giveUp()
+            studioLost(error, wasOffScreen)
         } else {
             // The job's own fault: it fails alone, and is not tried again.
             Log.e(TAG, "could not draw a cloth", error)
             fail(entry)
         }
+    }
+
+    private fun studioLost(
+        error: Throwable,
+        wasOffScreen: Boolean,
+    ) {
+        closePainter()
+        if (wasOffScreen) return
+        Log.w(TAG, "a studio was lost", error)
+        if (++losses >= MAX_LOSSES) giveUp()
     }
 
     private fun openingFailed(

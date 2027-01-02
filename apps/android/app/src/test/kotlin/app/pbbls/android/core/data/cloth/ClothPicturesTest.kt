@@ -63,6 +63,11 @@ private class FakeStudios : ClothStudios {
     val painted = mutableListOf<ClothJob>()
     var opens = 0
     var closes = 0
+
+    /** What was asked of the painter, in order. */
+    val work = mutableListOf<String>()
+    var prepares = 0
+    val prepareErrors = ArrayDeque<Throwable>()
     val openErrors = ArrayDeque<Throwable>()
     val paintErrors = ArrayDeque<Throwable>()
     val bad = mutableMapOf<ClothJob, Throwable>()
@@ -90,9 +95,17 @@ private class FakeStudios : ClothStudios {
         return object : ClothPainting {
             override suspend fun paint(job: ClothJob): Bitmap {
                 painted += job
+                work += "paint"
                 gate?.await()
                 (bad[job] ?: paintErrors.removeFirstOrNull())?.let { throw it }
                 return createBitmap(side, side)
+            }
+
+            override suspend fun prepare() {
+                prepares++
+                work += "prepare"
+                gate?.await()
+                prepareErrors.removeFirstOrNull()?.let { throw it }
             }
 
             override suspend fun close() {
@@ -754,5 +767,112 @@ class ClothPicturesTest {
 
             closesAtRest()
             assertEquals(listOf(job(1)), studios.painted)
+        }
+
+    // The programs, built ahead of the first picture.
+
+    @Test
+    fun `preparing builds the programs once in a process, draws nothing, and rests`() =
+        bench {
+            pictures.prepare()
+            pictures.prepare()
+            run()
+            assertEquals(1, studios.prepares)
+            assertTrue(studios.painted.isEmpty())
+            assertTrue(store.kept.files.isEmpty())
+            after(REST)
+            assertEquals(1, studios.closes)
+
+            pictures.prepare()
+            run()
+            assertEquals(1, studios.prepares)
+            assertEquals(1, studios.opens)
+        }
+
+    @Test
+    fun `preparing gives way to a picture asked for, even one still being read`() =
+        bench {
+            val gate = CompletableDeferred<Unit>()
+            store.kept.readGate = gate
+            ask()
+            run()
+            pictures.prepare()
+            run()
+            assertEquals(0, studios.opens)
+
+            gate.complete(Unit)
+            run()
+
+            assertEquals(listOf("paint", "prepare"), studios.work)
+        }
+
+    @Test
+    fun `preparing goes on once a picture is found on the device`() =
+        bench {
+            store.kept.files[job().key] = createBitmap(8, 8)
+            ask()
+            pictures.prepare()
+            run()
+
+            assertEquals(listOf("prepare"), studios.work)
+        }
+
+    @Test
+    fun `preparing waits out a pause`() =
+        bench {
+            pictures.setPaused(true)
+            pictures.prepare()
+            run()
+            assertEquals(0, studios.opens)
+
+            pictures.setPaused(false)
+            run()
+            assertEquals(1, studios.prepares)
+        }
+
+    @Test
+    fun `a sign-out drops what was to be prepared, and nothing is before the next session`() =
+        bench {
+            pictures.setPaused(true)
+            pictures.prepare()
+            pictures.forget()
+            pictures.setPaused(false)
+            pictures.prepare()
+            run()
+            pictures.sessionStarted()
+            run()
+            assertEquals(0, studios.opens)
+
+            pictures.prepare()
+            run()
+            assertEquals(1, studios.prepares)
+        }
+
+    @Test
+    fun `a studio lost while preparing is opened again, and the third in a row is the last`() =
+        bench {
+            studios.prepareErrors += List(3) { lost() }
+            pictures.prepare()
+            run()
+            assertEquals(3, studios.prepares)
+            assertEquals(3, studios.closes)
+
+            val asker = ask()
+            run()
+            assertEquals(ClothPicture.Failed, asker.last)
+        }
+
+    @Test
+    fun `preparing that fails is not tried again, and takes nothing from the pictures`() =
+        bench {
+            studios.prepareErrors += cannot()
+            pictures.prepare()
+            run()
+            pictures.prepare()
+            val asker = ask()
+            run()
+
+            assertNotNull(asker.image)
+            assertEquals(1, studios.prepares)
         }
 }
