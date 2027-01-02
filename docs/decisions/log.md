@@ -2726,3 +2726,17 @@ Append-only ledger of **significant** product/engineering decisions. One terse e
   - The emotions set stays without a ceremony (#1458): filling it means meeting every hard emotion, which is collecting, not trying.
 - **Supersedes / Superseded-by:** settles the point left open by "Emotion marks stay on the achievements page, and deleting a pebble still takes its karma" (2026-12-31), and makes the six firsts a stated exception to the "never hangs on what someone felt" of 2026-11-01.
 - **Refs:** #1458, `docs/superpowers/specs/2026-12-29-karma-scale-design.md`.
+
+## 2027-01-02 — Android draws cloth as it draws stones, on a thread of its own, and the month's cover follows iOS (#2012)
+
+- **Status:** taken
+- **Scope:** android
+- **Context:** The month's cover of 2026-12-30 needs the cloth engine. iOS runs the engine's script; Android has no script engine. The stones had settled the same question (#1899).
+- **Decision:**
+  - The shaders and data are generated, and the layout is written again in Kotlin, held to the package's golden plans and rings.
+  - The cloth has its own GL context and thread, beside the stones'. `LocalClothPictures` is the fifth permanent local.
+  - Pictures are kept as lossless WebP. A page builds the programs when it opens, before its data has come.
+- **Why:** A GL context takes the place of any other on its thread, so the two engines cannot share one. Lossy pictures band the faint sand. The driver compiles for 100 ms or more, once after each install, and the page's own loading hides it.
+- **Consequences:** A change to the layout in `packages/cloth` is ported by hand, and the golden files say where. In some crowded months the stones sit at other places than on an iPhone: the ring is worked out in 1500 turns, and the two platforms' sines differ in the last digit. Nobody sees both, so it stays. Patches are drawn in the lab alone, until they have data.
+- **Supersedes / Superseded-by:** extends "The month's cover is sand and cotton on white paper" and "On the month's cover the stones lead and the sand follows" (2026-12-30) to Android; web still to follow.
+- **Refs:** #2012, `docs/superpowers/plans/2027-01-02-android-wrap-cover.md`.
