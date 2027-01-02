@@ -1,8 +1,12 @@
 package app.pbbls.android.features.path.wrap.month.cover
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.core.common.cloth.ClothNames
 import app.pbbls.android.core.common.cloth.ClothStitch
 import app.pbbls.android.core.common.cloth.ClothStrip
 import app.pbbls.android.core.common.stones.SignStroke
+import app.pbbls.android.core.data.cloth.ClothLetters
 import app.pbbls.android.core.model.Glyph
 import app.pbbls.android.core.model.GlyphStroke
 import app.pbbls.android.core.model.SoulWithGlyph
@@ -12,8 +16,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Who is on the cover's band, and where (iOS `CoverBandTests`). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CoverBandTest {
     private val drawing = listOf(GlyphStroke("M10 10 L190 190", 6.0))
     private val sewnDrawing = listOf(SignStroke("M10 10 L190 190", 6.0))
@@ -34,6 +45,7 @@ class CoverBandTest {
         textScale: Double = 1.0,
         unknown: Set<String> = emptySet(),
         undrawn: Set<String> = emptySet(),
+        letters: ClothNames = AlphabetNames,
     ): CoverBand? {
         val soul = { id: String ->
             id.toIntOrNull()?.takeIf { id !in unknown }?.let {
@@ -42,20 +54,26 @@ class CoverBandTest {
             }
         }
         val lookups = WrapLookups({ null }, soul, { null }, { null }, { null }, { null })
-        return CoverBand.of(cover(names.indices.map { it.toString() }), lookups, card, textScale, AlphabetNames)
+        return CoverBand.of(cover(names.indices.map { it.toString() }), lookups, card, textScale, letters)
     }
 
     private val CoverBand.texts get() = piece.names!!.texts
 
     /** Each person's left and right edges: their name's measured width, or their 46 points. */
-    private fun edges(band: CoverBand): List<Pair<Double, Double>> =
+    private fun edges(
+        band: CoverBand,
+        letters: ClothNames = AlphabetNames,
+    ): List<Pair<Double, Double>> =
         band.piece.marks.map { mark ->
             val name = band.texts.firstOrNull { it.x == mark.x }
-            val room = maxOf(46.0, name?.let { AlphabetNames.width(it.text, it.size) } ?: 0.0)
+            val room = maxOf(46.0, name?.let { letters.width(it.text, it.size) } ?: 0.0)
             mark.x - room / 2 to mark.x + room / 2
         }
 
-    private fun gaps(band: CoverBand): List<Double> = edges(band).zipWithNext { a, b -> b.first - a.second }
+    private fun gaps(
+        band: CoverBand,
+        letters: ClothNames = AlphabetNames,
+    ): List<Double> = edges(band, letters).zipWithNext { a, b -> b.first - a.second }
 
     @Test
     fun `a month with nobody has no band`() {
@@ -156,6 +174,34 @@ class CoverBandTest {
                 assertTrue(edges.last().second <= band.piece.width - 3 - 16 + 0.001)
             }
         }
+    }
+
+    /** The phone's own measures: the double above only guesses at what the alphabet cannot sew. */
+    @Test
+    fun `Arabic, Chinese and emoji names stay whole and apart as the phone measures them`() {
+        val letters = ClothLetters(ApplicationProvider.getApplicationContext())
+        val cases =
+            listOf(
+                listOf("محمد", "李明", "Mara 🌸", "👨‍👩‍👧 Ana", "王小明"),
+                listOf("محمد عبد الرحمن بن عبد العزيز آل سعود", "欧阳欧阳欧阳欧阳欧阳欧阳欧阳欧阳", "🌸 Joséphine 👨‍👩‍👧"),
+            )
+        for (names in cases) {
+            for ((card, textScale) in listOf(369.0, 288.0).flatMap { listOf(it to 1.0, it to 1.5) }) {
+                val band = band(names, card = card, textScale = textScale, letters = letters)!!
+                assertEquals(band.people.size, band.texts.size)
+                gaps(band, letters).forEach { assertTrue(it >= 6 - 0.001) }
+                val edges = edges(band, letters)
+                assertTrue(edges.first().first >= 3 + 16 - 0.001)
+                assertTrue(edges.last().second <= band.piece.width - 3 - 16 + 0.001)
+                // A name is what was asked without its emoji, or the start of it and an ellipsis.
+                band.people.zip(band.texts).forEach { (id, text) ->
+                    val asked = names[id.toInt()].replace("🌸", "").replace("👨‍👩‍👧", "").trim()
+                    assertTrue(text.text, text.text == asked || asked.startsWith(text.text.removeSuffix("…")))
+                }
+            }
+        }
+        val usual = band(cases.first(), letters = letters)!!
+        assertEquals(listOf("محمد", "李明", "Mara", "Ana", "王小明"), usual.texts.map { it.text })
     }
 
     @Test
