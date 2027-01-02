@@ -25,4 +25,9 @@ class WrapLookups(
     val familiesFor: (PathMoment) -> List<String>?,
     /** An emotion by id (the month's cover pebbles and fine emotions name emotions, not moments). */
     val emotion: (String) -> EmotionWithPalette? = { null },
-)
+    /** The moments of the cover's stones where no other part of the wrap has moments (Home); null, they are [moment]'s. */
+    val coverMoment: ((String) -> PathMoment?)? = null,
+) {
+    /** The moment a stone of the cover is drawn from. */
+    fun stoneMoment(id: String): PathMoment? = (coverMoment ?: moment)(id)
+}

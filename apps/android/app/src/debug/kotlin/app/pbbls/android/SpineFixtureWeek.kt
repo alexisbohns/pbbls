@@ -597,6 +597,7 @@ internal object SpineFixtureWeek {
                                 )
                             },
                     soulsInOrder = listOf("nadia", "elio", "mara", "bruno", "jules").map { "soul-$it" } + neighbours.map { it.id },
+                    soulsByPresence = wrap(live = false).persons.orEmpty().map { it.soulId },
                     inks = listOf("joy", "peace", "pride", "anger", "sadness", "fear"),
                     papers = listOf("domain-friends", "domain-identity", "domain-family"),
                 ),

@@ -17,6 +17,9 @@ object IntroScore {
     const val LEAF_AFTER = 0.12
     const val SOULS_AFTER = 0.2
     const val SOUL_GAP = 0.06
+
+    /** From the cover's first stone to one a whole turn after it. */
+    const val LANDING_SPAN = 1.4
     const val LINE_GAP = 0.14
 
     // The sections (D8, iOS IntroScore+Sections).

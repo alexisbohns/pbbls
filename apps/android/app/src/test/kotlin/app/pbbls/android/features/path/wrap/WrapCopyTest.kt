@@ -2,6 +2,9 @@ package app.pbbls.android.features.path.wrap
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.pbbls.android.core.model.wrap.MonthWrapDto
+import app.pbbls.android.core.model.wrap.WrapJson
+import app.pbbls.android.core.model.wrap.toModel
 import app.pbbls.android.features.path.wrap.copy.WrapCopy
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -15,6 +18,13 @@ import java.util.Locale
 @Config(application = Application::class, qualifiers = "en")
 class WrapCopyTest {
     private val copy = WrapCopy(ApplicationProvider.getApplicationContext<Application>().resources, Locale.ENGLISH)
+
+    @Test
+    fun `the cover is spoken as its month and counts, its band as its names`() {
+        assertEquals("With Mara, Elio and Jules", copy.withPeople(listOf("Mara", "Elio", "Jules")))
+        assertEquals("With Mara", copy.withPeople(listOf("Mara")))
+        assertEquals("October 2026. Twenty-four pebbles, six people.", copy.coverSpoken(fullMonth()))
+    }
 
     @Test
     fun `the line counts in words, says so far for the live week, and reads an empty week`() {
@@ -130,4 +140,6 @@ class WrapCopyTest {
     fun `the end card replays the month`() {
         assertEquals("Replay the month", copy.replayMonth())
     }
+
+    private fun fullMonth() = WrapJson.decodeFromString<MonthWrapDto>(javaClass.getResource("/month-full.json")!!.readText()).toModel()
 }

@@ -37,6 +37,8 @@ data class CoverDto(
     val days: List<CoverDayDto> = emptyList(),
     @SerialName("souls_in_order")
     val soulsInOrder: List<String> = emptyList(),
+    @SerialName("souls_by_presence")
+    val soulsByPresence: List<String>? = null,
     val inks: List<String> = emptyList(),
     val papers: List<String> = emptyList(),
 )

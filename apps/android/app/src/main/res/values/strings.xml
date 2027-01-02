@@ -183,6 +183,7 @@
     <!-- The month page (#1207): cover, sections and the month sheet. -->
     <string name="path_month_kicker">part the %1$s</string>
     <string name="path_month_persons_label">the persons, in order of appearance</string>
+    <string name="path_month_with_people">With %1$s</string>
     <string name="path_month_printed">Printed in %1$s</string>
     <string name="path_month_printed_with">with %1$s</string>
     <string name="path_month_printed_on">on %1$s</string>

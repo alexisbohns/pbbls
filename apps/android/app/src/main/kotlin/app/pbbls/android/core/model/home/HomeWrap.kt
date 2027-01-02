@@ -110,6 +110,8 @@ private fun CoverDto.toCover(): MonthCover =
                 CoverDay(d.day, d.pebbles.map { CoverPebble(it.momentId, it.emotionId, it.intensity, polarityOf(it.polarity)) })
             },
         soulsInOrder = soulsInOrder,
+        // Home sends no persons to fall back on.
+        soulsByPresence = soulsByPresence ?: soulsInOrder,
         inks = inks,
         papers = papers,
     )

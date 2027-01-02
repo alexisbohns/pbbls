@@ -46,10 +46,14 @@ enum class MonthSection(
     }
 }
 
-/** The garland's days (only those holding a pebble), the souls in order of appearance, and the colophon's inks and papers. */
+/**
+ * The garland's days (only those holding a pebble), the souls in order of appearance, the same souls by presence (most
+ * present first, for the cover's band) and the colophon's inks and papers.
+ */
 data class MonthCover(
     val days: List<CoverDay>,
     val soulsInOrder: List<String>,
+    val soulsByPresence: List<String>,
     val inks: List<String>,
     val papers: List<String>,
 )
@@ -168,6 +172,8 @@ fun MonthWrapDto.toModel(): MonthWrap {
                             CoverDay(d.day, d.pebbles.map { CoverPebble(it.momentId, it.emotionId, it.intensity, polarityOf(it.polarity)) })
                         },
                     soulsInOrder = c.soulsInOrder,
+                    // A wrap kept before the server ranked them: its persons are by presence too.
+                    soulsByPresence = c.soulsByPresence ?: persons?.map { it.soulId } ?: c.soulsInOrder,
                     inks = c.inks,
                     papers = c.papers,
                 )
